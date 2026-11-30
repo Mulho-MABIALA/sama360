@@ -17,6 +17,7 @@ import 'core/theme.dart';
 import 'features/auth/auth_controller.dart';
 import 'features/auth/pin_screen.dart';
 import 'features/home/monument.dart';
+import 'features/home/occasions.dart';
 import 'router.dart';
 
 Future<void> main() async {
@@ -111,8 +112,10 @@ class _PrecacheState extends ConsumerState<_Precache> {
     super.didChangeDependencies();
     if (_done) return;
     _done = true;
-    final monument = monumentOfDay(ref.read(monumentDateProvider)).asset;
-    for (final asset in ['assets/brand/logo.png', monument]) {
+    // Sans lire l'entreprise (pas encore connectée) : monument du jour et fête commune à tous les pays
+    final date = ref.read(monumentDateProvider);
+    final photos = [monumentOfDay(date).asset, ?occasionOf(date, null)?.photo.asset];
+    for (final asset in ['assets/brand/logo.png', ...photos]) {
       precacheImage(AssetImage(asset), context).ignore();
     }
   }

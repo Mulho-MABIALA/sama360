@@ -18,6 +18,7 @@ import 'package:sama360/features/auth/auth_controller.dart';
 
 import 'package:sama360/features/sales/cart.dart';
 import 'package:sama360/core/splash_hold.dart';
+import 'package:sama360/features/home/monument.dart';
 import 'package:sama360/router.dart';
 import 'helpers.dart';
 
@@ -241,6 +242,17 @@ void main() {
     });
     await tester.pump(const Duration(milliseconds: 300));
     await _shot(tester, '79_demarrage');
+  });
+  testWidgets('80_accueil_fete', (tester) async {
+    phoneSize(tester);
+    await pumpSama(tester, overrides: [monumentDateProvider.overrideWithValue(DateTime(2027, 5, 16))]);
+    await tester.runAsync(() async {
+      for (final e in find.byType(Image).evaluate()) {
+        await precacheImage((e.widget as Image).image, e);
+      }
+    });
+    await tester.pump(const Duration(seconds: 1));
+    await _shot(tester, '80_accueil_fete');
   });
   testWidgets('74_recherche', (tester) async {
     phoneSize(tester);
