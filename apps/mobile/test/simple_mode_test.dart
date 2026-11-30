@@ -12,7 +12,7 @@ void main() {
   testWidgets('mode simple : 4 grandes actions, plus d’outils, retour à l’accueil complet', (tester) async {
     phoneSize(tester);
     final (c, _) = await pumpSama(tester);
-    expect(find.text('Vos services'), findsOneWidget);
+    expect(find.text('Vos raccourcis'), findsOneWidget);
 
     await tester.scrollUntilVisible(
       find.byKey(const Key('simple_mode_on')),
@@ -24,7 +24,7 @@ void main() {
     await tester.tap(find.byKey(const Key('simple_mode_on')));
     await tester.pumpAndSettle();
     expect(c.read(displaySettingsProvider).simple, isTrue);
-    expect(find.text('Vos services'), findsNothing);
+    expect(find.text('Vos raccourcis'), findsNothing);
     expect(find.text('À la une'), findsNothing);
     await tester.scrollUntilVisible(
       find.byKey(const Key('simple_day')),

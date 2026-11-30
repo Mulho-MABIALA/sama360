@@ -205,6 +205,27 @@ void main() {
     await tester.pumpAndSettle();
     await _shot(tester, '73_rapports_chiffres');
   });
+  testWidgets('74_recherche', (tester) async {
+    phoneSize(tester);
+    await pumpSama(tester, location: '/search');
+    await tester.enterText(find.byKey(const Key('global_search')), 'fa');
+    await tester.pumpAndSettle();
+    await _shot(tester, '74_recherche');
+  });
+  testWidgets('75_historique_ventes', (tester) async {
+    phoneSize(tester);
+    await pumpSama(tester, location: '/sales');
+    await tester.tap(find.byKey(const Key('period_week')));
+    await tester.pumpAndSettle();
+    await _shot(tester, '75_historique_ventes');
+  });
+  testWidgets('76_raccourcis', (tester) async {
+    phoneSize(tester);
+    await pumpSama(tester);
+    await tester.tap(find.byKey(const Key('edit_pins')));
+    await tester.pumpAndSettle();
+    await _shot(tester, '76_raccourcis');
+  });
   testWidgets('66_creation', (tester) async {
     phoneSize(tester);
     await pumpSama(tester, location: '/business');

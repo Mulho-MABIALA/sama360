@@ -2,6 +2,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../core/format.dart';
 import '../../core/glass.dart';
@@ -209,6 +210,30 @@ const _groups = <(String, List<_Service>)>[
   ('Gestion', [_settings, _expenses, _reports, _team, _documents, _assistant]),
 ];
 
+/// Raccourcis de l'accueil choisis par le commerçant (noms des services, dans l'ordre), gardés sur le téléphone.
+/// null : choix automatique selon le métier.
+class HomePinsController extends AsyncNotifier<List<String>?> {
+  static const _k = 'home.pins';
+
+  @override
+  Future<List<String>?> build() async => (await SharedPreferences.getInstance()).getStringList(_k);
+
+  Future<void> save(List<String>? names) async {
+    final prefs = await SharedPreferences.getInstance();
+    if (names == null) {
+      await prefs.remove(_k);
+    } else {
+      await prefs.setStringList(_k, names);
+    }
+    state = AsyncData(names);
+  }
+}
+
+final homePinsProvider = AsyncNotifierProvider<HomePinsController, List<String>?>(HomePinsController.new);
+
+/// Tous les services qu'on peut mettre en raccourci, dans l'ordre du « Plus ».
+List<_Service> get _allServices => [for (final (_, l) in _groups) ...l];
+
 class HomeScreen extends ConsumerWidget {
   const HomeScreen({super.key});
 
@@ -229,11 +254,14 @@ class HomeScreen extends ConsumerWidget {
     // Seulement les outils du métier (ou ceux choisis dans « Mes services »)
     final enabled = enabledServices(business);
     bool visible(_Service s) => (s.svc == null || enabled.contains(s.svc)) && (s.perm == null || ref.can(s.perm!));
-    final shown = [
-      if (services && visible(_booking)) _booking,
-      for (final s in [..._homeOrder, _shop, _booking, _team, _documents, _assistant])
-        if (visible(s)) s,
-    ].fold(<_Service>[], (l, s) => l.contains(s) ? l : (l..add(s))).take(7).toList();
+    final pins = ref.watch(homePinsProvider).value;
+    final shown = pins != null
+        ? [for (final name in pins) ..._allServices.where((s) => s.name == name && visible(s)).take(1)].take(7).toList()
+        : [
+            if (services && visible(_booking)) _booking,
+            for (final s in [..._homeOrder, _shop, _booking, _team, _documents, _assistant])
+              if (visible(s)) s,
+          ].fold(<_Service>[], (l, s) => l.contains(s) ? l : (l..add(s))).take(7).toList();
 
     void open(_Service s) {
       if (s.pro != null && !ref.read(isProProvider)) {
@@ -275,8 +303,19 @@ class HomeScreen extends ConsumerWidget {
                   if (simple) ...[
                     _SimpleHome(onMore: () => _showMore(context, ref, open)),
                   ] else ...[
-                    const _SectionTitle('Vos services'),
-                    const SizedBox(height: 10),
+                    Row(
+                      children: [
+                        const Expanded(child: _SectionTitle('Vos raccourcis')),
+                        TextButton.icon(
+                          key: const Key('edit_pins'),
+                          style: TextButton.styleFrom(visualDensity: VisualDensity.compact),
+                          onPressed: () => _editPins(context, ref, shown, visible),
+                          icon: const Icon(Icons.edit_rounded, size: 17),
+                          label: const Text('Modifier'),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 4),
                     // Comme Wave : une seule carte, des icônes dans des carrés doux, sans tuile autour.
                     Glass(
                       radius: 24,
@@ -322,6 +361,24 @@ class HomeScreen extends ConsumerWidget {
         ),
       ),
     );
+  }
+
+  /// Choisir ses raccourcis (7 au plus) : les outils qu'on utilise vraiment.
+  Future<void> _editPins(
+    BuildContext context,
+    WidgetRef ref,
+    List<_Service> current,
+    bool Function(_Service) visible,
+  ) async {
+    final picked = await showModalBottomSheet<List<String>?>(
+      useRootNavigator: true,
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      builder: (_) => _PinsSheet(all: _allServices.where(visible).toList(), current: [for (final s in current) s.name]),
+    );
+    if (picked == null) return;
+    await ref.read(homePinsProvider.notifier).save(picked.isEmpty ? null : picked);
   }
 
   Future<void> _showMore(BuildContext context, WidgetRef ref, void Function(_Service) open) {
@@ -422,20 +479,7 @@ class HomeScreen extends ConsumerWidget {
     );
   }
 
-  Future<void> _addExpense(BuildContext context, WidgetRef ref) async {
-    final saved = await showModalBottomSheet<bool>(
-      useRootNavigator: true,
-      context: context,
-      isScrollControlled: true,
-      showDragHandle: true,
-      builder: (_) => const _ExpenseSheet(),
-    );
-    if (saved == true && context.mounted) {
-      // Accueil, caisse et rapports : la dépense compte partout tout de suite
-      refreshBusinessData(ref);
-      showInfo(context, 'Dépense enregistrée');
-    }
-  }
+  Future<void> _addExpense(BuildContext context, WidgetRef ref) => addExpense(context, ref);
 }
 
 /// Accueil en mode simple : 4 grandes actions, puis « Plus d'outils ».
@@ -695,8 +739,9 @@ class _Hero extends StatelessWidget {
           right: 16,
           bottom: -27,
           child: Glass(
+            key: const Key('home_search'),
             radius: 20,
-            onTap: () => context.go('/pos'),
+            onTap: () => context.push('/search'),
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 15),
             child: Row(
               children: [
@@ -1488,6 +1533,98 @@ class _ExpenseSheetState extends ConsumerState<_ExpenseSheet> {
         const SizedBox(height: 16),
         BusyButton(label: 'Enregistrer', busy: _busy, onPressed: _save),
       ],
+    ),
+  );
+}
+
+/// Fiche « Ajouter une dépense » (accueil, recherche).
+Future<void> addExpense(BuildContext context, WidgetRef ref) async {
+  final saved = await showModalBottomSheet<bool>(
+    useRootNavigator: true,
+    context: context,
+    isScrollControlled: true,
+    showDragHandle: true,
+    builder: (_) => const _ExpenseSheet(),
+  );
+  if (saved == true && context.mounted) {
+    // Accueil, caisse et rapports : la dépense compte partout tout de suite
+    refreshBusinessData(ref);
+    showInfo(context, 'Dépense enregistrée');
+  }
+}
+
+/// Choix des raccourcis de l'accueil : on touche pour ajouter ou retirer ; l'ordre est celui des touches.
+class _PinsSheet extends StatefulWidget {
+  const _PinsSheet({required this.all, required this.current});
+  final List<_Service> all;
+  final List<String> current;
+
+  @override
+  State<_PinsSheet> createState() => _PinsSheetState();
+}
+
+class _PinsSheetState extends State<_PinsSheet> {
+  late final _picked = [...widget.current];
+  static const _max = 7;
+
+  @override
+  Widget build(BuildContext context) => SafeArea(
+    child: SingleChildScrollView(
+      padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const Text('Vos raccourcis', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+          const SizedBox(height: 4),
+          Text(
+            'Touchez les outils que vous utilisez le plus ($_max au plus). Les autres restent dans « Plus ».',
+            style: TextStyle(color: AppColors.muted),
+          ),
+          const SizedBox(height: 12),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              for (final s in widget.all)
+                FilterChip(
+                  key: Key('pin_${s.name}'),
+                  avatar: Icon(s.icon, size: 18, color: s.color),
+                  label: Text(_picked.contains(s.name) ? '${_picked.indexOf(s.name) + 1}. ${s.name}' : s.name),
+                  selected: _picked.contains(s.name),
+                  showCheckmark: false,
+                  onSelected: (on) => setState(() {
+                    if (!on) {
+                      _picked.remove(s.name);
+                    } else if (_picked.length < _max) {
+                      _picked.add(s.name);
+                    } else {
+                      showInfo(context, '$_max raccourcis au plus : retirez-en un d’abord');
+                    }
+                  }),
+                ),
+            ],
+          ),
+          const SizedBox(height: 16),
+          Row(
+            children: [
+              TextButton(
+                key: const Key('pins_reset'),
+                onPressed: () => Navigator.pop(context, const <String>[]),
+                child: const Text('Par défaut'),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: FilledButton(
+                  key: const Key('pins_save'),
+                  onPressed: _picked.isEmpty ? null : () => Navigator.pop(context, _picked),
+                  child: const Text('Enregistrer'),
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
     ),
   );
 }

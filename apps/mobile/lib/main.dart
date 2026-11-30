@@ -4,9 +4,11 @@ import 'package:intl/date_symbol_data_local.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'core/app_shortcuts.dart';
 import 'core/api/session_store.dart';
 import 'core/display.dart';
 import 'core/glass.dart';
+import 'core/keyboard_shortcuts.dart';
 import 'core/offline/kv_store.dart';
 import 'core/offline/pending_sales.dart';
 import 'core/providers.dart';
@@ -61,6 +63,7 @@ class SamaApp extends ConsumerWidget {
     final display = ref.watch(displaySettingsProvider);
     final brand = ref.watch(brandColorProvider);
     ref.watch(pushBootstrapProvider);
+    ref.watch(appShortcutsProvider);
     return MaterialApp.router(
       title: 'Sama360',
       debugShowCheckedModeBanner: false,
@@ -75,7 +78,7 @@ class SamaApp extends ConsumerWidget {
         // Mode effectif (système, clair ou sombre) et couleur de la boutique → palette de l'app.
         syncPalette(Theme.of(context).brightness, brand);
         // Code secret par-dessus toute l'app (l'écran en cours reste monté dessous)
-        final gated = PinGate(child: child!);
+        final gated = KeyboardShortcuts(child: PinGate(child: child!));
         if (!display.largeText) return gated;
         final mq = MediaQuery.of(context);
         return MediaQuery(

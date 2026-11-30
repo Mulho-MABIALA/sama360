@@ -31,5 +31,51 @@
             "type": "image/png",
             "purpose": "maskable"
         }
+    ],
+    "shortcuts": [
+        {
+            "name": "Nouvelle vente",
+            "short_name": "Vendre",
+            "url": "./#/pos",
+            "icons": [
+                {
+                    "src": "icons/Icon-192.png",
+                    "sizes": "192x192"
+                }
+            ]
+        },
+        {
+            "name": "Ajouter un produit",
+            "short_name": "Produit",
+            "url": "./#/products/new",
+            "icons": [
+                {
+                    "src": "icons/Icon-192.png",
+                    "sizes": "192x192"
+                }
+            ]
+        },
+        {
+            "name": "Historique des ventes",
+            "short_name": "Ventes",
+            "url": "./#/sales",
+            "icons": [
+                {
+                    "src": "icons/Icon-192.png",
+                    "sizes": "192x192"
+                }
+            ]
+        },
+        {
+            "name": "Nouveau client",
+            "short_name": "Client",
+            "url": "./#/customers/new",
+            "icons": [
+                {
+                    "src": "icons/Icon-192.png",
+                    "sizes": "192x192"
+                }
+            ]
+        }
     ]
 }

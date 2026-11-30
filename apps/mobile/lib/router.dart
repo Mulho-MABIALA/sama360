@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import 'core/permissions.dart' show accessRedirect;
 import 'core/providers.dart' show currentBusinessProvider;
 import 'core/widgets.dart' show AccessDeniedScreen;
+import 'features/search/search_screen.dart';
 import 'features/business/services_screen.dart';
 import 'features/business/business_settings_screen.dart';
 import 'features/business/pay_accounts_screen.dart';
@@ -256,6 +257,7 @@ final routerProvider = Provider<GoRouter>((ref) {
         builder: (_, _) => const PinScreen(mode: PinMode.change),
       ),
       GoRoute(path: '/insights', builder: (_, _) => const InsightsScreen()),
+      GoRoute(path: '/search', builder: (_, _) => const SearchScreen()),
       GoRoute(path: '/insights/week', builder: (_, _) => const WeeklyReportScreen()),
       GoRoute(
         path: '/invoices',
