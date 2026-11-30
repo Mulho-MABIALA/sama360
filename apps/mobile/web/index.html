@@ -47,6 +47,32 @@
   <link rel="manifest" href="manifest.json">
 </head>
 <body>
+  <!-- Écran de démarrage affiché tout de suite, pendant que l'app se télécharge ;
+       retiré à la première image de l'app (même fond vert, même logo, même nom). -->
+  <style>
+    @font-face { font-family: 'LilitaOne'; src: url('assets/assets/fonts/LilitaOne-Regular.ttf'); font-display: block; }
+    html, body { margin: 0; height: 100%; background: #0B6E47; }
+    #xim-splash { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center;
+      justify-content: center; box-sizing: border-box;
+      background: linear-gradient(160deg, #1a9a6c 0%, #0f7d63 40%, #2f6a55 75%, #6f7a52 100%);
+      font-family: -apple-system, 'Segoe UI', Roboto, sans-serif; transition: opacity .3s; z-index: 10; }
+    #xim-splash img { width: 112px; height: 112px; }
+    #xim-splash .name { margin-top: 4px; font-family: 'LilitaOne', sans-serif; font-size: 50px; line-height: 1;
+      letter-spacing: 2.6px; color: #fff; text-shadow: 0 3px 6px rgba(0,0,0,.35); }
+    #xim-splash .name b { color: #7DF0B5; font-weight: normal; }
+    #xim-splash .tag { margin-top: 8px; color: #CDE9DD; font-size: 15px; font-weight: 600; }
+  </style>
+  <div id="xim-splash">
+    <img src="icons/logo-256.png" alt="XIM">
+    <div class="name"><b>X</b>IM</div>
+    <div class="tag">Un seul compte. Plusieurs services.</div>
+  </div>
+  <script>
+    window.addEventListener('flutter-first-frame', function () {
+      var s = document.getElementById('xim-splash');
+      if (s) { s.style.opacity = '0'; setTimeout(function () { s.remove(); }, 350); }
+    });
+  </script>
   <!--
     You can customize the "flutter_bootstrap.js" script.
     This is useful to provide a custom configuration to the Flutter loader

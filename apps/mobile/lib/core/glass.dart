@@ -1,3 +1,4 @@
+import 'brand_logo_data.dart';
 import 'dart:math' as math;
 import 'dart:ui' show ImageFilter;
 
@@ -579,11 +580,13 @@ class BrandMark extends StatelessWidget {
             ],
           )
         : null,
-    child: Image.asset(
-      'assets/brand/logo.png',
+    // Logo dans le code de l'app (pas de fichier à télécharger) : visible dès la première image
+    child: Image.memory(
+      brandLogoBytes,
       width: size,
       height: size,
       fit: BoxFit.contain,
+      gaplessPlayback: true,
       filterQuality: FilterQuality.medium,
       semanticLabel: 'XIM',
     ),

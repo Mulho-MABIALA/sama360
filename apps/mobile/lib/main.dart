@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'core/app_shortcuts.dart';
+import 'core/brand_logo_data.dart';
 import 'core/api/session_store.dart';
 import 'core/display.dart';
 import 'core/glass.dart';
@@ -115,7 +116,8 @@ class _PrecacheState extends ConsumerState<_Precache> {
     // Sans lire l'entreprise (pas encore connectée) : monument du jour et fête commune à tous les pays
     final date = ref.read(monumentDateProvider);
     final photos = [monumentOfDay(date).asset, ?occasionOf(date, null)?.photo.asset];
-    for (final asset in ['assets/brand/logo.png', ...photos]) {
+    precacheImage(MemoryImage(brandLogoBytes), context).ignore();
+    for (final asset in photos) {
       precacheImage(AssetImage(asset), context).ignore();
     }
   }
