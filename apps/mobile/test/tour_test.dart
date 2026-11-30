@@ -414,6 +414,25 @@ void main() {
     });
   }
 
+  for (final (name, path) in [
+    ('86_admin_activite', '/admin/activity'),
+    ('87_admin_comptes', '/admin/users'),
+    ('88_admin_systeme', '/admin/system'),
+    ('89_admin_menu_reduit', '/admin'),
+  ]) {
+    testWidgets(name, (tester) async {
+      tester.view.physicalSize = const Size(1440, 900);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await pumpAdmin(tester, repo: adminRepo()..overview = earlyOverview(), location: path);
+      if (name.contains('reduit')) {
+        await tester.tap(find.byKey(const Key('admin_sidebar_toggle')));
+        await tester.pumpAndSettle();
+      }
+      await _shot(tester, name);
+    });
+  }
+
   for (final name in ['81_admin_bureau', '82_admin_bureau_bas', '83_admin_telephone', '84_admin_telephone_bas', '85_admin_bureau_pied']) {
     testWidgets(name, (tester) async {
       if (name.contains('telephone')) {

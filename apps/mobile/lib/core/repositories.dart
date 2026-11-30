@@ -217,6 +217,42 @@ class SamaRepository {
 
   Future<void> adminRestore(String id) => api.post<void>('/v1/admin/businesses/$id/restore');
 
+  /// Fil d'activité de la plateforme ; `before` : date du dernier élément déjà affiché.
+  Future<({List<AdminEvent> items, DateTime? next})> adminActivity({ActivityKind? kind, DateTime? before}) async {
+    final j = await api.get<Map<String, dynamic>>(
+      '/v1/admin/activity',
+      query: {'kind': ?kind?.name, 'before': ?before?.toUtc().toIso8601String(), 'limit': 40},
+    );
+    return (
+      items: [for (final e in j['items'] as List) AdminEvent.fromJson(e as Map<String, dynamic>)],
+      next: j['next'] == null ? null : DateTime.parse(j['next'] as String),
+    );
+  }
+
+  Future<AdminPage<AdminUser>> adminUsers({String? q, bool? suspended, int page = 1}) async {
+    final j = await api.get<Map<String, dynamic>>(
+      '/v1/admin/users',
+      query: {
+        if (q != null && q.trim().isNotEmpty) 'q': q.trim(),
+        'status': ?(suspended == null ? null : (suspended ? 'suspended' : 'active')),
+        'page': page,
+      },
+    );
+    return AdminPage(
+      items: [for (final u in j['items'] as List) AdminUser.fromJson(u as Map<String, dynamic>)],
+      total: (j['total'] as num).toInt(),
+      page: (j['page'] as num).toInt(),
+      pageSize: (j['pageSize'] as num).toInt(),
+    );
+  }
+
+  Future<void> adminSuspendUser(String id, String reason) =>
+      api.post<void>('/v1/admin/users/$id/suspend', data: {'reason': reason});
+
+  Future<void> adminUnsuspendUser(String id) => api.post<void>('/v1/admin/users/$id/unsuspend');
+
+  Future<AdminSystem> adminSystem() async => AdminSystem(await api.get<Map<String, dynamic>>('/v1/admin/system'));
+
   /// Suggestion envoyée depuis le profil (rattachée à l'entreprise ouverte).
   Future<void> sendFeedback(FeedbackKind kind, String message, {String? businessId, String? appVersion}) =>
       api.post<void>(

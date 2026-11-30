@@ -465,6 +465,58 @@ class FakeRepo extends SamaRepository {
     );
   }
 
+  // ───── supervision (back office)
+  final adminEvents = <AdminEvent>[
+    AdminEvent(kind: ActivityKind.shop, at: DateTime(2026, 11, 30, 18, 42), title: 'Nouvelle boutique', detail: 'Dakar', who: 'Fatou Sow', businessId: 'b6', business: 'Chez Fatou'),
+    AdminEvent(kind: ActivityKind.feedback, at: DateTime(2026, 11, 30, 15, 5), title: 'Suggestion', detail: 'Pouvoir imprimer les factures en A5', who: 'Modou', businessId: 'b7', business: 'Boulangerie Touba'),
+    AdminEvent(kind: ActivityKind.payment, at: DateTime(2026, 11, 30, 11, 20), title: 'Paiement par transfert à vérifier', detail: 'Mois · 5000 F · wave', businessId: 'b5', business: 'Diop Cosmétiques'),
+    AdminEvent(kind: ActivityKind.team, at: DateTime(2026, 11, 29, 17, 0), title: 'Mois offert', detail: 'Geste commercial', who: 'Awa Diallo', businessId: 'b1', business: 'XIM'),
+    AdminEvent(kind: ActivityKind.user, at: DateTime(2026, 11, 29, 9, 12), title: 'Nouveau compte', who: 'Awa Koné'),
+  ];
+  final adminUserList = <AdminUser>[
+    AdminUser(id: 'u1', phone: '+221772223344', name: 'Fatou Sow', suspended: false, createdAt: DateTime(2026, 11, 27), lastSeenAt: DateTime.now(), businesses: const [(id: 'b6', name: 'Chez Fatou', role: 'owner')]),
+    AdminUser(id: 'u2', phone: '+221773334455', name: 'Modou Fall', suspended: false, createdAt: DateTime(2026, 11, 24), lastSeenAt: DateTime.now().subtract(const Duration(days: 3)), businesses: const [(id: 'b7', name: 'Boulangerie Touba', role: 'owner')]),
+    AdminUser(id: 'u3', phone: '+2250707123456', name: 'Awa Koné', suspended: true, createdAt: DateTime(2026, 11, 21), lastSeenAt: null, businesses: const [(id: 'b8', name: 'Mode Abidjan', role: 'cashier')]),
+  ];
+  final suspendedUsers = <String, String>{};
+
+  @override
+  Future<({List<AdminEvent> items, DateTime? next})> adminActivity({ActivityKind? kind, DateTime? before}) async =>
+      (items: [for (final e in adminEvents) if (kind == null || e.kind == kind) e], next: null);
+
+  @override
+  Future<AdminPage<AdminUser>> adminUsers({String? q, bool? suspended, int page = 1}) async {
+    final items = [
+      for (final u in adminUserList)
+        if ((suspended == null || u.suspended == suspended) &&
+            (q == null || q.isEmpty || (u.name ?? '').toLowerCase().contains(q.toLowerCase()) || u.phone.contains(q)))
+          u,
+    ];
+    return AdminPage(items: items, total: items.length, page: 1, pageSize: 30);
+  }
+
+  @override
+  Future<void> adminSuspendUser(String id, String reason) async {
+    suspendedUsers[id] = reason;
+    final i = adminUserList.indexWhere((u) => u.id == id);
+    final u = adminUserList[i];
+    adminUserList[i] = AdminUser(id: u.id, phone: u.phone, name: u.name, suspended: true, createdAt: u.createdAt, lastSeenAt: u.lastSeenAt, businesses: u.businesses);
+  }
+
+  @override
+  Future<void> adminUnsuspendUser(String id) async => suspendedUsers.remove(id);
+
+  @override
+  Future<AdminSystem> adminSystem() async => AdminSystem({
+    'checkedAt': '2026-11-30T23:30:00Z',
+    'database': {'ok': true, 'ms': 12},
+    'redis': {'ok': true, 'ms': 3},
+    'server': {'version': '909257e', 'environment': 'production', 'uptimeMinutes': 184, 'node': 'v22', 'crashReports': true},
+    'otp': {'last24h': 14, 'last7d': 61, 'used24h': 5, 'whatsapp24h': 2},
+    'sessions': {'active24h': 6, 'active7d': 9, 'suspendedAccounts': 1},
+    'queues': {'pushDevices': 7, 'pushBacklog': 0, 'eventsBacklog': 2, 'eventsFailed': 0},
+  });
+
   @override
   Future<AdminPage<AdminBusiness>> adminBusinesses(AdminBusinessQuery q) async {
     adminQueries.add(q);

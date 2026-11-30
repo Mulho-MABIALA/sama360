@@ -4966,6 +4966,38 @@ describe('Socle XIM (e2e)', () => {
         expect.objectContaining({ id: quiet, reason: 'no_product', days: 3, ownerPhone: '+221770050009' }),
       );
       expect(ov2.toReach.items.find((t: { id: string }) => t.id === biz)).toBeUndefined(); // a vendu aujourd'hui
+
+      // Fil d'activité : la nouvelle boutique y figure, filtrable par type, avec pagination
+      const act = (await http.get('/v1/admin/activity?kind=shop&limit=2').set(A()).expect(200)).body;
+      expect(act.items.length).toBe(2);
+      expect(act.items.every((i: { kind: string }) => i.kind === 'shop')).toBe(true);
+      expect(act.next).toBeTruthy();
+      const all = (await http.get('/v1/admin/activity?limit=100').set(A()).expect(200)).body;
+      expect(all.items).toContainEqual(expect.objectContaining({ kind: 'shop', businessId: quiet, title: 'Nouvelle boutique' }));
+      const older = (await http.get(`/v1/admin/activity?kind=shop&limit=2&before=${encodeURIComponent(act.next)}`).set(A()).expect(200)).body;
+      expect(older.items[0].at < act.items[0].at).toBe(true);
+
+      // Comptes : recherche par numéro, suspension (sessions coupées, connexion refusée), réactivation
+      const users = (await http.get('/v1/admin/users?q=770050009').set(A()).expect(200)).body;
+      expect(users.items).toHaveLength(1);
+      expect(users.items[0]).toEqual(
+        expect.objectContaining({ phone: '+221770050009', status: 'active', businesses: [expect.objectContaining({ id: quiet, role: 'owner' })] }),
+      );
+      const uid = users.items[0].id as string;
+      await http.post(`/v1/admin/users/${uid}/suspend`).set(auth(sleepy.accessToken)).send({ reason: 'abus' }).expect(403);
+      await http.post(`/v1/admin/users/${uid}/suspend`).set(A()).send({ reason: 'Fraude signalée' }).expect(200);
+      await http.post('/v1/auth/refresh').send({ refreshToken: sleepy.refreshToken }).expect(401);
+      expect((await http.get('/v1/admin/users?status=suspended').set(A()).expect(200)).body.items.map((u: { id: string }) => u.id)).toContain(uid);
+      const team = (await http.get('/v1/admin/activity?kind=team').set(A()).expect(200)).body;
+      expect(team.items[0]).toEqual(expect.objectContaining({ title: 'Compte suspendu', detail: 'Fraude signalée' }));
+      await http.post(`/v1/admin/users/${uid}/unsuspend`).set(A()).expect(200);
+
+      // Santé technique
+      const sys = (await http.get('/v1/admin/system').set(A()).expect(200)).body;
+      expect(sys.database.ok).toBe(true);
+      expect(sys.redis.ok).toBe(true);
+      expect(sys.otp.last7d).toBeGreaterThan(0);
+      expect(sys.sessions.active24h).toBeGreaterThan(0);
       const fb = (await http.get('/v1/admin/feedback?status=new').set(A()).expect(200)).body;
       const idea = fb.items.find((f: { message: string }) => f.message === 'Ajoutez le wolof svp');
       expect(idea).toMatchObject({

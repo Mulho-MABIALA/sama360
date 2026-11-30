@@ -15,7 +15,10 @@ import 'core/offline/kv_store.dart';
 import 'core/offline/pending_sales.dart';
 import 'core/providers.dart';
 import 'core/theme.dart';
+import 'features/admin/admin_activity.dart';
 import 'features/admin/admin_feedback.dart';
+import 'features/admin/admin_system.dart';
+import 'features/admin/admin_users.dart';
 import 'features/admin/admin_dashboard.dart';
 import 'features/admin/admin_merchant.dart';
 import 'features/admin/admin_merchants.dart';
@@ -102,6 +105,9 @@ final adminRouterProvider = Provider<GoRouter>((ref) {
       ),
       GoRoute(path: '/admin/payments', builder: (_, _) => const AdminPaymentsScreen()),
       GoRoute(path: '/admin/feedback', builder: (_, _) => const AdminFeedbackScreen()),
+      GoRoute(path: '/admin/activity', builder: (_, _) => const AdminActivityScreen()),
+      GoRoute(path: '/admin/users', builder: (_, _) => const AdminUsersScreen()),
+      GoRoute(path: '/admin/system', builder: (_, _) => const AdminSystemScreen()),
     ],
   );
 });

@@ -125,6 +125,14 @@ final adminOverviewProvider = FutureProvider.autoDispose.family<AdminOverview, i
   (ref, days) => ref.watch(repoProvider).adminOverview(days: days),
 );
 
+/// Back office : comptes utilisateurs (recherche, suspendus).
+final adminUsersProvider = FutureProvider.autoDispose.family<AdminPage<AdminUser>, ({String q, bool? suspended})>(
+  (ref, f) => ref.watch(repoProvider).adminUsers(q: f.q, suspended: f.suspended),
+);
+
+/// Back office : santé technique.
+final adminSystemProvider = FutureProvider.autoDispose<AdminSystem>((ref) => ref.watch(repoProvider).adminSystem());
+
 final adminBusinessesProvider = FutureProvider.autoDispose.family<AdminPage<AdminBusiness>, AdminBusinessQuery>(
   (ref, q) => ref.watch(repoProvider).adminBusinesses(q),
 );

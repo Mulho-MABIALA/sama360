@@ -3,6 +3,7 @@ import { z } from 'zod';
 import type { AuthUser } from '../../shared/auth/auth.types';
 import { CurrentUser } from '../../shared/auth/decorators';
 import { parse } from '../../shared/http/zod';
+import { AdminOpsService } from './admin-ops.service';
 import { AdminService } from './admin.service';
 import { FeedbackService } from './feedback.service';
 
@@ -27,6 +28,17 @@ const Gift = z.object({
   days: z.number().int().min(1).max(366),
   reason: z.string().trim().max(200).nullish(),
 });
+const ActivityQuery = z.object({
+  kind: z.enum(['shop', 'user', 'payment', 'team', 'feedback', 'closed']).optional(),
+  before: z.string().datetime().optional(),
+  limit: z.coerce.number().int().min(1).max(100).optional(),
+});
+const UsersQuery = z.object({
+  q: z.string().trim().max(80).optional(),
+  status: z.enum(['active', 'suspended']).optional(),
+  page: z.coerce.number().int().min(1).max(10_000).optional(),
+});
+
 const Suspend = z.object({ reason: z.string().trim().min(3).max(300) });
 
 /** Back office de l'équipe XIM (numéros dans ADMIN_PHONES). */
@@ -35,7 +47,42 @@ export class AdminController {
   constructor(
     private readonly admin: AdminService,
     private readonly feedback: FeedbackService,
+    private readonly ops: AdminOpsService,
   ) {}
+
+  /** Fil d'activité de toute la plateforme (inscriptions, paiements, gestes de l'équipe, retours). */
+  @Get('activity')
+  async activity(@CurrentUser() user: AuthUser, @Query() query: unknown) {
+    await this.admin.assertAdmin(user.id);
+    return this.ops.activity(parse(ActivityQuery, query));
+  }
+
+  @Get('users')
+  async users(@CurrentUser() user: AuthUser, @Query() query: unknown) {
+    await this.admin.assertAdmin(user.id);
+    return this.ops.users(parse(UsersQuery, query));
+  }
+
+  @Post('users/:id/suspend')
+  @HttpCode(200)
+  async suspendUser(@CurrentUser() user: AuthUser, @Param('id', ParseUUIDPipe) id: string, @Body() body: unknown) {
+    await this.admin.assertAdmin(user.id);
+    return this.ops.setUserSuspended(user.id, id, true, parse(Suspend, body).reason);
+  }
+
+  @Post('users/:id/unsuspend')
+  @HttpCode(200)
+  async unsuspendUser(@CurrentUser() user: AuthUser, @Param('id', ParseUUIDPipe) id: string) {
+    await this.admin.assertAdmin(user.id);
+    return this.ops.setUserSuspended(user.id, id, false);
+  }
+
+  /** Santé technique : base, Redis, codes SMS, sessions, files d'attente. */
+  @Get('system')
+  async system(@CurrentUser() user: AuthUser) {
+    await this.admin.assertAdmin(user.id);
+    return this.ops.system();
+  }
 
   @Get('overview')
   async overview(@CurrentUser() user: AuthUser, @Query('days') days?: string) {

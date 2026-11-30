@@ -616,3 +616,105 @@ class AdminFeedback {
   final String userPhone;
   final String? userName, businessId, businessName, category, appVersion;
 }
+
+// ─────────────────────────────── supervision : activité, comptes, système
+
+enum ActivityKind {
+  shop('Boutiques', Icons.storefront_rounded),
+  user('Comptes', Icons.person_add_alt_1_rounded),
+  payment('Paiements', Icons.payments_rounded),
+  team('Équipe', Icons.admin_panel_settings_rounded),
+  feedback('Retours', Icons.lightbulb_rounded),
+  closed('Fermetures', Icons.store_mall_directory_outlined);
+
+  const ActivityKind(this.label, this.icon);
+  final String label;
+  final IconData icon;
+
+  static ActivityKind of(Object? v) => ActivityKind.values.firstWhere((k) => k.name == v, orElse: () => shop);
+}
+
+class AdminEvent {
+  const AdminEvent({
+    required this.kind,
+    required this.at,
+    required this.title,
+    this.detail,
+    this.who,
+    this.businessId,
+    this.business,
+  });
+  final ActivityKind kind;
+  final DateTime at;
+  final String title;
+  final String? detail, who, businessId, business;
+
+  factory AdminEvent.fromJson(Map<String, dynamic> j) => AdminEvent(
+    kind: ActivityKind.of(j['kind']),
+    at: DateTime.parse(j['at'] as String),
+    title: j['title'] as String,
+    detail: j['detail'] as String?,
+    who: j['who'] as String?,
+    businessId: j['businessId'] as String?,
+    business: j['business'] as String?,
+  );
+}
+
+class AdminUser {
+  const AdminUser({
+    required this.id,
+    required this.phone,
+    required this.name,
+    required this.suspended,
+    required this.createdAt,
+    required this.lastSeenAt,
+    required this.businesses,
+  });
+  final String id, phone;
+  final String? name;
+  final bool suspended;
+  final DateTime createdAt;
+  final DateTime? lastSeenAt;
+  final List<({String id, String name, String role})> businesses;
+
+  factory AdminUser.fromJson(Map<String, dynamic> j) => AdminUser(
+    id: j['id'] as String,
+    phone: j['phone'] as String,
+    name: j['name'] as String?,
+    suspended: j['status'] == 'suspended',
+    createdAt: DateTime.parse(j['createdAt'] as String),
+    lastSeenAt: j['lastSeenAt'] == null ? null : DateTime.parse(j['lastSeenAt'] as String),
+    businesses: [
+      for (final b in (j['businesses'] as List? ?? []).cast<Map<String, dynamic>>())
+        (id: b['id'] as String, name: b['name'] as String, role: b['role'] as String),
+    ],
+  );
+}
+
+class AdminSystem {
+  const AdminSystem(this.j);
+  final Map<String, dynamic> j;
+  Map<String, dynamic> _m(String k) => (j[k] as Map?)?.cast<String, dynamic>() ?? const {};
+  int _n(String m, String k) => (_m(m)[k] as num?)?.toInt() ?? 0;
+
+  DateTime get checkedAt => DateTime.parse(j['checkedAt'] as String);
+  bool get dbOk => _m('database')['ok'] == true;
+  int get dbMs => _n('database', 'ms');
+  bool get redisOk => _m('redis')['ok'] == true;
+  int? get redisMs => (_m('redis')['ms'] as num?)?.toInt();
+  String get version => _m('server')['version'] as String? ?? '?';
+  String get environment => _m('server')['environment'] as String? ?? '?';
+  int get uptimeMinutes => _n('server', 'uptimeMinutes');
+  bool get crashReports => _m('server')['crashReports'] == true;
+  int get otp24h => _n('otp', 'last24h');
+  int get otp7d => _n('otp', 'last7d');
+  int get otpUsed24h => _n('otp', 'used24h');
+  int get otpWhatsApp24h => _n('otp', 'whatsapp24h');
+  int get active24h => _n('sessions', 'active24h');
+  int get active7d => _n('sessions', 'active7d');
+  int get suspendedAccounts => _n('sessions', 'suspendedAccounts');
+  int get pushDevices => _n('queues', 'pushDevices');
+  int get pushBacklog => _n('queues', 'pushBacklog');
+  int get eventsBacklog => _n('queues', 'eventsBacklog');
+  int get eventsFailed => _n('queues', 'eventsFailed');
+}

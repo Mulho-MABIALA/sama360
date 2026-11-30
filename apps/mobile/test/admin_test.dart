@@ -309,6 +309,65 @@ void main() {
     expect(AdminOverview.change(3, 0), isNull);
   });
 
+  testWidgets('supervision : activité filtrée, comptes suspendus, santé du système, menu « Plus » sur téléphone', (
+    tester,
+  ) async {
+    desktopSize(tester);
+    final repo = adminRepo();
+    final (c, _) = await pumpAdmin(tester, repo: repo, location: '/admin/activity');
+    // Menu latéral : groupes et nouvelles rubriques
+    expect(find.text('GESTION'), findsOneWidget);
+    expect(find.byKey(const Key('admin_side_system')), findsOneWidget);
+    // Menu réductible : icônes seules, puis de nouveau agrandi
+    await tester.tap(find.byKey(const Key('admin_sidebar_toggle')));
+    await tester.pumpAndSettle();
+    expect(find.text('GESTION'), findsNothing);
+    expect(find.byKey(const Key('admin_side_users')), findsOneWidget);
+    await tester.tap(find.byKey(const Key('admin_sidebar_toggle')));
+    await tester.pumpAndSettle();
+    expect(find.text('GESTION'), findsOneWidget);
+    expect(find.textContaining('Nouvelle boutique', findRichText: true), findsOneWidget);
+    expect(find.text('Aujourd’hui').evaluate().isNotEmpty || find.textContaining('novembre').evaluate().isNotEmpty, isTrue);
+    await tester.tap(find.byKey(const Key('act_payment')));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Nouvelle boutique', findRichText: true), findsNothing);
+    expect(find.textContaining('Paiement par transfert', findRichText: true), findsOneWidget);
+
+    // Comptes : suspendre avec une raison
+    c.read(adminRouterProvider).go('/admin/users');
+    await tester.pumpAndSettle();
+    expect(find.text('Fatou Sow'), findsOneWidget);
+    expect(find.text('Suspendu'), findsOneWidget); // Awa Koné
+    await tester.tap(find.byKey(const Key('user_toggle_u1')));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const Key('user_suspend_reason')), 'Fraude signalée');
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Suspendre').last);
+    await tester.pumpAndSettle();
+    expect(repo.suspendedUsers['u1'], 'Fraude signalée');
+    await tester.tap(find.byKey(const Key('users_suspended')));
+    await tester.pumpAndSettle();
+    expect(find.text('Modou Fall'), findsNothing);
+
+    // Système
+    c.read(adminRouterProvider).go('/admin/system');
+    await tester.pumpAndSettle();
+    expect(find.text('Version déployée'), findsOneWidget);
+    expect(find.text('909257e'), findsOneWidget);
+    expect(find.byKey(const Key('sys_otp_warning')), findsOneWidget); // 5 codes utilisés sur 14
+  });
+
+  testWidgets('back office sur téléphone : « Plus » ouvre les autres rubriques', (tester) async {
+    phoneSize(tester);
+    final repo = adminRepo();
+    await pumpAdmin(tester, repo: repo);
+    await tester.tap(find.byKey(const Key('admin_tab_more')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('admin_more_system')));
+    await tester.pumpAndSettle();
+    expect(find.text('Version déployée'), findsOneWidget);
+  });
+
   testWidgets('l’app des commerçants ne contient pas le back office, même pour un admin', (tester) async {
     phoneSize(tester);
     final (c, _) = await pumpSama(tester, location: '/account', repo: FakeRepo()..platformAdmin = true);
