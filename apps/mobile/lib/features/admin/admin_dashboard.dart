@@ -9,6 +9,7 @@ import '../../core/glass.dart';
 import '../../core/providers.dart';
 import '../../core/theme.dart';
 import '../../core/widgets.dart';
+import '../home/monument.dart' show MonumentBackdrop, MonumentChip;
 import '../team/team_screen.dart' show openUrlProvider;
 import 'admin_widgets.dart';
 
@@ -187,6 +188,7 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
                   _Latest(o: o),
                 ],
               ),
+              const AdminFooter(),
             ],
           ),
         ),
@@ -339,9 +341,32 @@ class _Hero extends StatelessWidget {
         borderRadius: BorderRadius.circular(26),
         child: AuroraBackground(
           tone: AuroraTone.deep,
-          child: Container(
+          child: Stack(
+            children: [
+            // Image du jour (monument ou fête), comme sur l'accueil de l'app
+            const Positioned.fill(child: MonumentBackdrop()),
+            // Voile plus sombre à gauche : les chiffres restent lisibles sur toutes les photos
+            Positioned.fill(
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.centerLeft,
+                    end: Alignment.centerRight,
+                    // Téléphone : le texte couvre toute la largeur, voile plus uniforme
+                    colors: MediaQuery.sizeOf(context).width < 600
+                        ? const [Color(0xB3052A1F), Color(0x99052A1F), Color(0x80052A1F)]
+                        : const [Color(0xB3052A1F), Color(0x59052A1F), Color(0x0D052A1F)],
+                  ),
+                ),
+              ),
+            ),
+            const Positioned(top: 14, right: 14, child: MonumentChip()),
+            Container(
             width: double.infinity,
-            padding: const EdgeInsets.all(20),
+            // Téléphone : place pour l'étiquette de la photo au-dessus des chiffres
+            padding: MediaQuery.sizeOf(context).width < 600
+                ? const EdgeInsets.fromLTRB(20, 60, 20, 20)
+                : const EdgeInsets.fromLTRB(24, 30, 24, 30),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -395,6 +420,8 @@ class _Hero extends StatelessWidget {
                 ],
               ],
             ),
+          ),
+            ],
           ),
         ),
       ),

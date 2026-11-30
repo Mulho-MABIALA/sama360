@@ -264,7 +264,7 @@ void main() {
         }),
       ],
     );
-    expect(find.text('Back office'), findsOneWidget);
+    expect(find.text('BACK OFFICE'), findsOneWidget);
     expect(find.byKey(const Key('admin_side_merchants')), findsOneWidget);
     expect(find.byKey(const Key('admin_tab_merchants')), findsNothing);
     expect(find.text('Boutiques les plus actives'), findsOneWidget);

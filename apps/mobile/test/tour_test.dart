@@ -414,7 +414,7 @@ void main() {
     });
   }
 
-  for (final name in ['81_admin_bureau', '82_admin_bureau_bas', '83_admin_telephone', '84_admin_telephone_bas']) {
+  for (final name in ['81_admin_bureau', '82_admin_bureau_bas', '83_admin_telephone', '84_admin_telephone_bas', '85_admin_bureau_pied']) {
     testWidgets(name, (tester) async {
       if (name.contains('telephone')) {
         phoneSize(tester);
@@ -425,6 +425,10 @@ void main() {
       }
       final repo = adminRepo()..overview = earlyOverview();
       await pumpAdmin(tester, repo: repo);
+      if (name.endsWith('_pied')) {
+        await tester.drag(find.byType(Scrollable).first, const Offset(0, -5000));
+        await tester.pumpAndSettle();
+      }
       if (name.endsWith('_bas')) {
         await tester.drag(find.byType(Scrollable).first, Offset(0, name.contains('telephone') ? -900 : -620));
         await tester.pumpAndSettle();

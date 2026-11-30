@@ -11,6 +11,14 @@ import '../../core/format.dart';
 import '../../core/glass.dart';
 import '../../core/providers.dart';
 import '../../core/theme.dart';
+import '../../core/widgets.dart';
+import '../profile/profile_screen.dart' show appVersion;
+import '../team/team_screen.dart' show openUrlProvider;
+
+const adminAppVersion = appVersion;
+
+/// Ouverture d'un lien depuis le back office (remplacée dans les tests).
+final adminOpenUrlProvider = openUrlProvider;
 
 /// Largeur à partir de laquelle le back office passe en mise en page bureau (menu latéral).
 const adminWide = 900.0;
@@ -252,19 +260,21 @@ class _Badged extends StatelessWidget {
 }
 
 /// Menu latéral (bureau) : vert profond, comme la carte « chiffre d'affaires » de l'app.
-class _Sidebar extends StatelessWidget {
+class _Sidebar extends ConsumerWidget {
   const _Sidebar({required this.current, required this.badgeOf, required this.onOpen});
   final AdminSection current;
   final int Function(AdminSection) badgeOf;
   final ValueChanged<AdminSection> onOpen;
 
+  static const muted = Color(0xFFCDE9DD);
+
   @override
-  Widget build(BuildContext context) {
-    const muted = Color(0xFFCDE9DD);
+  Widget build(BuildContext context, WidgetRef ref) {
+    final me = ref.watch(authProvider).value?.me;
     return Padding(
       padding: const EdgeInsets.fromLTRB(14, 14, 0, 14),
       child: SizedBox(
-        width: 248,
+        width: 252,
         child: ClipRRect(
           borderRadius: BorderRadius.circular(28),
           child: AuroraBackground(
@@ -272,58 +282,126 @@ class _Sidebar extends StatelessWidget {
             child: SafeArea(
               right: false,
               child: Padding(
-                padding: const EdgeInsets.fromLTRB(16, 20, 16, 16),
+                padding: const EdgeInsets.fromLTRB(14, 18, 14, 14),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    const Row(
+                    // Logo sur pastille claire : le panier vert reste lisible sur le fond vert
+                    Row(
+                      key: const Key('admin_brand'),
                       children: [
-                        BrandMark(size: 38),
-                        SizedBox(width: 12),
+                        Container(
+                          width: 46,
+                          height: 46,
+                          padding: const EdgeInsets.all(4),
+                          decoration: BoxDecoration(
+                            color: Colors.white,
+                            borderRadius: BorderRadius.circular(14),
+                            boxShadow: [
+                              BoxShadow(
+                                color: Colors.black.withValues(alpha: 0.22),
+                                blurRadius: 12,
+                                offset: const Offset(0, 4),
+                              ),
+                            ],
+                          ),
+                          child: const BrandMark(size: 38),
+                        ),
+                        const SizedBox(width: 12),
                         Expanded(
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              Text(
-                                'XIM',
-                                style: TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 18),
+                              const SamaLogo(size: 22, onDark: true),
+                              const SizedBox(height: 5),
+                              Container(
+                                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                                decoration: BoxDecoration(
+                                  color: Colors.white.withValues(alpha: 0.14),
+                                  borderRadius: BorderRadius.circular(20),
+                                ),
+                                child: const Text(
+                                  'BACK OFFICE',
+                                  style: TextStyle(
+                                    color: muted,
+                                    fontSize: 9.5,
+                                    fontWeight: FontWeight.w800,
+                                    letterSpacing: 1.2,
+                                  ),
+                                ),
                               ),
-                              Text('Back office', style: TextStyle(color: muted, fontSize: 12.5)),
                             ],
                           ),
                         ),
                       ],
                     ),
-                    const SizedBox(height: 28),
+                    const SizedBox(height: 18),
+                    Divider(color: Colors.white.withValues(alpha: 0.14), height: 1),
+                    const SizedBox(height: 16),
+                    const _SideLabel('PILOTAGE'),
                     for (final s in AdminSection.values)
                       Padding(
-                        padding: const EdgeInsets.only(bottom: 6),
+                        padding: const EdgeInsets.only(bottom: 4),
                         child: _SideItem(section: s, selected: s == current, badge: badgeOf(s), onTap: () => onOpen(s)),
                       ),
-                    const Spacer(),
-                    Container(
-                      padding: const EdgeInsets.all(12),
-                      decoration: BoxDecoration(
-                        color: Colors.black.withValues(alpha: 0.16),
-                        borderRadius: BorderRadius.circular(16),
-                      ),
-                      child: Text(
-                        'Toutes les actions de l’équipe sont enregistrées dans la fiche de la boutique.',
-                        style: TextStyle(color: muted.withValues(alpha: 0.9), fontSize: 11.5, height: 1.35),
-                      ),
+                    const SizedBox(height: 14),
+                    const _SideLabel('RACCOURCIS'),
+                    _SideLink(
+                      key: const Key('admin_open_app'),
+                      icon: Icons.open_in_new_rounded,
+                      label: 'Ouvrir l’app XIM',
+                      onTap: () {
+                        final base = ref.read(apiBaseUrlProvider);
+                        ref.read(adminOpenUrlProvider)(Uri.parse('$base/app/'));
+                      },
                     ),
-                    const SizedBox(height: 10),
-                    Consumer(
-                      builder: (context, ref, _) => TextButton.icon(
-                        key: const Key('admin_exit'),
-                        style: TextButton.styleFrom(
-                          foregroundColor: Colors.white,
-                          minimumSize: const Size(0, 44),
-                          alignment: Alignment.centerLeft,
-                        ),
-                        onPressed: () => ref.read(authProvider.notifier).signOut(),
-                        icon: const Icon(Icons.logout_rounded, size: 19),
-                        label: const Text('Se déconnecter'),
+                    const Spacer(),
+                    // Compte connecté
+                    Container(
+                      key: const Key('admin_account'),
+                      padding: const EdgeInsets.fromLTRB(10, 10, 4, 10),
+                      decoration: BoxDecoration(
+                        color: Colors.black.withValues(alpha: 0.18),
+                        borderRadius: BorderRadius.circular(18),
+                        border: Border.all(color: Colors.white.withValues(alpha: 0.08)),
+                      ),
+                      child: Row(
+                        children: [
+                          CircleAvatar(
+                            radius: 18,
+                            backgroundColor: AppColors.glow.withValues(alpha: 0.25),
+                            child: Text(
+                              initials(me?.fullName, fallback: 'X'),
+                              style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 13),
+                            ),
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  me?.fullName?.trim().isNotEmpty == true ? me!.fullName! : 'Équipe XIM',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 13),
+                                ),
+                                Text(
+                                  me == null ? 'Administrateur' : intlPhone(me.phone),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(color: muted, fontSize: 11.5),
+                                ),
+                              ],
+                            ),
+                          ),
+                          IconButton(
+                            key: const Key('admin_exit'),
+                            tooltip: 'Se déconnecter',
+                            onPressed: () => ref.read(authProvider.notifier).signOut(),
+                            icon: const Icon(Icons.logout_rounded, size: 19, color: Colors.white),
+                          ),
+                        ],
                       ),
                     ),
                   ],
@@ -335,6 +413,54 @@ class _Sidebar extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Titre de groupe du menu latéral.
+class _SideLabel extends StatelessWidget {
+  const _SideLabel(this.text);
+  final String text;
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
+    child: Text(
+      text,
+      style: TextStyle(
+        color: _Sidebar.muted.withValues(alpha: 0.6),
+        fontSize: 10.5,
+        fontWeight: FontWeight.w800,
+        letterSpacing: 1.4,
+      ),
+    ),
+  );
+}
+
+class _SideLink extends StatelessWidget {
+  const _SideLink({super.key, required this.icon, required this.label, required this.onTap});
+  final IconData icon;
+  final String label;
+  final VoidCallback onTap;
+  @override
+  Widget build(BuildContext context) => InkWell(
+    borderRadius: BorderRadius.circular(14),
+    onTap: onTap,
+    child: Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      child: Row(
+        children: [
+          Icon(icon, size: 18, color: _Sidebar.muted),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Text(
+              label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(color: _Sidebar.muted, fontWeight: FontWeight.w600, fontSize: 13.5),
+            ),
+          ),
+        ],
+      ),
+    ),
+  );
 }
 
 class _SideItem extends StatelessWidget {
@@ -349,23 +475,42 @@ class _SideItem extends StatelessWidget {
     selected: selected,
     button: true,
     child: Material(
-      color: selected ? Colors.white.withValues(alpha: 0.14) : Colors.transparent,
-      borderRadius: BorderRadius.circular(16),
+      color: selected ? Colors.white.withValues(alpha: 0.16) : Colors.transparent,
+      borderRadius: BorderRadius.circular(14),
       child: InkWell(
         key: Key('admin_side_${section.name}'),
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(14),
         onTap: onTap,
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+          padding: const EdgeInsets.fromLTRB(0, 11, 12, 11),
           child: Row(
             children: [
-              Icon(section.icon, size: 21, color: selected ? AppColors.glow : const Color(0xFFCDE9DD)),
+              // Repère de la page ouverte
+              AnimatedContainer(
+                duration: const Duration(milliseconds: 220),
+                width: 4,
+                height: 22,
+                margin: const EdgeInsets.only(right: 8),
+                decoration: BoxDecoration(
+                  color: selected ? AppColors.glow : Colors.transparent,
+                  borderRadius: const BorderRadius.horizontal(right: Radius.circular(4)),
+                ),
+              ),
+              Container(
+                width: 32,
+                height: 32,
+                decoration: BoxDecoration(
+                  color: selected ? AppColors.glow.withValues(alpha: 0.22) : Colors.white.withValues(alpha: 0.06),
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: Icon(section.icon, size: 18, color: selected ? AppColors.glow : _Sidebar.muted),
+              ),
               const SizedBox(width: 12),
               Expanded(
                 child: Text(
                   section.label,
                   style: TextStyle(
-                    color: Colors.white,
+                    color: selected ? Colors.white : _Sidebar.muted,
                     fontWeight: selected ? FontWeight.w800 : FontWeight.w600,
                     fontSize: 14.5,
                   ),
@@ -386,6 +531,48 @@ class _SideItem extends StatelessWidget {
       ),
     ),
   );
+}
+
+/// Pied de page des écrans du back office.
+class AdminFooter extends StatelessWidget {
+  const AdminFooter({super.key, this.updatedAt});
+  final DateTime? updatedAt;
+
+  @override
+  Widget build(BuildContext context) {
+    final style = TextStyle(color: AppColors.muted, fontSize: 12);
+    final dot = Text('  ·  ', style: style);
+    return Padding(
+      key: const Key('admin_footer'),
+      padding: const EdgeInsets.only(top: 28),
+      child: Column(
+        children: [
+          Divider(color: AppColors.muted.withValues(alpha: 0.18), height: 1),
+          const SizedBox(height: 14),
+          Wrap(
+            alignment: WrapAlignment.center,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            runSpacing: 4,
+            children: [
+              const SamaLogo(size: 13),
+              const SizedBox(width: 6),
+              Text('Back office · v$adminAppVersion', style: style),
+              dot,
+              Icon(Icons.verified_user_rounded, size: 13, color: AppColors.muted),
+              const SizedBox(width: 4),
+              Text('Actions de l’équipe enregistrées', style: style),
+              if (updatedAt != null) ...[
+                dot,
+                Text('Mis à jour à ${DateFormat('HH:mm', 'fr').format(updatedAt!.toLocal())}', style: style),
+              ],
+            ],
+          ),
+          const SizedBox(height: 6),
+          Text('© ${DateTime.now().year} XIM · Zolaa Tech, Dakar', style: style.copyWith(fontSize: 11.5)),
+        ],
+      ),
+    );
+  }
 }
 
 // ─────────────────────────────── briques visuelles
