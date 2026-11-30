@@ -21,6 +21,7 @@
     "@nestjs/platform-express": "^11.0.0",
     "@nestjs/throttler": "^6.3.0",
     "@sama360/contracts": "workspace:*",
+    "@sentry/nestjs": "^11.21.0",
     "bullmq": "^5.30.0",
     "drizzle-orm": "^0.45.4",
     "ioredis": "^5.4.1",

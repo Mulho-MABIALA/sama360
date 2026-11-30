@@ -57,6 +57,7 @@ dependencies:
   firebase_messaging: ^17.1.0
   print_bluetooth_thermal: ^1.2.5
   quick_actions: ^1.1.1
+  sentry_flutter: ^10.7.0
 
 dev_dependencies:
   flutter_test:

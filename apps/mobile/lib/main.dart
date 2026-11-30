@@ -6,6 +6,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'core/app_shortcuts.dart';
 import 'core/brand_logo_data.dart';
+import 'core/crash_reports.dart';
 import 'core/api/session_store.dart';
 import 'core/display.dart';
 import 'core/glass.dart';
@@ -36,14 +37,16 @@ Future<void> main() async {
   } catch (_) {
     store = MemoryStore();
   }
-  runApp(
-    ProviderScope(
-      retry: samaRetry,
-      overrides: [
-        sessionStoreProvider.overrideWithValue(kIsWeb ? PrefsSessionStore() : SecureSessionStore()),
-        keyValueStoreProvider.overrideWithValue(store),
-      ],
-      child: const SamaApp(),
+  await runWithCrashReports(
+    () => runApp(
+      ProviderScope(
+        retry: samaRetry,
+        overrides: [
+          sessionStoreProvider.overrideWithValue(kIsWeb ? PrefsSessionStore() : SecureSessionStore()),
+          keyValueStoreProvider.overrideWithValue(store),
+        ],
+        child: const SamaApp(),
+      ),
     ),
   );
 }
@@ -54,6 +57,7 @@ final pushBootstrapProvider = Provider<void>((ref) {
   push.onOpenLink = (link) => ref.read(routerProvider).push(link);
   ref.listen(authProvider, (_, next) {
     if (next.value?.signedIn ?? false) push.start();
+    setCrashUser(next.value?.me?.id);
   }, fireImmediately: true);
 });
 

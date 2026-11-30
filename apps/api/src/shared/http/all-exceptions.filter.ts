@@ -1,6 +1,8 @@
 import { ArgumentsHost, Catch, ExceptionFilter, HttpException, HttpStatus, Logger } from '@nestjs/common';
 import { ThrottlerException } from '@nestjs/throttler';
-import type { Response } from 'express';
+import type { Request, Response } from 'express';
+import { reportError } from '../observability/sentry';
+import type { AppRequest } from '../auth/auth.types';
 import { AppError } from './app-error';
 
 /** Toutes les erreurs sortent au format { error: { code, message, details? } }. */
@@ -44,6 +46,12 @@ export class AllExceptionsFilter implements ExceptionFilter {
     }
 
     this.logger.error(exception instanceof Error ? exception.stack : String(exception));
+    const req = host.switchToHttp().getRequest<Request>() as AppRequest | undefined;
+    reportError(exception, {
+      userId: req?.user?.id,
+      businessId: req?.tenant?.businessId,
+      route: req ? `${req.method} ${req.route?.path ?? req.path}` : undefined,
+    });
     res.status(HttpStatus.INTERNAL_SERVER_ERROR).json({
       error: { code: 'INTERNAL', message: 'Erreur interne' },
     });

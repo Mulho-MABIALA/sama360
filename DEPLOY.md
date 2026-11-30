@@ -142,6 +142,20 @@ moment de la publication.
 
 ---
 
+## Suivi des plantages (Sentry)
+
+Facultatif : sans réglage, rien n'est envoyé. Aucune donnée personnelle ne part
+(ni corps de requête, ni jeton, ni numéro de téléphone en clair : seulement les identifiants).
+
+1. Créer un compte gratuit sur sentry.io, puis deux projets : **xim-api** (plateforme Node.js / NestJS)
+   et **xim-app** (plateforme Flutter).
+2. Serveur : dans Render → sama360-api → Environment, ajouter `SENTRY_DSN` = le DSN du projet xim-api.
+3. App : compiler avec le DSN du projet xim-app :
+   `flutter build apk --release --dart-define=SENTRY_DSN=<DSN xim-app>`
+   (même option pour `flutter build web` et `flutter build appbundle`).
+
+Les erreurs 500 du serveur et les plantages de l'app arrivent alors dans Sentry, avec une alerte par e-mail.
+
 ## Mises à jour
 
 `git push` sur `main` → Render reconstruit et redéploie ; les nouvelles migrations s'appliquent au démarrage

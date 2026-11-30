@@ -40,6 +40,9 @@ services:
           name: sama360-redis
           property: connectionString
       # Neon : DATABASE_URL avec le rôle sama_app (RLS), DATABASE_URL_DIRECT avec le propriétaire (migrations)
+      # Suivi des plantages (facultatif) : DSN du projet Sentry « xim-api »
+      - key: SENTRY_DSN
+        sync: false
       - key: DATABASE_URL
         sync: false
       - key: DATABASE_URL_DIRECT

@@ -1,6 +1,8 @@
 import 'reflect-metadata';
 import { loadDotenv } from './shared/config/load-dotenv';
 loadDotenv();
+import { initSentry } from './shared/observability/sentry';
+initSentry('worker');
 
 import { Logger } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
