@@ -21,6 +21,7 @@ import '../../core/display.dart';
 import 'onboarding_card.dart';
 import '../../core/privacy.dart';
 import '../../core/skeleton.dart';
+import '../../core/op_key.dart';
 import '../locations/locations_screen.dart';
 import '../catalog/scan_lookup.dart';
 import 'monument.dart';
@@ -1498,6 +1499,7 @@ class _ExpenseSheetState extends ConsumerState<_ExpenseSheet> {
   final _amount = TextEditingController();
   String _category = _expenseCategories.first;
   bool _busy = false;
+  final _op = OpKey(); // une seule dépense si l'envoi est répété
 
   @override
   void dispose() {
@@ -1510,7 +1512,9 @@ class _ExpenseSheetState extends ConsumerState<_ExpenseSheet> {
     if (amount <= 0) return;
     setState(() => _busy = true);
     try {
-      await ref.read(repoProvider).addExpense(category: _category.toLowerCase(), amount: amount);
+      await ref
+          .read(repoProvider)
+          .addExpense(category: _category.toLowerCase(), amount: amount, key: _op.of([_category, amount]));
       if (mounted) Navigator.pop(context, true);
     } catch (e) {
       if (mounted) showError(context, e);

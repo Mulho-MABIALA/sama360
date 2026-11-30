@@ -12,6 +12,7 @@ import '../../core/models.dart';
 import '../../core/providers.dart';
 import '../../core/theme.dart';
 import '../../core/widgets.dart';
+import '../../core/op_key.dart';
 
 String hourOf(DateTime d) => DateFormat('HH:mm', 'fr').format(d.toLocal());
 
@@ -373,6 +374,7 @@ class _MovementSheet extends ConsumerStatefulWidget {
 }
 
 class _MovementSheetState extends ConsumerState<_MovementSheet> {
+  final _op = OpKey(); // même clé à chaque essai : pas de doublon
   final _amount = TextEditingController();
   final _reason = TextEditingController();
   bool _busy = false;
@@ -400,7 +402,9 @@ class _MovementSheetState extends ConsumerState<_MovementSheet> {
     if (!mounted) return;
     setState(() => _busy = true);
     try {
-      await ref.read(repoProvider).cashMovement(isIn: widget.isIn, amount: a, reason: _reason.text);
+      await ref
+          .read(repoProvider)
+          .cashMovement(isIn: widget.isIn, amount: a, reason: _reason.text, key: _op.of([a, _reason.text.trim()]));
       if (mounted) Navigator.pop(context, true);
     } catch (e) {
       if (mounted) {

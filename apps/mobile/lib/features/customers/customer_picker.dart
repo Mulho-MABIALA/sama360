@@ -6,6 +6,7 @@ import '../../core/models.dart';
 import '../../core/providers.dart';
 import '../../core/theme.dart';
 import '../../core/widgets.dart';
+import '../../core/op_key.dart';
 
 /// Ouvre la liste des clients (recherche + création rapide) et renvoie le client choisi.
 Future<Contact?> pickCustomer(BuildContext context) => showModalBottomSheet<Contact>(
@@ -113,6 +114,7 @@ class _CustomerPickerState extends ConsumerState<_CustomerPicker> {
 Future<Contact?> createCustomerDialog(BuildContext context, WidgetRef ref, {String initialName = ''}) {
   final name = TextEditingController(text: initialName);
   final phone = TextEditingController();
+  final op = OpKey(); // un seul client si l'envoi est répété
   return showDialog<Contact>(
     context: context,
     builder: (ctx) {
@@ -155,7 +157,9 @@ Future<Contact?> createCustomerDialog(BuildContext context, WidgetRef ref, {Stri
                       }
                       setState(() => busy = true);
                       try {
-                        final c = await ref.read(repoProvider).createCustomer(name: name.text.trim(), phone: p);
+                        final c = await ref
+                            .read(repoProvider)
+                            .createCustomer(name: name.text.trim(), phone: p, key: op.of([name.text.trim(), p]));
                         if (ctx.mounted) Navigator.pop(ctx, c);
                       } catch (e) {
                         setState(() => busy = false);

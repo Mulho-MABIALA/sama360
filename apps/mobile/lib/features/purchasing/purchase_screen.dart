@@ -11,6 +11,7 @@ import '../../core/models.dart';
 import '../../core/providers.dart';
 import '../../core/theme.dart';
 import '../../core/widgets.dart';
+import '../../core/op_key.dart';
 import '../sales/receipt_screen.dart' show receiptActionsProvider, whatsAppUri;
 import 'purchase_pdf.dart';
 import 'purchases_screen.dart';
@@ -60,6 +61,7 @@ class _PurchaseScreenState extends ConsumerState<PurchaseScreen> {
   }
 
   Future<void> _pay(PurchaseDetail d) async {
+    final payment = OpKey(); // un seul paiement si l'envoi est répété
     final done = await showModalBottomSheet<bool>(
       useRootNavigator: true,
       context: context,
@@ -71,7 +73,9 @@ class _PurchaseScreenState extends ConsumerState<PurchaseScreen> {
             ? 'Reste à payer sur ${d.number} : ${money(d.summary.due)}'
             : 'Paiement d’avance sur ${d.number}',
         max: d.summary.due > 0 ? d.summary.due : d.payable,
-        onPay: (amount, method) => ref.read(repoProvider).payPurchase(d.id, amount: amount, method: method),
+        onPay: (amount, method) => ref
+            .read(repoProvider)
+            .payPurchase(d.id, amount: amount, method: method, key: payment.of([amount, method.api])),
       ),
     );
     if (done == true && mounted) {
@@ -484,6 +488,7 @@ class _ReceiveSheet extends ConsumerStatefulWidget {
 }
 
 class _ReceiveSheetState extends ConsumerState<_ReceiveSheet> {
+  final _op = OpKey(); // même clé à chaque essai : pas de doublon
   late final _open = widget.detail.lines.where((l) => l.remaining > 0).toList();
   late final _qty = {for (final l in _open) l.id: TextEditingController(text: qty(l.remaining))};
   late final _cost = {for (final l in _open) l.id: TextEditingController(text: '${l.unitCost}')};
@@ -531,6 +536,7 @@ class _ReceiveSheetState extends ConsumerState<_ReceiveSheet> {
             lines: lines,
             note: _note.text,
             payment: paid > 0 ? (amount: paid, method: _method) : null,
+            key: _op.of([for (final l in lines) l.quantity, paid]),
           );
       if (mounted) Navigator.pop(context, true);
     } catch (e) {

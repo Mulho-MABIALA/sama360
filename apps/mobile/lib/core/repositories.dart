@@ -375,9 +375,11 @@ class SamaRepository {
     int cost = 0,
     String? categoryId,
     int lowStockThreshold = 5,
+    String? key,
   }) async => Product.fromJson(
     await api.post<Map<String, dynamic>>(
       '/v1/catalog/products',
+      key: key,
       data: {
         'name': name,
         'price': price,
@@ -416,9 +418,10 @@ class SamaRepository {
     }
   }
 
-  Future<Product> saveProduct(ProductDraft d, {String? id}) async => Product.fromJson(
+  /// [key] : clé d'idempotence d'une création (un nouvel appui ne crée pas un 2e produit).
+  Future<Product> saveProduct(ProductDraft d, {String? id, String? key}) async => Product.fromJson(
     id == null
-        ? await api.post<Map<String, dynamic>>('/v1/catalog/products', data: d.toJson())
+        ? await api.post<Map<String, dynamic>>('/v1/catalog/products', data: d.toJson(), key: key)
         : await api.patch<Map<String, dynamic>>('/v1/catalog/products/$id', data: d.toJson()),
   );
 
@@ -569,8 +572,9 @@ class SamaRepository {
   /// Ma journée de vendeur.
   Future<MyDay> myDay() async => MyDay.fromJson(await _cachedGet<Map<String, dynamic>>('/v1/sales/my-day'));
 
-  Future<void> addExpense({required String category, required int amount}) =>
-      api.post<void>('/v1/sales/expenses', data: {'category': category, 'amount': amount, 'method': 'cash'});
+  /// [key] : clé d'idempotence (une seule dépense même si l'envoi est répété).
+  Future<void> addExpense({required String category, required int amount, String? key}) =>
+      api.post<void>('/v1/sales/expenses', data: {'category': category, 'amount': amount, 'method': 'cash'}, key: key);
 
   // ---------- Clients et carnet de crédit ----------
   Future<List<Contact>> customers({String? search}) async {
@@ -620,11 +624,12 @@ class SamaRepository {
     String? id,
     bool withLimit = true,
     String type = 'customer',
+    String? key,
   }) async {
     final data = {...draft.toJson(withLimit: withLimit), if (id == null) 'type': type};
     return Contact.fromJson(
       id == null
-          ? await api.post<Map<String, dynamic>>('/v1/contacts', data: data)
+          ? await api.post<Map<String, dynamic>>('/v1/contacts', data: data, key: key)
           : await api.patch<Map<String, dynamic>>('/v1/contacts/$id', data: data),
     );
   }
@@ -632,10 +637,11 @@ class SamaRepository {
   Future<void> deleteCustomer(String id) => api.delete<void>('/v1/contacts/$id');
 
   /// Reprise d'une ancienne dette (montant positif) ou remise de dette (négatif). Renvoie le nouveau solde.
-  Future<int> adjustBalance(String customerId, {required int amount, required String reason}) async {
+  Future<int> adjustBalance(String customerId, {required int amount, required String reason, String? key}) async {
     final r = await api.post<Map<String, dynamic>>(
       '/v1/customers/$customerId/adjustments',
       data: {'amount': amount, 'reason': reason},
+      key: key,
     );
     return (r['balance'] as num).toInt();
   }
@@ -644,8 +650,9 @@ class SamaRepository {
   Future<void> markReminded(String customerId, String channel) =>
       api.post<void>('/v1/customers/$customerId/reminders', data: {'channel': channel});
 
-  Future<Contact> createCustomer({required String name, String? phone}) async =>
-      Contact.fromJson(await api.post<Map<String, dynamic>>('/v1/contacts', data: {'name': name, 'phone': ?phone}));
+  Future<Contact> createCustomer({required String name, String? phone, String? key}) async => Contact.fromJson(
+    await api.post<Map<String, dynamic>>('/v1/contacts', data: {'name': name, 'phone': ?phone}, key: key),
+  );
 
   Future<List<Debtor>> debtors() async => (await _cachedGet<List<dynamic>>(
     '/v1/sales/debtors',
@@ -654,10 +661,12 @@ class SamaRepository {
   Future<Ledger> ledger(String customerId) async =>
       Ledger.fromJson(await _cachedGet<Map<String, dynamic>>('/v1/sales/customers/$customerId/ledger'));
 
-  Future<int> repay(String customerId, int amount, PayMethod method) async {
+  /// Remboursement d'une dette. [key] : clé d'idempotence (un seul remboursement même si l'envoi est répété).
+  Future<int> repay(String customerId, int amount, PayMethod method, {String? key}) async {
     final r = await api.post<Map<String, dynamic>>(
       '/v1/sales/customers/$customerId/repayments',
       data: {'amount': amount, 'method': method.api},
+      key: key,
     );
     return (r['balance'] as num).toInt();
   }
@@ -725,9 +734,11 @@ class SamaRepository {
     List<({String lineId, double quantity, int unitCost})> lines = const [],
     String? note,
     ({int amount, PayMethod method})? payment,
+    String? key,
   }) async {
     final r = await api.post<Map<String, dynamic>>(
       '/v1/purchases/$id/receive',
+      key: key,
       data: {
         if (lines.isNotEmpty)
           'lines': [
@@ -745,10 +756,12 @@ class SamaRepository {
     required int amount,
     required PayMethod method,
     String? paymentId,
+    String? key,
   }) async => PurchaseDetail.fromJson(
     await api.post<Map<String, dynamic>>(
       '/v1/purchases/$id/payments',
       data: {'id': ?paymentId, 'amount': amount, 'method': method.api},
+      key: key,
     ),
   );
 
@@ -761,10 +774,11 @@ class SamaRepository {
       SupplierOverview.fromJson(await _cachedGet<Map<String, dynamic>>('/v1/suppliers/$id'));
 
   /// Paiement global : réparti sur les bons impayés, du plus ancien au plus récent. Renvoie la dette restante.
-  Future<int> paySupplier(String id, {required int amount, required PayMethod method}) async {
+  Future<int> paySupplier(String id, {required int amount, required PayMethod method, String? key}) async {
     final r = await api.post<Map<String, dynamic>>(
       '/v1/suppliers/$id/payments',
       data: {'amount': amount, 'method': method.api},
+      key: key,
     );
     return (r['due'] as num).toInt();
   }
@@ -884,13 +898,18 @@ class SamaRepository {
     ),
   );
 
-  Future<CashSession> cashMovement({required bool isIn, required int amount, required String reason}) async =>
-      CashSession.fromJson(
-        await api.post<Map<String, dynamic>>(
-          '/v1/cash/current/movements',
-          data: {'direction': isIn ? 'in' : 'out', 'amount': amount, 'reason': reason.trim()},
-        ),
-      );
+  Future<CashSession> cashMovement({
+    required bool isIn,
+    required int amount,
+    required String reason,
+    String? key,
+  }) async => CashSession.fromJson(
+    await api.post<Map<String, dynamic>>(
+      '/v1/cash/current/movements',
+      data: {'direction': isIn ? 'in' : 'out', 'amount': amount, 'reason': reason.trim()},
+      key: key,
+    ),
+  );
 
   /// Clôture ma caisse, ou celle d'un vendeur si [sessionId] est donné (gérant).
   Future<CashSession> closeCash({String? sessionId, required Map<PayMethod, int> counted, String? note}) async =>

@@ -2722,6 +2722,34 @@ describe('Socle Sama360 (e2e)', () => {
       await sell({ items: [{ name: 'Savon', quantity: 1, unitPrice: 2000, discount: 2001 }] }).expect(422);
     });
 
+    it('idempotence : un renvoi avec la même clé ne refait pas la dépense ni le remboursement', async () => {
+      const K = (k: string) => ({ ...A(), 'Idempotency-Key': k });
+      const key = `exp-${Date.now()}`;
+      const before = (await http.get('/v1/sales/expenses').set(A()).expect(200)).body.length;
+      const first = await http
+        .post('/v1/sales/expenses')
+        .set(K(key))
+        .send({ category: 'Transport', amount: 1500 })
+        .expect(201);
+      const again = await http
+        .post('/v1/sales/expenses')
+        .set(K(key))
+        .send({ category: 'Transport', amount: 1500 })
+        .expect(201);
+      expect(again.headers['idempotent-replayed']).toBe('true');
+      expect(again.body.id).toBe(first.body.id);
+      expect((await http.get('/v1/sales/expenses').set(A()).expect(200)).body.length).toBe(before + 1);
+      // Même clé pour une autre opération : refusé
+      const reused = await http.put('/v1/shop/settings').set(K(key)).send({}).expect(409);
+      expect(reused.body.error.message).toContain('autre opération');
+      // Une erreur n'est pas gardée : on corrige et on renvoie avec la même clé
+      const k2 = `exp2-${Date.now()}`;
+      await http.post('/v1/sales/expenses').set(K(k2)).send({ category: 'T', amount: 1 }).expect(422);
+      await http.post('/v1/sales/expenses').set(K(k2)).send({ category: 'Taxi', amount: 1000 }).expect(201);
+      // Sans clé : comme avant
+      await http.post('/v1/sales/expenses').set(A()).send({ category: 'Taxi', amount: 1000 }).expect(201);
+    });
+
     it('historique : totaux de toute la période, même quand la liste est paginée', async () => {
       const today = new Date().toISOString().slice(0, 10);
       const all = (await http.get(`/v1/sales?from=${today}&to=${today}&limit=100`).set(A()).expect(200)).body.data as {

@@ -9,6 +9,7 @@ import '../../core/glass.dart';
 import '../../core/models.dart';
 import '../../core/providers.dart';
 import '../../core/widgets.dart';
+import '../../core/op_key.dart';
 
 /// Fiche client ou fournisseur ([supplier]) : création ([customerId] null) ou modification.
 class CustomerEditorScreen extends ConsumerStatefulWidget {
@@ -22,6 +23,7 @@ class CustomerEditorScreen extends ConsumerStatefulWidget {
 }
 
 class _CustomerEditorScreenState extends ConsumerState<CustomerEditorScreen> {
+  final _op = OpKey(); // même clé à chaque essai : pas de doublon
   final _name = TextEditingController();
   final _phone = TextEditingController();
   final _email = TextEditingController();
@@ -121,7 +123,13 @@ class _CustomerEditorScreenState extends ConsumerState<CustomerEditorScreen> {
     try {
       final saved = await ref
           .read(repoProvider)
-          .saveCustomer(draft, id: widget.customerId, withLimit: canLimit, type: _supplier ? 'supplier' : 'customer');
+          .saveCustomer(
+            draft,
+            id: widget.customerId,
+            withLimit: canLimit,
+            type: _supplier ? 'supplier' : 'customer',
+            key: widget.customerId == null ? _op.of(draft.toJson(withLimit: canLimit)) : null,
+          );
       _supplier ? refreshPurchasing(ref) : refreshBusinessData(ref);
       if (!mounted) return;
       showInfo(context, _editing ? 'Fiche enregistrée' : '${saved.name} ajouté(e)');

@@ -1,5 +1,5 @@
 import { Controller, Get, Module } from '@nestjs/common';
-import { APP_FILTER, APP_GUARD } from '@nestjs/core';
+import { APP_FILTER, APP_GUARD, APP_INTERCEPTOR } from '@nestjs/core';
 import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
 import { sql } from 'drizzle-orm';
 import { CatalogModule } from './modules/catalog/catalog.module';
@@ -26,6 +26,7 @@ import { DbModule } from './shared/db/db.module';
 import { DbService } from './shared/db/db.service';
 import { EventsModule } from './shared/events/events.module';
 import { AllExceptionsFilter } from './shared/http/all-exceptions.filter';
+import { IdempotencyInterceptor } from './shared/http/idempotency.interceptor';
 import { TenantGuard } from './shared/tenant/tenant.guard';
 
 @Controller()
@@ -71,6 +72,8 @@ class HealthController {
     { provide: APP_GUARD, useClass: JwtAuthGuard },
     { provide: APP_GUARD, useClass: TenantGuard },
     { provide: APP_FILTER, useClass: AllExceptionsFilter },
+    // Après les gardes : l'utilisateur est connu
+    { provide: APP_INTERCEPTOR, useClass: IdempotencyInterceptor },
   ],
 })
 export class AppModule {}

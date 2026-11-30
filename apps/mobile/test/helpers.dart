@@ -97,6 +97,7 @@ class FakeRepo extends SamaRepository {
     int cost = 0,
     String? categoryId,
     int lowStockThreshold = 5,
+    String? key,
   }) async {
     createdProducts.add(name);
     return Product(id: 'new-${createdProducts.length}', name: name, price: price, cost: cost);
@@ -107,7 +108,7 @@ class FakeRepo extends SamaRepository {
   final categoryOps = <String>[];
 
   @override
-  Future<Product> saveProduct(ProductDraft d, {String? id}) async {
+  Future<Product> saveProduct(ProductDraft d, {String? id, String? key}) async {
     savedDrafts.add((id, d));
     if (d.barcode == '0000000000000') {
       throw const ApiException('CONFLICT', 'Ce code-barres est déjà utilisé par « Savon noir »', status: 409);
@@ -791,6 +792,7 @@ class FakeRepo extends SamaRepository {
     String? id,
     bool withLimit = true,
     String type = 'customer',
+    String? key,
   }) async {
     savedCustomers.add((id, draft.toJson(withLimit: withLimit)));
     savedTypes.add(type);
@@ -801,7 +803,7 @@ class FakeRepo extends SamaRepository {
   Future<void> deleteCustomer(String id) async => deletedCustomers.add(id);
 
   @override
-  Future<int> adjustBalance(String customerId, {required int amount, required String reason}) async {
+  Future<int> adjustBalance(String customerId, {required int amount, required String reason, String? key}) async {
     adjustments.add((customerId, amount, reason));
     return 17500 + amount;
   }
@@ -1100,6 +1102,7 @@ class FakeRepo extends SamaRepository {
     List<({String lineId, double quantity, int unitCost})> lines = const [],
     String? note,
     ({int amount, PayMethod method})? payment,
+    String? key,
   }) async {
     receptions.add((id, lines, note, payment));
     return _detail(id);
@@ -1111,6 +1114,7 @@ class FakeRepo extends SamaRepository {
     required int amount,
     required PayMethod method,
     String? paymentId,
+    String? key,
   }) async {
     purchasePayments.add((id, amount, method));
     return _detail(id);
@@ -1164,7 +1168,7 @@ class FakeRepo extends SamaRepository {
   );
 
   @override
-  Future<int> paySupplier(String id, {required int amount, required PayMethod method}) async {
+  Future<int> paySupplier(String id, {required int amount, required PayMethod method, String? key}) async {
     supplierPayments.add((id, amount, method));
     return 22500 - amount;
   }
@@ -1634,7 +1638,12 @@ class FakeRepo extends SamaRepository {
   }
 
   @override
-  Future<CashSession> cashMovement({required bool isIn, required int amount, required String reason}) async {
+  Future<CashSession> cashMovement({
+    required bool isIn,
+    required int amount,
+    required String reason,
+    String? key,
+  }) async {
     cashMovements.add((isIn, amount, reason));
     return demoCashSession;
   }
@@ -1793,7 +1802,18 @@ class FakeRepo extends SamaRepository {
   final expenses = <(String, int)>[];
 
   @override
-  Future<void> addExpense({required String category, required int amount}) async => expenses.add((category, amount));
+  Future<void> addExpense({required String category, required int amount, String? key}) async {
+    expenseKeys.add(key);
+    if (failExpense) {
+      failExpense = false;
+      throw const ApiException('NETWORK', 'Pas de connexion');
+    }
+    expenses.add((category, amount));
+  }
+
+  /// Clés d'idempotence reçues pour les dépenses ; [failExpense] : le prochain envoi échoue (réseau).
+  final expenseKeys = <String?>[];
+  bool failExpense = false;
 
   // ---------- Réservation ----------
   BookingSettings bookingSettingsValue = const BookingSettings(bookingPath: '/r/awa-beaute');

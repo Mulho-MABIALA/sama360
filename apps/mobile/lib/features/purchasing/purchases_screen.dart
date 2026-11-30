@@ -11,6 +11,7 @@ import '../../core/models.dart';
 import '../../core/providers.dart';
 import '../../core/theme.dart';
 import '../../core/widgets.dart';
+import '../../core/op_key.dart';
 import 'invoice_scan_screen.dart';
 import '../customers/customers_screens.dart' show sinceText;
 import '../sales/receipt_screen.dart' show receiptActionsProvider, whatsAppUri;
@@ -352,6 +353,7 @@ class SupplierScreen extends ConsumerWidget {
   final String supplierId;
 
   Future<void> _pay(BuildContext context, WidgetRef ref, SupplierOverview o) async {
+    final op = OpKey(); // un seul paiement si l'envoi est répété
     final done = await showModalBottomSheet<bool>(
       useRootNavigator: true,
       context: context,
@@ -361,7 +363,9 @@ class SupplierScreen extends ConsumerWidget {
         title: 'Payer ${o.supplier.name}',
         subtitle: 'Vous lui devez ${money(o.due)} · réparti sur les bons les plus anciens',
         max: o.due,
-        onPay: (amount, method) => ref.read(repoProvider).paySupplier(o.supplier.id, amount: amount, method: method),
+        onPay: (amount, method) => ref
+            .read(repoProvider)
+            .paySupplier(o.supplier.id, amount: amount, method: method, key: op.of([amount, method.api])),
       ),
     );
     if (done == true && context.mounted) {

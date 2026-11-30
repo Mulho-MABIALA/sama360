@@ -27,4 +27,31 @@ void main() {
     await tester.pumpAndSettle();
     expect(repo.reportRequests.length, greaterThan(before));
   });
+
+  testWidgets('dépense : même clé d’idempotence si l’envoi échoue puis est refait, nouvelle clé si le montant change', (
+    tester,
+  ) async {
+    phoneSize(tester);
+    final repo = FakeRepo()..failExpense = true;
+    await pumpSama(tester, repo: repo);
+    await tester.tap(find.text('Dépense').first);
+    await tester.pumpAndSettle();
+    await tester.enterText(find.widgetWithText(TextField, 'Montant'), '2000');
+    await tester.tap(find.text('Enregistrer'));
+    await tester.pumpAndSettle(); // réseau coupé : la fiche reste ouverte
+    await tester.tap(find.text('Enregistrer'));
+    await tester.pumpAndSettle();
+    expect(repo.expenseKeys, hasLength(2));
+    expect(repo.expenseKeys.first, isNotNull);
+    expect(repo.expenseKeys[1], repo.expenseKeys.first);
+    expect(repo.expenses.single.$2, 2000);
+
+    // Une nouvelle dépense (nouvelle fiche) : une autre clé
+    await tester.tap(find.text('Dépense').first);
+    await tester.pumpAndSettle();
+    await tester.enterText(find.widgetWithText(TextField, 'Montant'), '2000');
+    await tester.tap(find.text('Enregistrer'));
+    await tester.pumpAndSettle();
+    expect(repo.expenseKeys.last, isNot(repo.expenseKeys.first));
+  });
 }

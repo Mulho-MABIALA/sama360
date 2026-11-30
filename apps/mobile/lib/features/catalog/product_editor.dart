@@ -14,6 +14,7 @@ import '../../core/providers.dart';
 import '../../core/theme.dart';
 import '../../core/trades.dart';
 import '../../core/widgets.dart';
+import '../../core/op_key.dart';
 import 'variants_screen.dart' show variantTitleFor;
 import 'barcode_scanner.dart';
 import 'categories_screen.dart' show pickOrCreateCategory;
@@ -35,6 +36,7 @@ class ProductEditorScreen extends ConsumerStatefulWidget {
 }
 
 class _ProductEditorScreenState extends ConsumerState<ProductEditorScreen> {
+  final _op = OpKey(); // même clé à chaque essai : pas de doublon
   final _name = TextEditingController();
   final _price = TextEditingController();
   final _cost = TextEditingController();
@@ -241,7 +243,11 @@ class _ProductEditorScreenState extends ConsumerState<ProductEditorScreen> {
     setState(() => _busy = true);
     final repo = ref.read(repoProvider);
     try {
-      final saved = await repo.saveProduct(draft, id: widget.productId);
+      final saved = await repo.saveProduct(
+        draft,
+        id: widget.productId,
+        key: widget.productId == null ? _op.of(draft.toJson()) : null,
+      );
       if (initialQty > 0 && !thenVariants) {
         try {
           await repo.addStock(saved.id, initialQty, unitCost: cost > 0 ? cost : null);

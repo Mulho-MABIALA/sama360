@@ -142,17 +142,25 @@ class ApiClient {
   Future<T> get<T>(String path, {Map<String, dynamic>? query}) =>
       _wrap(() => dio.get<T>(path, queryParameters: _clean(query)));
 
-  Future<T> post<T>(String path, {Object? data, bool public = false, String? businessId}) => _wrap(
+  /// [key] : clé d'idempotence (en-tête « Idempotency-Key »). Même clé à chaque essai d'une même
+  /// opération (réponse perdue, nouvel appui) : le serveur ne la fait qu'une fois.
+  Future<T> post<T>(String path, {Object? data, bool public = false, String? businessId, String? key}) => _wrap(
     () => dio.post<T>(
       path,
       data: data ?? const {},
-      options: Options(extra: {'public': public}, headers: businessId == null ? null : {'X-Business-Id': businessId}),
+      options: Options(extra: {'public': public}, headers: {'X-Business-Id': ?businessId, 'Idempotency-Key': ?key}),
     ),
   );
 
   Future<T> patch<T>(String path, {Object? data}) => _wrap(() => dio.patch<T>(path, data: data));
 
-  Future<T> put<T>(String path, {Object? data}) => _wrap(() => dio.put<T>(path, data: data));
+  Future<T> put<T>(String path, {Object? data, String? key}) => _wrap(
+    () => dio.put<T>(
+      path,
+      data: data,
+      options: Options(headers: {'Idempotency-Key': ?key}),
+    ),
+  );
 
   Future<T> delete<T>(String path, {Object? data}) => _wrap(() => dio.delete<T>(path, data: data));
 

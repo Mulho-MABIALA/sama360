@@ -14,6 +14,7 @@ import '../../core/models.dart';
 import '../../core/providers.dart';
 import '../../core/theme.dart';
 import '../../core/widgets.dart';
+import '../../core/op_key.dart';
 import '../sales/receipt_screen.dart' show receiptActionsProvider, whatsAppUri;
 import '../locations/locations_screen.dart' show SellingAtBanner;
 import 'statement_pdf.dart';
@@ -1037,6 +1038,7 @@ class _AdjustSheet extends ConsumerStatefulWidget {
 }
 
 class _AdjustSheetState extends ConsumerState<_AdjustSheet> {
+  final _op = OpKey(); // même clé à chaque essai : pas de doublon
   final _amount = TextEditingController();
   final _reason = TextEditingController();
   bool _increase = true; // reprise d'ancienne dette / remise de dette
@@ -1068,7 +1070,12 @@ class _AdjustSheetState extends ConsumerState<_AdjustSheet> {
     try {
       await ref
           .read(repoProvider)
-          .adjustBalance(widget.customerId, amount: _increase ? a : -a, reason: _reason.text.trim());
+          .adjustBalance(
+            widget.customerId,
+            amount: _increase ? a : -a,
+            reason: _reason.text.trim(),
+            key: _op.of([_increase, a, _reason.text.trim()]),
+          );
       if (mounted) Navigator.pop(context, true);
     } catch (e) {
       if (mounted) {
@@ -1143,6 +1150,7 @@ class _RepaySheet extends ConsumerStatefulWidget {
 }
 
 class _RepaySheetState extends ConsumerState<_RepaySheet> {
+  final _op = OpKey(); // même clé à chaque essai : pas de doublon
   late final _amount = TextEditingController(text: '${widget.balance}');
   PayMethod _method = PayMethod.cash;
   bool _busy = false;
@@ -1159,7 +1167,8 @@ class _RepaySheetState extends ConsumerState<_RepaySheet> {
     if (a > widget.balance) return showInfo(context, 'Le montant dépasse la dette (${money(widget.balance)})');
     setState(() => _busy = true);
     try {
-      await ref.read(repoProvider).repay(widget.customerId, a, _method);
+      // Réseau coupé après l'envoi, puis nouvel appui : un seul remboursement
+      await ref.read(repoProvider).repay(widget.customerId, a, _method, key: _op.of([a, _method.api]));
       if (mounted) Navigator.pop(context, true);
     } catch (e) {
       if (mounted) showError(context, e);
