@@ -7,6 +7,9 @@ import 'package:sama360/core/api/session_store.dart';
 import 'package:sama360/core/models.dart';
 import 'package:sama360/core/providers.dart';
 import 'package:sama360/features/auth/auth_controller.dart';
+import 'package:sama360/core/splash_hold.dart';
+import 'package:sama360/features/shell/shell.dart';
+import 'package:sama360/router.dart';
 
 import 'helpers.dart';
 
@@ -60,4 +63,39 @@ void main() {
     final c = await _container(repo);
     expect((await c.read(authProvider.future)).signedIn, isTrue);
   });
+
+  test('écran de démarrage tenu : on y reste, l’écran demandé est gardé pour après', () {
+    expect(splashRedirect(true, '/splash'), isNull);
+    expect(splashRedirect(true, '/', uri: Uri.parse('/')), '/splash');
+    expect(splashRedirect(true, '/sales', uri: Uri.parse('/sales/s2')), '/splash?to=%2Fsales%2Fs2');
+    expect(splashRedirect(false, '/'), isNull);
+  });
+
+  testWidgets('écran de démarrage : logo et nom XIM tant qu’il est tenu, puis la connexion', (tester) async {
+    phoneSize(tester);
+    final (c, _) = await pumpSama(
+      tester,
+      auth: _SignedOut.new,
+      location: '/login',
+      overrides: [splashHoldProvider.overrideWith(_Hold.new)],
+    );
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.byType(SplashScreen), findsOneWidget);
+    expect(find.text('Un seul compte. Plusieurs services.'), findsOneWidget);
+    (c.read(splashHoldProvider.notifier) as _Hold).release();
+    await tester.pumpAndSettle();
+    expect(find.byType(SplashScreen), findsNothing);
+    expect(routerOf(c).state.uri.path, '/login');
+  });
+}
+
+class _Hold extends SplashHold {
+  @override
+  bool build() => true;
+  void release() => state = false;
+}
+
+class _SignedOut extends AuthController {
+  @override
+  Future<AuthState> build() async => const AuthState();
 }

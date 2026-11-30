@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import 'core/permissions.dart' show accessRedirect;
 import 'core/providers.dart' show currentBusinessProvider;
 import 'core/widgets.dart' show AccessDeniedScreen;
+import 'core/splash_hold.dart';
 import 'features/search/search_screen.dart';
 import 'features/business/services_screen.dart';
 import 'features/business/business_settings_screen.dart';
@@ -80,6 +81,13 @@ String? authRedirect(AsyncValue<AuthState> auth, String location, {Uri? uri}) {
   return null;
 }
 
+/// Écran de démarrage tenu au moins [splashMinimum] : on y reste (l'écran demandé est gardé pour après).
+String? splashRedirect(bool hold, String location, {Uri? uri}) {
+  if (!hold) return null;
+  if (location == '/splash') return null;
+  return uri == null || uri.path == '/' ? '/splash' : '/splash?to=${Uri.encodeComponent(uri.toString())}';
+}
+
 /// Prévient go_router quand la session change.
 class _AuthListenable extends ChangeNotifier {
   void notify() => notifyListeners();
@@ -90,14 +98,18 @@ final routerProvider = Provider<GoRouter>((ref) {
   ref.listen(authProvider, (_, _) => listenable.notify());
   // Droits connus (ou changés) : un écran interdit pour ce rôle se ferme
   ref.listen(currentBusinessProvider, (_, _) => listenable.notify());
+  // Fin de l'écran de démarrage : on part vers la connexion ou l'accueil
+  ref.listen(splashHoldProvider, (_, _) => listenable.notify());
   ref.onDispose(listenable.dispose);
 
   return GoRouter(
     initialLocation: '/splash',
     refreshListenable: listenable,
-    redirect: (_, state) =>
-        authRedirect(ref.read(authProvider), state.matchedLocation, uri: state.uri) ??
-        accessRedirect(ref.read(currentBusinessProvider).value?.permissions, state.matchedLocation),
+    // Pendant l'écran de démarrage, lui seul décide (sinon la connexion renverrait ailleurs et ferait une boucle)
+    redirect: (_, state) => ref.read(splashHoldProvider)
+        ? splashRedirect(true, state.matchedLocation, uri: state.uri)
+        : authRedirect(ref.read(authProvider), state.matchedLocation, uri: state.uri) ??
+              accessRedirect(ref.read(currentBusinessProvider).value?.permissions, state.matchedLocation),
     routes: [
       GoRoute(path: '/splash', builder: (_, _) => const SplashScreen()),
       GoRoute(path: '/denied', builder: (_, _) => const AccessDeniedScreen()),

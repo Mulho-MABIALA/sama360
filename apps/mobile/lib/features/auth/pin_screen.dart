@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../core/splash_hold.dart';
 import '../../core/biometrics.dart';
 import '../../core/glass.dart';
 import '../../core/pin_lock.dart';
@@ -595,7 +596,8 @@ class _PinGateState extends ConsumerState<PinGate> {
   @override
   Widget build(BuildContext context) {
     Widget? gate;
-    if (ref.watch(pinLockEnabledProvider)) {
+    // Pendant l'écran de démarrage, le code secret attend
+    if (ref.watch(pinLockEnabledProvider) && !ref.watch(splashHoldProvider)) {
       final me = ref.watch(authProvider).value?.me;
       if (me != null && !me.needsProfile) {
         final pin = ref.watch(pinLockProvider);
