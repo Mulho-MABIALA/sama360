@@ -44,6 +44,7 @@ import { Client } from 'pg';
 import request from 'supertest';
 import { AppModule } from '../src/app.module';
 import { ConsoleOtpSender } from '../src/modules/auth/otp-sender';
+import { AdminService } from '../src/modules/admin/admin.service';
 import { DbService } from '../src/shared/db/db.service';
 import { ClosureService } from '../src/modules/core/closure.service';
 import { NotificationsService } from '../src/modules/notifications/notifications.service';
@@ -4946,6 +4947,25 @@ describe('Socle XIM (e2e)', () => {
       expect(ov.countries[0]).toEqual(expect.objectContaining({ code: 'SN', name: 'Sénégal' }));
       expect(ov.plans.trial + ov.plans.active + ov.plans.expired + ov.plans.free).toBe(ov.businesses.total);
       expect(ov.newFeedback).toBeGreaterThanOrEqual(2);
+      // Entonnoir : chaque étape est un sous-ensemble de la précédente
+      const f = ov.funnel;
+      expect(f.signedUp).toBe(ov.businesses.total);
+      expect(f.addedProducts).toBeLessThanOrEqual(f.signedUp);
+      expect(f.firstSale).toBe(ov.businesses.everSold);
+      expect(f.sellingNow).toBeLessThanOrEqual(f.firstSale);
+      expect(f.paid).toBeGreaterThanOrEqual(1);
+      // À relancer : une boutique inscrite il y a 3 jours, sans produit ni vente
+      const sleepy = await login('+221770050009');
+      const quiet = (
+        await http.post('/v1/businesses').set(auth(sleepy.accessToken)).send({ name: 'Boutique Endormie' }).expect(201)
+      ).body.business.id as string;
+      await app.get(DbService).db.execute(sql`UPDATE core.businesses SET created_at = now() - interval '3 days' WHERE id = ${quiet}`);
+      (app.get(AdminService) as unknown as { cache?: unknown }).cache = undefined;
+      const ov2 = (await http.get('/v1/admin/overview?days=30').set(A()).expect(200)).body;
+      expect(ov2.toReach.items).toContainEqual(
+        expect.objectContaining({ id: quiet, reason: 'no_product', days: 3, ownerPhone: '+221770050009' }),
+      );
+      expect(ov2.toReach.items.find((t: { id: string }) => t.id === biz)).toBeUndefined(); // a vendu aujourd'hui
       const fb = (await http.get('/v1/admin/feedback?status=new').set(A()).expect(200)).body;
       const idea = fb.items.find((f: { message: string }) => f.message === 'Ajoutez le wolof svp');
       expect(idea).toMatchObject({

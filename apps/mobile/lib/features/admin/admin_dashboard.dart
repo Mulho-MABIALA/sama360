@@ -9,6 +9,7 @@ import '../../core/glass.dart';
 import '../../core/providers.dart';
 import '../../core/theme.dart';
 import '../../core/widgets.dart';
+import '../team/team_screen.dart' show openUrlProvider;
 import 'admin_widgets.dart';
 
 /// Back office : vue d'ensemble de XIM (boutiques, abonnements, revenus).
@@ -112,6 +113,7 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
                 ],
               ),
               const SizedBox(height: 14),
+              if (o.funnel.signedUp > 0) ...[_Funnel(f: o.funnel, wide: wide), const SizedBox(height: 14)],
               _Columns(
                 wide: wide,
                 left: [
@@ -122,25 +124,41 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
                       '${o.paymentsCount} paiement${o.paymentsCount > 1 ? 's' : ''}',
                       style: TextStyle(color: AppColors.muted, fontSize: 12.5),
                     ),
-                    child: DailyChart(
-                      key: const Key('admin_revenue_chart'),
-                      bars: true,
-                      points: o.revenueByDay,
-                      color: const Color(0xFFB7791F),
-                      format: moneyShort,
-                    ),
+                    child: o.revenueByDay.every((d) => d.value == 0)
+                        ? const _Empty(
+                            key: Key('admin_revenue_chart'),
+                            icon: Icons.workspace_premium_rounded,
+                            text: 'Aucun abonnement payé sur la période',
+                          )
+                        : DailyChart(
+                            key: const Key('admin_revenue_chart'),
+                            bars: true,
+                            points: o.revenueByDay,
+                            color: const Color(0xFFB7791F),
+                            format: moneyShort,
+                          ),
                   ),
                   AdminCard(
                     title: 'Nouvelles boutiques',
-                    child: DailyChart(
-                      points: o.signupsByDay,
-                      color: AppColors.leaf,
-                      format: (v) => '$v boutique${v > 1 ? 's' : ''}',
+                    trailing: Text(
+                      '+${o.newBusinesses} sur la période',
+                      style: TextStyle(color: AppColors.muted, fontSize: 12.5),
                     ),
+                    child: o.signupsByDay.every((d) => d.value == 0)
+                        ? const _Empty(icon: Icons.storefront_rounded, text: 'Aucune inscription sur la période')
+                        : DailyChart(
+                            bars: true,
+                            points: o.signupsByDay,
+                            color: AppColors.leaf,
+                            format: (v) => '$v boutique${v > 1 ? 's' : ''}',
+                          ),
                   ),
                   if (o.top.isNotEmpty) _TopShops(o: o),
                 ],
+                // À relancer : en tête de la colonne de droite sur bureau, juste après le parcours sur téléphone
+                lead: [_ToReach(o: o)],
                 right: [
+                  if (o.trialsEnding.isNotEmpty) _TrialsEnding(o: o),
                   AdminCard(
                     title: 'Abonnements',
                     child: Donut(
@@ -151,7 +169,6 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
                       ],
                     ),
                   ),
-                  if (o.trialsEnding.isNotEmpty) _TrialsEnding(o: o),
                   AdminCard(
                     title: 'Pays',
                     child: Column(
@@ -180,10 +197,9 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
 
 /// Deux colonnes sur bureau, une seule sur téléphone.
 class _Columns extends StatelessWidget {
-  const _Columns({required this.wide, required this.left, required this.right});
+  const _Columns({required this.wide, required this.left, required this.right, this.lead = const []});
   final bool wide;
-  final List<Widget> left;
-  final List<Widget> right;
+  final List<Widget> lead, left, right;
 
   List<Widget> _spaced(List<Widget> w) => [
     for (var i = 0; i < w.length; i++) ...[if (i > 0) const SizedBox(height: 14), w[i]],
@@ -191,7 +207,9 @@ class _Columns extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (!wide) return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: _spaced([...left, ...right]));
+    if (!wide) {
+      return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: _spaced([...lead, ...left, ...right]));
+    }
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -202,7 +220,7 @@ class _Columns extends StatelessWidget {
         const SizedBox(width: 14),
         Expanded(
           flex: 2,
-          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: _spaced(right)),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: _spaced([...lead, ...right])),
         ),
       ],
     );
@@ -274,6 +292,47 @@ class _Hero extends StatelessWidget {
         ),
       ],
     );
+    final period = o.days == 365 ? '1 an' : '${o.days} jours';
+    final neverPaid = o.revenueAllTime == 0;
+    Widget big(String label, String value, String sub, {Key? key, Widget? chip}) => Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(label, style: const TextStyle(color: muted, fontSize: 12.5)),
+        FittedBox(
+          fit: BoxFit.scaleDown,
+          alignment: Alignment.centerLeft,
+          child: Text(
+            value,
+            key: key,
+            style: const TextStyle(color: Colors.white, fontSize: 34, fontWeight: FontWeight.w900, letterSpacing: -1),
+          ),
+        ),
+        const SizedBox(height: 2),
+        Row(
+          children: [
+            if (chip != null) ...[chip, const SizedBox(width: 8)],
+            Flexible(
+              child: Text(sub, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(color: muted, fontSize: 12)),
+            ),
+          ],
+        ),
+      ],
+    );
+    final xim = big(
+      'Encaissé par XIM · $period',
+      moneyShort(o.revenue),
+      neverPaid
+          ? 'Pas encore d’abonnement payé · ${o.plans[AdminPlan.trial] ?? 0} boutiques en essai'
+          : 'contre ${moneyShort(o.revenuePrevious)} la période précédente',
+      key: const Key('admin_revenue'),
+      chip: change == null ? null : TrendChip(pct: change, onDark: true),
+    );
+    final merchants = big(
+      'Vendu par les commerçants · 30 jours',
+      moneyShort(o.gmv30),
+      '${o.sales30} vente${o.sales30 > 1 ? 's' : ''} dans ${o.everSold} boutique${o.everSold > 1 ? 's' : ''}',
+      key: const Key('admin_gmv'),
+    );
     return Sheen(
       radius: 26,
       child: ClipRRect(
@@ -286,37 +345,28 @@ class _Hero extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
-                  'Encaissé sur ${o.days == 365 ? '1 an' : '${o.days} jours'}',
-                  style: const TextStyle(color: muted, fontSize: 12.5),
+                LayoutBuilder(
+                  builder: (context, c) => c.maxWidth >= 560
+                      ? IntrinsicHeight(
+                          child: Row(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              Expanded(child: xim),
+                              Container(
+                                width: 1,
+                                margin: const EdgeInsets.symmetric(horizontal: 20),
+                                color: Colors.white.withValues(alpha: 0.18),
+                              ),
+                              Expanded(child: merchants),
+                            ],
+                          ),
+                        )
+                      : Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [xim, const SizedBox(height: 14), merchants],
+                        ),
                 ),
-                FittedBox(
-                  fit: BoxFit.scaleDown,
-                  alignment: Alignment.centerLeft,
-                  child: Text(
-                    moneyShort(o.revenue),
-                    key: const Key('admin_revenue'),
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontSize: 36,
-                      fontWeight: FontWeight.w900,
-                      letterSpacing: -1,
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 4),
-                Row(
-                  children: [
-                    if (change != null) ...[TrendChip(pct: change, onDark: true), const SizedBox(width: 8)],
-                    Flexible(
-                      child: Text(
-                        'vs ${moneyShort(o.revenuePrevious)} la période précédente',
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(color: muted, fontSize: 12),
-                      ),
-                    ),
-                  ],
-                ),
+                if (!neverPaid) ...[
                 const SizedBox(height: 16),
                 Container(
                   padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 14),
@@ -342,11 +392,7 @@ class _Hero extends StatelessWidget {
                     },
                   ),
                 ),
-                const SizedBox(height: 10),
-                Text(
-                  'Les commerçants ont vendu pour ${moneyShort(o.gmv30)} en 30 jours (${o.sales30} ventes).',
-                  style: const TextStyle(color: muted, fontSize: 12),
-                ),
+                ],
               ],
             ),
           ),
@@ -470,18 +516,26 @@ class _Weeks extends StatelessWidget {
       child: Text(text, textAlign: flex == 3 ? TextAlign.start : TextAlign.end, style: style),
     );
     final total = o.weeks.fold((0, 0, 0), (t, w) => (t.$1 + w.signups, t.$2 + w.sold, t.$3 + w.paid));
+    // Les semaines vides avant le lancement n'apprennent rien : on part de la première semaine active
+    bool empty(AdminWeek w) => w.signups + w.sold + w.paid + w.stopped + w.trialsLost == 0;
+    final first = o.weeks.indexWhere((w) => !empty(w));
+    final shown = first <= 0 ? o.weeks : o.weeks.sublist(first.clamp(0, o.weeks.length - 1));
+    final best = shown.fold(1, (m, w) => w.signups > m ? w.signups : m);
+    final narrow = MediaQuery.sizeOf(context).width < 520;
     return AdminCard(
       key: const Key('admin_weeks'),
       title: 'Semaine par semaine',
       child: Column(
         children: [
           Text(
-            'Sur 8 semaines : ${total.$1} inscrits, ${total.$2} vendent${pct(total.$2, total.$1)}, '
+            'Sur ${shown.length} semaine${shown.length > 1 ? 's' : ''} : ${total.$1} inscrits, ${total.$2} vendent${pct(total.$2, total.$1)}, '
             '${total.$3} passés à Pro${pct(total.$3, total.$1)}',
             style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13),
           ),
           const SizedBox(height: 10),
-          Row(
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 8),
+            child: Row(
             children: [
               cell('Semaine', style: head, flex: 3),
               cell('Inscrits', style: head),
@@ -490,13 +544,43 @@ class _Weeks extends StatelessWidget {
               cell('Arrêts', style: head),
             ],
           ),
+          ),
           const SizedBox(height: 4),
-          for (final w in o.weeks.reversed)
-            Padding(
-              padding: const EdgeInsets.symmetric(vertical: 6),
+          for (final (i, w) in shown.reversed.indexed)
+            Container(
+              padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 8),
+              decoration: BoxDecoration(
+                color: i == 0 ? AppColors.leaf.withValues(alpha: 0.08) : null,
+                borderRadius: BorderRadius.circular(10),
+              ),
               child: Row(
                 children: [
-                  cell('du ${DateFormat('d MMM', 'fr').format(w.week)}', flex: 3),
+                  Expanded(
+                    flex: 3,
+                    child: Row(
+                      children: [
+                        Flexible(
+                          child: Text(
+                            i == 0
+                                ? (narrow ? 'Cette sem.' : 'Cette semaine')
+                                : '${narrow ? '' : 'du '}${DateFormat('d MMM', 'fr').format(w.week)}',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        // Barre : volume d'inscriptions de la semaine
+                        if (!narrow) Container(
+                          width: 36.0 * w.signups / best,
+                          height: 6,
+                          decoration: BoxDecoration(
+                            color: AppColors.leaf.withValues(alpha: 0.5),
+                            borderRadius: BorderRadius.circular(3),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
                   cell('${w.signups}', style: const TextStyle(fontWeight: FontWeight.w800)),
                   cell(
                     '${w.sold}',
@@ -526,4 +610,253 @@ class _Weeks extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Carte vide : rien à tracer sur la période.
+class _Empty extends StatelessWidget {
+  const _Empty({super.key, required this.icon, required this.text});
+  final IconData icon;
+  final String text;
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.symmetric(vertical: 18),
+    child: Row(
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: [
+        Icon(icon, size: 18, color: AppColors.muted),
+        const SizedBox(width: 8),
+        Flexible(child: Text(text, style: TextStyle(color: AppColors.muted))),
+      ],
+    ),
+  );
+}
+
+/// De l'inscription au paiement : chaque étape, sa part des inscrits et la plus grosse perte.
+class _Funnel extends StatelessWidget {
+  const _Funnel({required this.f, required this.wide});
+  final AdminFunnel f;
+  final bool wide;
+
+  @override
+  Widget build(BuildContext context) {
+    final steps = [
+      (Icons.how_to_reg_rounded, 'Inscrites', f.signedUp),
+      (Icons.inventory_2_rounded, 'Ont ajouté un produit', f.addedProducts),
+      (Icons.point_of_sale_rounded, 'Ont fait une vente', f.firstSale),
+      (Icons.bolt_rounded, 'Vendent cette semaine', f.sellingNow),
+      (Icons.workspace_premium_rounded, 'Ont payé Pro', f.paid),
+    ];
+    // Étape où l'on perd le plus de boutiques : là où il faut agir
+    var worst = -1, worstLoss = 0;
+    for (var i = 1; i < steps.length; i++) {
+      final loss = steps[i - 1].$3 - steps[i].$3;
+      if (loss > worstLoss) (worst, worstLoss) = (i, loss);
+    }
+    Widget step(int i) {
+      final (icon, label, n) = steps[i];
+      final ratio = f.signedUp == 0 ? 0.0 : n / f.signedUp;
+      final hot = i == worst;
+      return Container(
+        key: Key('funnel_$i'),
+        padding: const EdgeInsets.all(12),
+        decoration: BoxDecoration(
+          color: hot ? AppColors.orange.withValues(alpha: 0.10) : Colors.white.withValues(alpha: 0.45),
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: hot ? AppColors.orange.withValues(alpha: 0.5) : Colors.transparent),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Icon(icon, size: 16, color: hot ? AppColors.warnText : AppColors.leaf),
+                const SizedBox(width: 6),
+                Expanded(
+                  child: Text(
+                    label,
+                    maxLines: 2,
+                    style: TextStyle(fontSize: 12, color: AppColors.muted, fontWeight: FontWeight.w600),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 6),
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.baseline,
+              textBaseline: TextBaseline.alphabetic,
+              children: [
+                Text('$n', style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w900)),
+                const SizedBox(width: 6),
+                if (i > 0) Text('${(ratio * 100).round()} %', style: TextStyle(color: AppColors.muted, fontSize: 12)),
+              ],
+            ),
+            const SizedBox(height: 6),
+            ClipRRect(
+              borderRadius: BorderRadius.circular(4),
+              child: LinearProgressIndicator(
+                value: ratio,
+                minHeight: 6,
+                backgroundColor: AppColors.leaf.withValues(alpha: 0.12),
+                color: hot ? AppColors.orange : AppColors.leaf,
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+
+    return AdminCard(
+      key: const Key('admin_funnel'),
+      title: 'Parcours des boutiques',
+      trailing: Text('depuis le début', style: TextStyle(color: AppColors.muted, fontSize: 12.5)),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (wide)
+            Row(
+              children: [
+                for (var i = 0; i < steps.length; i++) ...[
+                  if (i > 0)
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 4),
+                      child: Icon(Icons.chevron_right_rounded, size: 18, color: AppColors.muted),
+                    ),
+                  Expanded(child: step(i)),
+                ],
+              ],
+            )
+          else
+            // Téléphone : une ligne par étape, plus compact
+            for (var i = 0; i < steps.length; i++)
+              Container(
+                key: Key('funnel_$i'),
+                margin: const EdgeInsets.only(bottom: 6),
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                decoration: BoxDecoration(
+                  color: i == worst ? AppColors.orange.withValues(alpha: 0.10) : null,
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Column(
+                  children: [
+                    Row(
+                      children: [
+                        Icon(steps[i].$1, size: 16, color: i == worst ? AppColors.warnText : AppColors.leaf),
+                        const SizedBox(width: 8),
+                        Expanded(child: Text(steps[i].$2, style: const TextStyle(fontWeight: FontWeight.w600))),
+                        Text('${steps[i].$3}', style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 16)),
+                        SizedBox(
+                          width: 46,
+                          child: Text(
+                            i == 0 || f.signedUp == 0 ? '' : '${(steps[i].$3 * 100 / f.signedUp).round()} %',
+                            textAlign: TextAlign.end,
+                            style: TextStyle(color: AppColors.muted, fontSize: 12),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 6),
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(4),
+                      child: LinearProgressIndicator(
+                        value: f.signedUp == 0 ? 0 : steps[i].$3 / f.signedUp,
+                        minHeight: 5,
+                        backgroundColor: AppColors.leaf.withValues(alpha: 0.12),
+                        color: i == worst ? AppColors.orange : AppColors.leaf,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+          if (worst > 0) ...[
+            const SizedBox(height: 10),
+            Text(
+              'Plus grosse perte : $worstLoss boutique${worstLoss > 1 ? 's' : ''} entre « ${steps[worst - 1].$2.toLowerCase()} » '
+              'et « ${steps[worst].$2.toLowerCase()} ».',
+              key: const Key('funnel_hint'),
+              style: TextStyle(color: AppColors.warnText, fontSize: 12.5, fontWeight: FontWeight.w700),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+/// Boutiques à relancer : un message WhatsApp au bon moment évite qu'elles abandonnent.
+class _ToReach extends ConsumerWidget {
+  const _ToReach({required this.o});
+  final AdminOverview o;
+
+  void _whatsApp(WidgetRef ref, AdminNudge n) {
+    final digits = n.ownerPhone.replaceAll(RegExp(r'\D'), '');
+    final first = n.ownerName?.split(' ').first;
+    final hello = switch (n.reason) {
+      NudgeReason.noProduct =>
+        'Bonjour${first == null ? '' : ' $first'}, c’est l’équipe XIM. Besoin d’aide pour ajouter vos premiers produits ?',
+      NudgeReason.noSale =>
+        'Bonjour${first == null ? '' : ' $first'}, c’est l’équipe XIM. Vos produits sont prêts : on vous montre comment faire votre première vente ?',
+      NudgeReason.idle =>
+        'Bonjour${first == null ? '' : ' $first'}, c’est l’équipe XIM. Tout se passe bien avec l’app ? On peut vous aider ?',
+    };
+    ref.read(openUrlProvider)(Uri.parse('https://wa.me/$digits?text=${Uri.encodeComponent(hello)}'));
+  }
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) => AdminCard(
+    key: const Key('admin_to_reach'),
+    title: 'À relancer',
+    trailing: o.toReachTotal == 0
+        ? null
+        : Container(
+            padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
+            decoration: BoxDecoration(
+              color: AppColors.orange.withValues(alpha: 0.16),
+              borderRadius: BorderRadius.circular(20),
+            ),
+            child: Text(
+              '${o.toReachTotal}',
+              style: TextStyle(color: AppColors.warnText, fontWeight: FontWeight.w900, fontSize: 12.5),
+            ),
+          ),
+    child: o.toReach.isEmpty
+        ? const _Empty(icon: Icons.check_circle_rounded, text: 'Toutes les boutiques sont actives')
+        : Column(
+            children: [
+              for (final n in o.toReach)
+                ListTile(
+                  key: Key('nudge_${n.id}'),
+                  contentPadding: EdgeInsets.zero,
+                  dense: true,
+                  onTap: () => context.push('/admin/merchants/${n.id}'),
+                  leading: ShopAvatar(n.name, size: 36),
+                  title: Text(
+                    n.name,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(fontWeight: FontWeight.w700),
+                  ),
+                  subtitle: Text(
+                    n.detail,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(color: n.reason == NudgeReason.idle ? AppColors.danger : AppColors.warnText),
+                  ),
+                  trailing: IconButton(
+                    key: Key('nudge_wa_${n.id}'),
+                    tooltip: 'Écrire sur WhatsApp',
+                    onPressed: () => _whatsApp(ref, n),
+                    icon: Icon(Icons.chat_rounded, color: AppColors.green),
+                  ),
+                ),
+              if (o.toReachTotal > o.toReach.length)
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: Text(
+                    '+ ${o.toReachTotal - o.toReach.length} autres dans Commerçants',
+                    style: TextStyle(color: AppColors.muted, fontSize: 12),
+                  ),
+                ),
+            ],
+          ),
+  );
 }

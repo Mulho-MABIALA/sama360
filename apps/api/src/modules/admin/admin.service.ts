@@ -492,6 +492,33 @@ export class AdminService {
     const activeShops = alive.filter((b) => b.stats.sales7 > 0).length;
     const weeks = this.weekly(rows, stats, paid, now);
     const withSales = alive.filter((b) => b.stats.lastSaleAt).length;
+    const everPaid = new Set(paid.map((p) => p.business_id as string));
+
+    // Entonnoir : où les commerçants décrochent, de l'inscription jusqu'au paiement
+    const funnel = {
+      signedUp: alive.length,
+      addedProducts: alive.filter((b) => b.stats.products > 0).length,
+      firstSale: withSales,
+      sellingNow: activeShops,
+      paid: alive.filter((b) => everPaid.has(b.id)).length,
+    };
+
+    // À relancer : jamais vendu (inscrites depuis 2 jours ou plus) ou plus de vente depuis 7 jours
+    const daysSince = (iso: string) => Math.floor((now.getTime() - new Date(iso).getTime()) / DAY);
+    const nudges = alive
+      .filter((b) => b.status !== 'suspended')
+      .map((b) => {
+        if (!b.stats.lastSaleAt) {
+          const d = daysSince(b.createdAt);
+          return d >= 2 ? { b, reason: (b.stats.products > 0 ? 'no_sale' : 'no_product') as string, days: d } : null;
+        }
+        const d = daysSince(b.stats.lastSaleAt);
+        return d >= 7 ? { b, reason: 'idle', days: d } : null;
+      })
+      .filter((x): x is { b: (typeof alive)[number]; reason: string; days: number } => x !== null)
+      // Les plus récentes d'abord : c'est là qu'une relance a le plus de chances de marcher
+      .sort((x, y) => x.days - y.days);
+
     return {
       days,
       generatedAt: now.toISOString(),
@@ -525,6 +552,19 @@ export class AdminService {
       },
       // Semaine par semaine : inscrits, ceux qui vendent, ceux qui paient, ceux qui arrêtent
       weeks,
+      funnel,
+      toReach: {
+        total: nudges.length,
+        items: nudges.slice(0, 8).map(({ b, reason, days: d }) => ({
+          id: b.id,
+          name: b.name,
+          ownerName: b.owner.name,
+          ownerPhone: b.owner.phone,
+          plan: b.plan.state,
+          reason,
+          days: d,
+        })),
+      },
       pendingPayments: Number(pending.n),
       merchantsGmv30: alive.reduce((s, b) => s + b.stats.revenue30, 0),
       merchantsSales30: alive.reduce((s, b) => s + b.stats.sales30, 0),

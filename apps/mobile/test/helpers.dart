@@ -2885,6 +2885,15 @@ AdminOverview fakeOverview({int days = 30}) {
     'trialsEnding': [
       {'id': 'b2', 'name': 'Chez Maman Mav', 'ownerPhone': '+242061234567', 'daysLeft': 2},
     ],
+    'funnel': {'signedUp': 128, 'addedProducts': 104, 'firstSale': 87, 'sellingNow': 74, 'paid': 36},
+    'toReach': {
+      'total': 11,
+      'items': [
+        {'id': 'b2', 'name': 'Chez Maman Mav', 'ownerName': 'Mav Okemba', 'ownerPhone': '+242061234567', 'plan': 'trial', 'reason': 'no_product', 'days': 3},
+        {'id': 'b4', 'name': 'Quincaillerie Touba', 'ownerName': 'Modou', 'ownerPhone': '+221770000004', 'plan': 'trial', 'reason': 'no_sale', 'days': 5},
+        {'id': 'b3', 'name': 'Koné Market', 'ownerName': 'Awa Koné', 'ownerPhone': '+2250707123456', 'plan': 'expired', 'reason': 'idle', 'days': 12},
+      ],
+    },
     'weeks': [
       for (var i = 0; i < 8; i++)
         {

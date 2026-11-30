@@ -7,6 +7,7 @@ import 'package:sama360/core/admin_models.dart';
 import 'package:sama360/features/auth/auth_controller.dart';
 import 'package:sama360/core/models.dart';
 import 'package:sama360/features/admin/admin_widgets.dart';
+import 'package:sama360/features/team/team_screen.dart' show openUrlProvider;
 import 'helpers.dart';
 
 AdminBusinessDetail detailOf(AdminBusiness b, {String? suspendedReason, String status = 'active'}) =>
@@ -145,7 +146,7 @@ void main() {
       300,
       scrollable: find.byType(Scrollable).first,
     );
-    expect(find.text('du 16 nov.'), findsOneWidget);
+    expect(find.text('Cette sem.'), findsOneWidget);
     expect(find.textContaining('108 inscrits, 76 vendent (70 %)'), findsOneWidget);
     await tester.scrollUntilVisible(
       find.byKey(const Key('admin_days_7')),
@@ -154,9 +155,11 @@ void main() {
     );
 
     // Autre période : le tableau de bord est rechargé
+    await tester.ensureVisible(find.byKey(const Key('admin_days_7')));
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('admin_days_7')));
     await tester.pumpAndSettle();
-    expect(find.text('Encaissé sur 7 jours'), findsOneWidget);
+    expect(find.text('Encaissé par XIM · 7 jours'), findsOneWidget);
 
     // Paiements à vérifier
     await tester.tap(find.byKey(const Key('admin_tab_payments')));
@@ -250,12 +253,34 @@ void main() {
   testWidgets('grand écran : menu latéral et tableau des commerçants', (tester) async {
     desktopSize(tester);
     final repo = adminRepo();
-    await pumpAdmin(tester, repo: repo);
+    final opened = <Uri>[];
+    await pumpAdmin(
+      tester,
+      repo: repo,
+      overrides: [
+        openUrlProvider.overrideWithValue((u) async {
+          opened.add(u);
+          return true;
+        }),
+      ],
+    );
     expect(find.text('Back office'), findsOneWidget);
     expect(find.byKey(const Key('admin_side_merchants')), findsOneWidget);
     expect(find.byKey(const Key('admin_tab_merchants')), findsNothing);
     expect(find.text('Boutiques les plus actives'), findsOneWidget);
     expect(find.text('Essais qui se terminent'), findsOneWidget);
+    // Parcours : la plus grosse perte est signalée
+    expect(find.byKey(const Key('admin_funnel')), findsOneWidget);
+    expect(find.textContaining('Plus grosse perte : 38 boutiques'), findsOneWidget);
+    // À relancer : message WhatsApp adapté à la situation
+    expect(find.text('À relancer'), findsOneWidget);
+    expect(find.text('Aucun produit ajouté · inscrite il y a 3 j'), findsOneWidget);
+    await tester.ensureVisible(find.byKey(const Key('nudge_wa_b4')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('nudge_wa_b4')));
+    await tester.pumpAndSettle();
+    expect(opened.last.toString(), contains('wa.me/221770000004'));
+    expect(Uri.decodeComponent(opened.last.toString()), contains('première vente'));
 
     await tester.tap(find.byKey(const Key('admin_side_merchants')));
     await tester.pumpAndSettle();

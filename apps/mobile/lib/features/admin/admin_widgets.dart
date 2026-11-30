@@ -120,7 +120,19 @@ class AdminShell extends ConsumerWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           header,
-          Expanded(child: body),
+          // Fondu sous l'en-tête : les cartes disparaissent en douceur au lieu d'être coupées net
+          Expanded(
+            child: ShaderMask(
+              blendMode: BlendMode.dstIn,
+              shaderCallback: (r) => LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                colors: const [Colors.transparent, Colors.black],
+                stops: [0, (18 / r.height).clamp(0.0, 1.0)],
+              ).createShader(r),
+              child: body,
+            ),
+          ),
         ],
       ),
     );

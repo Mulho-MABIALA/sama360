@@ -352,6 +352,86 @@ void main() {
       await _shot(tester, name);
     });
   }
+  // Tableau de bord du back office au démarrage de XIM : peu de boutiques, pas encore de paiement
+  AdminOverview earlyOverview() {
+    final today = DateTime(2026, 11, 30);
+    List<Map<String, dynamic>> series(int Function(int) f) => [
+      for (var i = 29; i >= 0; i--)
+        {'date': today.subtract(Duration(days: i)).toIso8601String().substring(0, 10), 'value': f(i)},
+    ];
+    const signups = [0, 0, 0, 0, 1, 2, 5, 0];
+    const sold = [0, 0, 0, 0, 1, 1, 1, 0];
+    return AdminOverview.fromJson({
+      'days': 30,
+      'businesses': {'total': 8, 'new': 8, 'newPrevious': 0, 'active7': 2, 'everSold': 3, 'suspended': 0, 'deleted': 0},
+      'users': 9,
+      'plans': {'trial': 8, 'active': 0, 'expired': 0, 'free': 0},
+      'trialsEnding': [
+        {'id': 'b5', 'name': 'Diop Cosmétiques', 'ownerPhone': '+221771112233', 'daysLeft': 4},
+      ],
+      'funnel': {'signedUp': 8, 'addedProducts': 5, 'firstSale': 3, 'sellingNow': 2, 'paid': 0},
+      'toReach': {
+        'total': 4,
+        'items': [
+          {'id': 'b6', 'name': 'Chez Fatou', 'ownerName': 'Fatou Sow', 'ownerPhone': '+221772223344', 'plan': 'trial', 'reason': 'no_product', 'days': 3},
+          {'id': 'b7', 'name': 'Boulangerie Touba', 'ownerName': 'Modou', 'ownerPhone': '+221773334455', 'plan': 'trial', 'reason': 'no_sale', 'days': 6},
+          {'id': 'b8', 'name': 'Mode Abidjan', 'ownerName': 'Awa Koné', 'ownerPhone': '+2250707123456', 'plan': 'trial', 'reason': 'no_product', 'days': 9},
+          {'id': 'b5', 'name': 'Diop Cosmétiques', 'ownerName': 'Aïssa Diop', 'ownerPhone': '+221771112233', 'plan': 'trial', 'reason': 'idle', 'days': 8},
+        ],
+      },
+      'weeks': [
+        for (var i = 0; i < 8; i++)
+          {
+            'week': DateTime.utc(2026, 10, 12).add(Duration(days: 7 * i)).toIso8601String().substring(0, 10),
+            'signups': signups[i],
+            'sold': sold[i],
+            'paid': 0,
+            'stopped': 0,
+            'trialsLost': 0,
+          },
+      ],
+      'revenue': {'period': 0, 'previous': 0, 'allTime': 0, 'mrr': 0, 'online': 0, 'manual': 0, 'payments': 0},
+      'pendingPayments': 0,
+      'merchantsGmv30': 134950,
+      'merchantsSales30': 22,
+      'signupsByDay': series((i) => const {1: 1, 3: 2, 7: 2, 8: 1, 12: 1, 18: 1}[i] ?? 0),
+      'revenueByDay': series((_) => 0),
+      'countries': [
+        {'code': 'SN', 'name': 'Sénégal', 'count': 6},
+        {'code': 'CI', 'name': 'Côte d’Ivoire', 'count': 1},
+        {'code': 'CG', 'name': 'Congo', 'count': 1},
+      ],
+      'topBusinesses': [
+        {'id': 'b1', 'name': 'XIM', 'country': 'CG', 'revenue30': 96500, 'sales30': 15},
+        {'id': 'b5', 'name': 'Diop Cosmétiques', 'country': 'SN', 'revenue30': 31450, 'sales30': 5},
+        {'id': 'b9', 'name': 'Épicerie Ndiaye', 'country': 'SN', 'revenue30': 7000, 'sales30': 2},
+      ],
+      'latest': [
+        {'id': 'b6', 'name': 'Chez Fatou', 'country': 'SN', 'ownerName': 'Fatou', 'createdAt': '2026-11-27T10:00:00Z', 'plan': 'trial'},
+        {'id': 'b7', 'name': 'Boulangerie Touba', 'country': 'SN', 'ownerName': 'Modou', 'createdAt': '2026-11-24T10:00:00Z', 'plan': 'trial'},
+        {'id': 'b8', 'name': 'Mode Abidjan', 'country': 'CI', 'ownerName': 'Awa', 'createdAt': '2026-11-21T10:00:00Z', 'plan': 'trial'},
+      ],
+    });
+  }
+
+  for (final name in ['81_admin_bureau', '82_admin_bureau_bas', '83_admin_telephone', '84_admin_telephone_bas']) {
+    testWidgets(name, (tester) async {
+      if (name.contains('telephone')) {
+        phoneSize(tester);
+      } else {
+        tester.view.physicalSize = const Size(1440, 900);
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.reset);
+      }
+      final repo = adminRepo()..overview = earlyOverview();
+      await pumpAdmin(tester, repo: repo);
+      if (name.endsWith('_bas')) {
+        await tester.drag(find.byType(Scrollable).first, Offset(0, name.contains('telephone') ? -900 : -620));
+        await tester.pumpAndSettle();
+      }
+      await _shot(tester, name);
+    });
+  }
   for (final e in routes.entries) {
     testWidgets(e.key, (tester) async {
       phoneSize(tester);

@@ -65,7 +65,17 @@ class AdminOverview {
     required this.latest,
     this.weeks = const [],
     this.newFeedback = 0,
+    this.funnel = AdminFunnel.empty,
+    this.toReach = const [],
+    this.toReachTotal = 0,
   });
+
+  /// De l'inscription au paiement : où les commerçants décrochent.
+  final AdminFunnel funnel;
+
+  /// Boutiques à relancer (jamais vendu, ou plus de vente depuis 7 jours), les plus récentes d'abord.
+  final List<AdminNudge> toReach;
+  final int toReachTotal;
 
   /// Suggestions pas encore lues
   final int newFeedback;
@@ -121,6 +131,12 @@ class AdminOverview {
       pendingPayments: _int(j['pendingPayments']),
       newFeedback: _int(j['newFeedback']),
       weeks: [for (final w in (j['weeks'] as List? ?? []).cast<Map<String, dynamic>>()) AdminWeek.fromJson(w)],
+      funnel: j['funnel'] == null ? AdminFunnel.empty : AdminFunnel.fromJson(j['funnel'] as Map<String, dynamic>),
+      toReach: [
+        for (final t in ((j['toReach'] as Map?)?['items'] as List? ?? []).cast<Map<String, dynamic>>())
+          AdminNudge.fromJson(t),
+      ],
+      toReachTotal: _int((j['toReach'] as Map?)?['total']),
       gmv30: _int(j['merchantsGmv30']),
       sales30: _int(j['merchantsSales30']),
       signupsByDay: [for (final d in (j['signupsByDay'] as List)) DayValue.fromJson(d as Map<String, dynamic>)],
@@ -152,6 +168,76 @@ class AdminOverview {
       ],
     );
   }
+}
+
+class AdminFunnel {
+  const AdminFunnel({
+    required this.signedUp,
+    required this.addedProducts,
+    required this.firstSale,
+    required this.sellingNow,
+    required this.paid,
+  });
+  static const empty = AdminFunnel(signedUp: 0, addedProducts: 0, firstSale: 0, sellingNow: 0, paid: 0);
+  final int signedUp, addedProducts, firstSale, sellingNow, paid;
+
+  factory AdminFunnel.fromJson(Map<String, dynamic> j) => AdminFunnel(
+    signedUp: _int(j['signedUp']),
+    addedProducts: _int(j['addedProducts']),
+    firstSale: _int(j['firstSale']),
+    sellingNow: _int(j['sellingNow']),
+    paid: _int(j['paid']),
+  );
+}
+
+enum NudgeReason {
+  noProduct('Aucun produit ajouté'),
+  noSale('Produits ajoutés, aucune vente'),
+  idle('Plus de vente');
+
+  const NudgeReason(this.label);
+  final String label;
+
+  static NudgeReason of(Object? v) => switch (v) {
+    'no_product' => noProduct,
+    'no_sale' => noSale,
+    _ => idle,
+  };
+}
+
+/// Boutique à relancer.
+class AdminNudge {
+  const AdminNudge({
+    required this.id,
+    required this.name,
+    required this.ownerName,
+    required this.ownerPhone,
+    required this.plan,
+    required this.reason,
+    required this.days,
+  });
+  final String id, name, ownerPhone;
+  final String? ownerName;
+  final AdminPlan plan;
+  final NudgeReason reason;
+
+  /// Jours depuis l'inscription (jamais vendu) ou depuis la dernière vente.
+  final int days;
+
+  String get detail => switch (reason) {
+    NudgeReason.idle => 'Plus de vente depuis $days j',
+    _ => '${reason.label} · inscrite il y a $days j',
+  };
+
+  factory AdminNudge.fromJson(Map<String, dynamic> j) => AdminNudge(
+    id: j['id'] as String,
+    name: j['name'] as String,
+    ownerName: j['ownerName'] as String?,
+    ownerPhone: j['ownerPhone'] as String,
+    plan: AdminPlan.of(j['plan']),
+    reason: NudgeReason.of(j['reason']),
+    days: _int(j['days']),
+  );
 }
 
 class AdminBusiness {
