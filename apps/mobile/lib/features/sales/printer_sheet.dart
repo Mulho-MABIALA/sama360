@@ -2,9 +2,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/models.dart';
+import '../../core/providers.dart';
 import '../../core/theme.dart';
 import '../../core/thermal/printer.dart';
 import '../../core/widgets.dart';
+import 'receipt.dart';
 import 'receipt_escpos.dart';
 
 /// Résultat de l'impression d'un reçu.
@@ -44,7 +46,8 @@ Future<PrintOutcome> printReceiptThermal(
     await ref.read(savedPrinterProvider.notifier).save(picked);
     printer = picked;
   }
-  final ok = await thermal.print(printer.address, receiptEscPos(sale, business, width: printer.width));
+  final shop = receiptShopUrl(business, ref.read(apiBaseUrlProvider));
+  final ok = await thermal.print(printer.address, receiptEscPos(sale, business, width: printer.width, shopUrl: shop));
   if (ok) return PrintOutcome.printed;
   if (!context.mounted) return PrintOutcome.cancelled;
   // Imprimante éteinte, hors de portée ou déjà connectée à un autre téléphone

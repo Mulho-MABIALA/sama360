@@ -91,6 +91,7 @@ class CurrentBusiness {
     required this.id,
     required this.name,
     required this.slug,
+    this.shopOpen = false,
     this.city,
     this.phone,
     this.address,
@@ -142,11 +143,17 @@ class CurrentBusiness {
   /// Fin de Sama360 Pro (essai ou abonnement) ; null = jamais Pro.
   final DateTime? proUntil;
 
-  /// Pro offert pour découvrir (30 jours à l'inscription).
+  /// Pro offert pour découvrir (15 jours à l'inscription).
   final bool trial;
 
   /// Pro actif : boutique en ligne, vendeurs, livraisons, assistant…
   bool get isPro => proUntil != null && proUntil!.isAfter(DateTime.now());
+
+  /// Boutique en ligne ouverte par le commerçant (réglage « ouverte »).
+  final bool shopOpen;
+
+  /// Boutique en ligne visible par les clients : ouverte, service activé et Pro en cours.
+  bool get hasOnlineShop => shopOpen && isPro && modules.contains('shop');
 
   /// Jours de Pro restants (arrondis au-dessus), 0 si terminé.
   int get proDaysLeft => isPro ? (proUntil!.difference(DateTime.now()).inHours / 24).ceil() : 0;
@@ -161,6 +168,7 @@ class CurrentBusiness {
       id: b['id'] as String,
       name: b['name'] as String,
       slug: b['slug'] as String,
+      shopOpen: (j['shop'] as Map?)?['open'] == true,
       city: b['city'] as String?,
       phone: b['phone'] as String?,
       address: b['address'] as String?,
@@ -430,16 +438,39 @@ class Referral {
 }
 
 class ReferralInfo {
-  const ReferralInfo({required this.code, required this.bonusDays, required this.daysEarned, required this.referrals});
+  const ReferralInfo({
+    required this.code,
+    required this.bonusDays,
+    required this.daysEarned,
+    required this.referrals,
+    this.perBonus = 4,
+    this.subscribed = 0,
+    this.untilBonus = 4,
+  });
   final String code;
   final int bonusDays;
   final int daysEarned;
   final List<Referral> referrals;
 
+  /// Filleuls abonnés qu'il faut pour gagner un mois (4).
+  final int perBonus;
+
+  /// Filleuls qui ont payé leur premier abonnement.
+  final int subscribed;
+
+  /// Encore combien avant le prochain mois offert.
+  final int untilBonus;
+
+  /// Progression vers le prochain mois : 0 à [perBonus] − 1.
+  int get progress => perBonus - untilBonus;
+
   factory ReferralInfo.fromJson(Map<String, dynamic> j) => ReferralInfo(
     code: j['code'] as String,
     bonusDays: (j['bonusDays'] as num).toInt(),
     daysEarned: (j['daysEarned'] as num).toInt(),
+    perBonus: (j['perBonus'] as num?)?.toInt() ?? 4,
+    subscribed: (j['subscribed'] as num?)?.toInt() ?? 0,
+    untilBonus: (j['untilBonus'] as num?)?.toInt() ?? 4,
     referrals: [
       for (final r in (j['referrals'] as List))
         Referral(

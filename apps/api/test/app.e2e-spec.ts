@@ -1694,6 +1694,7 @@ describe('Socle Sama360 (e2e)', () => {
 
     it('boutique fermée par défaut ; ouverture, réglages et publication', async () => {
       await http.get(pub()).expect(404);
+      expect((await http.get('/v1/business').set(A()).expect(200)).body.shop).toEqual({ open: false });
       await http.get('/v1/public/shops/n-existe-pas').expect(404);
       const bad = await http.put('/v1/shop/settings').set(A()).send({ pickup: false, delivery: false }).expect(422);
       expect(bad.body.error.message).toContain('au moins');
@@ -1724,6 +1725,8 @@ describe('Socle Sama360 (e2e)', () => {
         .send({ productIds: [pagne, bazin], published: true })
         .expect(200);
       expect(pubd.body.updated).toBe(2);
+      // Boutique ouverte : l'app met son lien et son QR code sur les reçus
+      expect((await http.get('/v1/business').set(A()).expect(200)).body.shop).toEqual({ open: true });
       // Le caissier ne publie pas
       await http.post('/v1/shop/publish').set(auth(cashier, awaBiz)).send({ published: true }).expect(403);
       await http.put('/v1/shop/settings').set(auth(cashier, awaBiz)).send({ enabled: false }).expect(403);
@@ -3409,7 +3412,7 @@ describe('Socle Sama360 (e2e)', () => {
   });
 
   describe('Sama360 Pro et parrainage', () => {
-    it('essai, fonctions verrouillées après la fin, paiement validé, mois offert au parrain', async () => {
+    it('essai de 15 jours, fonctions verrouillées après la fin, paiement validé, parrainage par 4', async () => {
       const { sql } = await import('drizzle-orm');
       // Le parrain
       const fatou = await login('+221770010001');
@@ -3418,7 +3421,7 @@ describe('Socle Sama360 (e2e)', () => {
       ).body.business.id;
       const F = () => auth(fatou.accessToken, fBiz);
       const fSub = (await http.get('/v1/subscription').set(F()).expect(200)).body;
-      expect(fSub).toMatchObject({ pro: true, state: 'trial', daysLeft: 30, currency: 'XOF' });
+      expect(fSub).toMatchObject({ pro: true, state: 'trial', daysLeft: 15, currency: 'XOF' });
       expect(fSub.prices).toEqual({ weekly: 1500, monthly: 5000, yearly: 50000 });
       expect(fSub.payTo).toBe('Wave au 77 000 00 00 (Zolaa Tech)');
       expect(fSub.referralCode).toMatch(/^FAT[A-Z2-9]{3}$/);
@@ -3528,11 +3531,11 @@ describe('Socle Sama360 (e2e)', () => {
       const ok = (
         await http.post(`/v1/admin/subscription-requests/${req.id}/approve`).set(auth(admin.accessToken)).expect(201)
       ).body;
-      expect(ok.sponsorRewarded).toBe(true);
-      // 30 jours payés + 30 jours offerts (premier paiement d'un filleul)
+      // 1er filleul abonné sur 4 : pas encore de mois offert ; le filleul a ses 30 jours payés, rien de plus
+      expect(ok.sponsorRewarded).toBe(false);
       const days = (Date.parse(ok.endsAt) - Date.now()) / 86_400_000;
-      expect(days).toBeGreaterThan(59);
-      expect(days).toBeLessThan(61);
+      expect(days).toBeGreaterThan(29);
+      expect(days).toBeLessThan(31);
       await http.post(`/v1/admin/subscription-requests/${req.id}/approve`).set(auth(admin.accessToken)).expect(409);
 
       await http.post('/v1/couriers').set(I()).send({ name: 'Modou' }).expect(201);
@@ -3541,13 +3544,49 @@ describe('Socle Sama360 (e2e)', () => {
       expect(iSub).toMatchObject({ pro: true, state: 'active', pending: null });
       expect(iSub.history[0]).toMatchObject({ status: 'approved' });
 
-      // Le parrain gagne un mois, une seule fois
+      // Le parrain voit sa progression : 1 sur 4
+      expect((await http.get('/v1/subscription').set(F()).expect(200)).body.endsAt).toBe(fSub.endsAt);
+      refs = (await http.get('/v1/referrals').set(F()).expect(200)).body;
+      expect(refs).toMatchObject({
+        daysEarned: 0,
+        perBonus: 4,
+        subscribed: 1,
+        untilBonus: 3,
+        referrals: [expect.objectContaining({ rewarded: true })],
+      });
+      let notes = JSON.stringify((await http.get('/v1/notifications').set(F()).expect(200)).body);
+      expect(notes).toContain('Parrainage : 1 filleul abonné sur 4');
+      expect(notes).not.toContain('un mois Pro offert');
+
+      // Trois autres filleuls s'abonnent : au 4e, le parrain gagne un mois
+      let last: { sponsorRewarded: boolean } | undefined;
+      for (const n of [5, 6, 7]) {
+        const u = await login(`+22177001000${n}`);
+        const b = (
+          await http
+            .post('/v1/businesses')
+            .set(auth(u.accessToken))
+            .send({ name: `Filleul ${n}`, referralCode: fSub.referralCode })
+            .expect(201)
+        ).body.business.id;
+        const rq = (
+          await http
+            .post('/v1/subscription/requests')
+            .set(auth(u.accessToken, b))
+            .send({ cycle: 'weekly', method: 'wave', reference: `TX-FIL-${n}` })
+            .expect(201)
+        ).body;
+        last = (
+          await http.post(`/v1/admin/subscription-requests/${rq.id}/approve`).set(auth(admin.accessToken)).expect(201)
+        ).body;
+      }
+      expect(last?.sponsorRewarded).toBe(true);
       const fAfter = (await http.get('/v1/subscription').set(F()).expect(200)).body;
       expect(Math.round((Date.parse(fAfter.endsAt) - fatouEnd) / 86_400_000)).toBe(30);
       refs = (await http.get('/v1/referrals').set(F()).expect(200)).body;
-      expect(refs).toMatchObject({ daysEarned: 30, referrals: [expect.objectContaining({ rewarded: true })] });
-      const notes = (await http.get('/v1/notifications').set(F()).expect(200)).body;
-      expect(JSON.stringify(notes)).toContain('Parrainage : un mois Pro offert');
+      expect(refs).toMatchObject({ daysEarned: 30, subscribed: 4, untilBonus: 4 });
+      notes = JSON.stringify((await http.get('/v1/notifications').set(F()).expect(200)).body);
+      expect(notes).toContain('Parrainage : un mois Pro offert');
 
       // Un 2e paiement : pas de nouveau mois offert ; un paiement refusé est signalé
       const r2 = (

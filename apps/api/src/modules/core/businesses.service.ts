@@ -150,10 +150,13 @@ export class BusinessesService {
         .from(subscriptions)
         .where(eq(subscriptions.businessId, businessId))
         .limit(1);
+      // Boutique en ligne ouverte par le commerçant (lien et QR code sur les reçus, si Pro)
+      const [shop] = (await tx.execute(sql`SELECT enabled FROM shop.settings LIMIT 1`)).rows as { enabled: boolean }[];
       return {
         business,
         modules: mods.map((m) => ({ module: m.module, enabled: m.enabled })),
         subscription,
+        shop: { open: shop?.enabled === true },
       };
     });
   }

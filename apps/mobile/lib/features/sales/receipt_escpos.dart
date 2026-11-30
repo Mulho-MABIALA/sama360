@@ -4,7 +4,7 @@ import 'receipt.dart';
 
 /// Reçu pour imprimante thermique Bluetooth (ESC/POS), même contenu que le reçu PDF.
 /// [width] : 32 caractères (rouleau 58 mm) ou 48 (80 mm).
-List<int> receiptEscPos(SaleDetail s, CurrentBusiness b, {int width = 32}) {
+List<int> receiptEscPos(SaleDetail s, CurrentBusiness b, {int width = 32, String? shopUrl}) {
   final p = EscPos(width: width);
   p.text(b.name, bold: true, center: true, big: true);
   for (final line in [
@@ -43,6 +43,11 @@ List<int> receiptEscPos(SaleDetail s, CurrentBusiness b, {int width = 32}) {
   if (pts != null) p.text('Fidélité : $pts');
   p.dashes();
   p.text('Merci de votre confiance !', bold: true, center: true);
+  if (shopUrl != null) {
+    p.feed();
+    p.qr(shopUrl);
+    p.text(receiptShopLine, bold: true, center: true);
+  }
   if (!b.isPro) p.text('Reçu émis avec Sama360', center: true);
   p.cut();
   return p.bytes;

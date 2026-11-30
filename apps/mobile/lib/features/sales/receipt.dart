@@ -31,7 +31,14 @@ String? loyaltyLine(SaleLoyalty? l) {
   return parts.join(' · ');
 }
 
-String receiptText(SaleDetail s, CurrentBusiness b) {
+/// Lien de la boutique en ligne à mettre sur le reçu (QR code), si elle est ouverte aux clients.
+String? receiptShopUrl(CurrentBusiness b, String apiBase) =>
+    b.hasOnlineShop ? '${apiBase.replaceAll(RegExp(r'/+$'), '')}/s/${b.slug}' : null;
+
+/// Phrase sous le QR code du reçu.
+const receiptShopLine = 'Commandez en ligne : scannez-moi';
+
+String receiptText(SaleDetail s, CurrentBusiness b, {String? shopUrl}) {
   final out = StringBuffer()
     ..writeln('*${b.name}*')
     ..writeln('Reçu ${s.number} - ${receiptDate(s.soldAt)}');
@@ -59,6 +66,12 @@ String receiptText(SaleDetail s, CurrentBusiness b) {
   out
     ..writeln()
     ..write('Merci de votre confiance !');
+  if (shopUrl != null) {
+    out
+      ..writeln()
+      ..writeln()
+      ..write('🛍️ Commandez en ligne : $shopUrl');
+  }
   // Version gratuite : chaque reçu envoyé fait connaître Sama360 ; Pro l'enlève
   if (!b.isPro) {
     out
@@ -83,7 +96,13 @@ class ReceiptFonts {
 }
 
 /// Reçu PDF au format ticket de caisse (rouleau 80 mm) : imprimable et partageable.
-Future<List<int>> buildReceiptPdf(SaleDetail s, CurrentBusiness b, {ReceiptFonts? fonts, List<int>? logo}) async {
+Future<List<int>> buildReceiptPdf(
+  SaleDetail s,
+  CurrentBusiness b, {
+  ReceiptFonts? fonts,
+  List<int>? logo,
+  String? shopUrl,
+}) async {
   final f = fonts ?? await ReceiptFonts.load();
   pw.ImageProvider? logoImage;
   if (logo != null && logo.isNotEmpty) {
@@ -178,6 +197,21 @@ Future<List<int>> buildReceiptPdf(SaleDetail s, CurrentBusiness b, {ReceiptFonts
           dash(),
           pw.Text('Merci de votre confiance !', textAlign: pw.TextAlign.center, style: bold),
           pw.SizedBox(height: 2),
+          // Boutique en ligne : le client scanne pour recommander
+          if (shopUrl != null) ...[
+            pw.SizedBox(height: 4),
+            pw.Center(
+              child: pw.BarcodeWidget(barcode: pw.Barcode.qrCode(), data: shopUrl, width: 72, height: 72),
+            ),
+            pw.SizedBox(height: 3),
+            pw.Text(receiptShopLine, textAlign: pw.TextAlign.center, style: bold.copyWith(fontSize: 7.5)),
+            pw.Text(
+              shopUrl.replaceFirst(RegExp(r'^https?://'), ''),
+              textAlign: pw.TextAlign.center,
+              style: base.copyWith(fontSize: 6.5),
+            ),
+            pw.SizedBox(height: 2),
+          ],
           if (!b.isPro)
             pw.Text('Reçu émis avec Sama360', textAlign: pw.TextAlign.center, style: base.copyWith(fontSize: 6.5)),
         ],

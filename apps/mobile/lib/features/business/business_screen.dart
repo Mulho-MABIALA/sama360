@@ -246,7 +246,7 @@ class _BusinessScreenState extends ConsumerState<BusinessScreen> {
                   decoration: const InputDecoration(
                     labelText: 'Code de parrainage',
                     hintText: 'ex. AWA7K2',
-                    helperText: '1 mois Pro offert à vous et à celui qui vous a invité.',
+                    helperText: 'Facultatif : le code du commerçant qui vous a invité.',
                   ),
                 )
               else

@@ -311,8 +311,12 @@ class FakeRepo extends SamaRepository {
     trial: proTrial,
     role: demoBusiness.role,
     permissions: demoBusiness.permissions,
-    modules: demoBusiness.modules,
+    modules: shopOpen ? [...demoBusiness.modules, 'shop'] : demoBusiness.modules,
+    shopOpen: shopOpen,
   );
+
+  /// Boutique en ligne ouverte (QR code sur les reçus).
+  bool shopOpen = false;
 
   // ── Sama360 Pro et parrainage
   /// Pro jusqu'à… (par défaut : actif, pour ne rien verrouiller dans les autres tests).

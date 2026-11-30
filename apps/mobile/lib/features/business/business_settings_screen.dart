@@ -279,7 +279,7 @@ class _BusinessSettingsScreenState extends ConsumerState<BusinessSettingsScreen>
                     color: const Color(0xFFDB2777),
                     label: 'Parrainage',
                     value: '1 mois offert',
-                    hint: 'Invitez un commerçant : 1 mois Pro pour chacun',
+                    hint: '4 commerçants invités qui s’abonnent : 1 mois Pro pour vous',
                     onTap: () => context.push('/referral'),
                   ),
                 ],

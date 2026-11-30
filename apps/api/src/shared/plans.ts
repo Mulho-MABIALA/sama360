@@ -49,9 +49,12 @@ export type Cycle = keyof typeof PRO_PRICES;
 export const CYCLES = ['weekly', 'monthly', 'yearly'] as const satisfies readonly Cycle[];
 export const CYCLE_DAYS: Record<Cycle, number> = { weekly: 7, monthly: 30, yearly: 365 };
 
-export const TRIAL_DAYS = 30;
-/** Mois offert au parrain et au filleul quand le filleul paie pour la première fois. */
+/** Essai gratuit de Pro pour une nouvelle boutique. */
+export const TRIAL_DAYS = 15;
+/** Parrainage : un mois offert au parrain… */
 export const REFERRAL_BONUS_DAYS = 30;
+/** …pour chaque groupe de 4 filleuls qui paient leur premier abonnement (le filleul ne gagne rien de plus). */
+export const REFERRALS_PER_BONUS = 4;
 
 export interface SubscriptionRow {
   plan: string;

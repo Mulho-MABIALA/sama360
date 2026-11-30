@@ -23,6 +23,7 @@ export const PUSH_KINDS = new Set([
   'pro_ending',
   'pro_ended',
   'referral_reward',
+  'referral_progress',
 ]);
 
 /** Met une notification dans la file d'envoi push (même transaction que sa création). */

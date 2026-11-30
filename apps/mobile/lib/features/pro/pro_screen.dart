@@ -34,9 +34,9 @@ String freeFeatures(ProStatus s) =>
     'rapports des ${s.freeHistoryDays} derniers jours';
 
 /// Message de parrainage envoyé sur WhatsApp.
-String referralMessage({required String business, required String code, required String link, int days = 30}) =>
+String referralMessage({required String business, required String code, required String link}) =>
     'Salut ! Je gère $business avec Sama360 : ventes, stock, crédits clients, boutique en ligne… '
-    'Inscris-toi avec mon code *$code* : on gagne chacun ${days == 30 ? '1 mois' : '$days jours'} de Sama360 Pro.\n'
+    'Essaie Sama360 Pro gratuitement pendant 15 jours : inscris-toi avec mon code *$code*.\n'
     '👉 $link';
 
 /// Lien d'inscription avec le code (version web servie par l'API).
@@ -309,7 +309,10 @@ class _ProScreenState extends ConsumerState<ProScreen> with WidgetsBindingObserv
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text('Des mois gratuits', style: TextStyle(fontWeight: FontWeight.w800)),
-                          Text('Invitez un commerçant : 1 mois Pro offert à chacun', style: TextStyle(fontSize: 12.5)),
+                          Text(
+                            '4 commerçants invités qui s’abonnent : 1 mois Pro offert',
+                            style: TextStyle(fontSize: 12.5),
+                          ),
                         ],
                       ),
                     ),
@@ -621,7 +624,6 @@ class ReferralScreen extends ConsumerWidget {
         data: (r) {
           final link = referralLink(ref.watch(apiBaseUrlProvider), r.code);
           final message = referralMessage(business: business?.name ?? 'ma boutique', code: r.code, link: link);
-          final subscribed = r.referrals.where((x) => x.rewarded).length;
           return ListView(
             padding: const EdgeInsets.fromLTRB(16, 0, 16, 32),
             children: [
@@ -634,15 +636,46 @@ class ReferralScreen extends ConsumerWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Text(
-                      'Invitez un commerçant,\ngagnez chacun 1 mois Pro',
-                      style: TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 20, height: 1.2),
+                    Text(
+                      'Invitez ${r.perBonus} commerçants,\ngagnez 1 mois Pro',
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontWeight: FontWeight.w800,
+                        fontSize: 20,
+                        height: 1.2,
+                      ),
                     ),
                     const SizedBox(height: 8),
                     Text(
-                      'Il s’inscrit avec votre code. Dès qu’il paie son premier abonnement, '
-                      'vous recevez tous les deux ${r.bonusDays} jours de Pro.',
+                      'Ils s’inscrivent avec votre code. Quand ${r.perBonus} d’entre eux ont payé leur premier '
+                      'abonnement, vous recevez ${r.bonusDays} jours de Pro. Et ainsi de suite : '
+                      '${r.perBonus} de plus, un mois de plus.',
                       style: TextStyle(color: Colors.white.withValues(alpha: 0.92), fontSize: 13.5),
+                    ),
+                    const SizedBox(height: 14),
+                    // Progression vers le prochain mois : ● ● ○ ○
+                    Row(
+                      key: const Key('referral_progress'),
+                      children: [
+                        for (var i = 0; i < r.perBonus; i++)
+                          Expanded(
+                            child: Container(
+                              height: 8,
+                              margin: EdgeInsets.only(right: i == r.perBonus - 1 ? 0 : 6),
+                              decoration: BoxDecoration(
+                                color: Colors.white.withValues(alpha: i < r.progress ? 1 : 0.3),
+                                borderRadius: BorderRadius.circular(4),
+                              ),
+                            ),
+                          ),
+                      ],
+                    ),
+                    const SizedBox(height: 6),
+                    Text(
+                      r.untilBonus == 1
+                          ? 'Plus qu’un filleul abonné avant votre mois offert !'
+                          : '${r.progress} sur ${r.perBonus} : encore ${r.untilBonus} filleuls abonnés pour un mois offert',
+                      style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700, fontSize: 13),
                     ),
                     const SizedBox(height: 16),
                     Row(
@@ -702,7 +735,7 @@ class ReferralScreen extends ConsumerWidget {
                   ),
                   const SizedBox(width: 10),
                   Expanded(
-                    child: _Stat(value: '$subscribed', label: 'abonnés'),
+                    child: _Stat(value: '${r.subscribed}', label: 'abonnés'),
                   ),
                   const SizedBox(width: 10),
                   Expanded(
@@ -744,7 +777,7 @@ class ReferralScreen extends ConsumerWidget {
                             ].join(' · '),
                           ),
                           trailing: Text(
-                            x.rewarded ? '+1 mois' : 'En essai',
+                            x.rewarded ? 'Abonné' : 'Pas encore abonné',
                             style: TextStyle(
                               color: x.rewarded ? AppColors.green : AppColors.muted,
                               fontWeight: FontWeight.w800,

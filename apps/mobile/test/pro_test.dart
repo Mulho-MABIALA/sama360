@@ -20,7 +20,7 @@ void main() {
       final m = referralMessage(business: 'Awa Beauté', code: 'AWA7K2', link: 'https://x/app/?ref=AWA7K2');
       expect(m, contains('Je gère Awa Beauté avec Sama360'));
       expect(m, contains('mon code *AWA7K2*'));
-      expect(m, contains('1 mois de Sama360 Pro'));
+      expect(m, contains('gratuitement pendant 15 jours'));
       expect(m, endsWith('👉 https://x/app/?ref=AWA7K2'));
     });
 
@@ -174,7 +174,9 @@ void main() {
       ..referralInfo = ReferralInfo(
         code: 'AWA7K2',
         bonusDays: 30,
-        daysEarned: 30,
+        daysEarned: 0,
+        subscribed: 1,
+        untilBonus: 3,
         referrals: [
           Referral(name: 'Ibou Quincaillerie', city: 'Thiès', joinedAt: DateTime(2026, 11, 2), rewarded: true),
           Referral(name: 'Chez Maman Mav', joinedAt: DateTime(2026, 11, 15), rewarded: false),
@@ -187,8 +189,10 @@ void main() {
       overrides: [receiptActionsProvider.overrideWithValue(actions)],
     );
     expect(find.text('AWA7K2'), findsOneWidget);
-    expect(find.text('+1 mois'), findsOneWidget);
-    expect(find.text('En essai'), findsOneWidget);
+    expect(find.text('Invitez 4 commerçants,\ngagnez 1 mois Pro'), findsOneWidget);
+    expect(find.text('1 sur 4 : encore 3 filleuls abonnés pour un mois offert'), findsOneWidget);
+    expect(find.text('Abonné'), findsOneWidget);
+    expect(find.text('Pas encore abonné'), findsOneWidget);
     await tester.tap(find.byKey(const Key('share_referral')));
     await tester.pump();
     final text = Uri.decodeFull(actions.whatsApp.toString());

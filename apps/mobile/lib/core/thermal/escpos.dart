@@ -53,6 +53,20 @@ class EscPos {
     _bytes.add(0x0A);
   }
 
+  /// QR code centré (commande native GS ( k, comprise par la plupart des imprimantes thermiques).
+  void qr(String data, {int size = 6}) {
+    final d = encode(data);
+    final len = d.length + 3;
+    _align(1);
+    _bytes.addAll([0x1D, 0x28, 0x6B, 0x04, 0x00, 0x31, 0x41, 0x32, 0x00]); // modèle 2
+    _bytes.addAll([0x1D, 0x28, 0x6B, 0x03, 0x00, 0x31, 0x43, size]); // taille des points
+    _bytes.addAll([0x1D, 0x28, 0x6B, 0x03, 0x00, 0x31, 0x45, 0x31]); // correction d'erreur M
+    _bytes.addAll([0x1D, 0x28, 0x6B, len & 0xFF, len >> 8, 0x31, 0x50, 0x30, ...d]); // données
+    _bytes.addAll([0x1D, 0x28, 0x6B, 0x03, 0x00, 0x31, 0x51, 0x30]); // impression
+    _bytes.add(0x0A);
+    _align(0);
+  }
+
   void feed([int lines = 1]) => _bytes.addAll([0x1B, 0x64, lines]);
 
   /// Avance le papier puis coupe (sans effet sur les imprimantes sans massicot).

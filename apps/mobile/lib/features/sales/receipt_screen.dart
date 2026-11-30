@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:pdf/pdf.dart';
 import 'package:printing/printing.dart';
+import 'package:qr_flutter/qr_flutter.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../auth/pin_screen.dart' show confirmSensitive;
@@ -184,7 +185,7 @@ class _ReceiptScreenState extends ConsumerState<ReceiptScreen> {
   /// PDF ticket avec le logo de l'entreprise s'il est disponible.
   Future<List<int>> _pdf(SaleDetail s, CurrentBusiness b) async {
     final logo = b.logoFileId == null ? null : await ref.read(repoProvider).fileBytes(b.logoFileId!);
-    return buildReceiptPdf(s, b, logo: logo);
+    return buildReceiptPdf(s, b, logo: logo, shopUrl: receiptShopUrl(b, ref.read(apiBaseUrlProvider)));
   }
 
   @override
@@ -237,7 +238,7 @@ class _ReceiptScreenState extends ConsumerState<ReceiptScreen> {
                             onAccept: () => _void(s),
                             onReject: () => _rejectVoid(s),
                           ),
-                          ReceiptPaper(sale: s, business: b),
+                          ReceiptPaper(sale: s, business: b, shopUrl: receiptShopUrl(b, ref.watch(apiBaseUrlProvider))),
                           const AddLogoHint(
                             key: Key('receipt_add_logo'),
                             message: 'Il apparaîtra en haut de vos reçus (écran, PDF et impression).',
@@ -252,7 +253,12 @@ class _ReceiptScreenState extends ConsumerState<ReceiptScreen> {
                 busy: _busy,
                 hasPhone: s.customer?.phone != null,
                 onWhatsApp: () => _run('whatsapp', () async {
-                  final ok = await actions.openWhatsApp(whatsAppUri(receiptText(s, b), phone: s.customer?.phone));
+                  final ok = await actions.openWhatsApp(
+                    whatsAppUri(
+                      receiptText(s, b, shopUrl: receiptShopUrl(b, ref.read(apiBaseUrlProvider))),
+                      phone: s.customer?.phone,
+                    ),
+                  );
                   if (!ok && context.mounted) showInfo(context, 'WhatsApp n’a pas pu être ouvert');
                 }),
                 onShare: () => _run('share', () async {
@@ -371,7 +377,10 @@ class _ActionsBar extends StatelessWidget {
 
 /// Ticket de caisse à l'écran (même contenu que le PDF).
 class ReceiptPaper extends StatelessWidget {
-  const ReceiptPaper({super.key, required this.sale, required this.business});
+  const ReceiptPaper({super.key, required this.sale, required this.business, this.shopUrl});
+
+  /// Boutique en ligne ouverte : QR code en bas du reçu pour recommander.
+  final String? shopUrl;
   final SaleDetail sale;
   final CurrentBusiness business;
 
@@ -490,6 +499,30 @@ class ReceiptPaper extends StatelessWidget {
                 textAlign: TextAlign.center,
                 style: TextStyle(fontWeight: FontWeight.w800),
               ),
+              if (shopUrl != null) ...[
+                const SizedBox(height: 10),
+                Center(
+                  child: QrImageView(
+                    key: const Key('receipt_shop_qr'),
+                    data: shopUrl!,
+                    size: 110,
+                    padding: EdgeInsets.zero,
+                    backgroundColor: Colors.white,
+                  ),
+                ),
+                const SizedBox(height: 6),
+                const Text(
+                  receiptShopLine,
+                  textAlign: TextAlign.center,
+                  style: TextStyle(fontWeight: FontWeight.w800, fontSize: 12.5),
+                ),
+                Text(
+                  shopUrl!.replaceFirst(RegExp(r'^https?://'), ''),
+                  textAlign: TextAlign.center,
+                  style: TextStyle(fontSize: 11, color: AppColors.muted),
+                ),
+                const SizedBox(height: 6),
+              ],
               Text(
                 'Reçu émis avec Sama360',
                 textAlign: TextAlign.center,

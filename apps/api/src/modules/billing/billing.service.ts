@@ -17,6 +17,7 @@ import {
   FREE_LIMITS,
   PRO_PRICES,
   REFERRAL_BONUS_DAYS,
+  REFERRALS_PER_BONUS,
   SubscriptionRow,
 } from '../../shared/plans';
 import { NotificationsService } from '../notifications/notifications.service';
@@ -150,11 +151,19 @@ export class BillingService {
           WHERE b.referred_by = ${businessId} AND b.deleted_at IS NULL
           ORDER BY b.created_at DESC LIMIT 200`)
       ).rows as Row[];
-      const rewarded = rows.filter((r) => r.rewarded === true).length;
+      const subscribed = rows.filter((r) => r.rewarded === true).length;
+      const [earned] = (
+        await tx.execute(sql`SELECT coalesce(sum(days), 0)::int AS days FROM core.referral_rewards
+                             WHERE referrer_id = ${businessId}`)
+      ).rows as Row[];
       return {
         code: me.referral_code as string,
         bonusDays: REFERRAL_BONUS_DAYS,
-        daysEarned: rewarded * REFERRAL_BONUS_DAYS,
+        perBonus: REFERRALS_PER_BONUS,
+        subscribed,
+        // Filleuls abonnés qu'il manque avant le prochain mois offert
+        untilBonus: REFERRALS_PER_BONUS - (subscribed % REFERRALS_PER_BONUS),
+        daysEarned: Number(earned?.days ?? 0),
         referrals: rows.map((r) => ({
           name: r.name as string,
           city: (r.city as string) ?? null,
@@ -217,7 +226,7 @@ export class BillingService {
       return this.grant(tx, r.business_id as string, r.cycle as Cycle, now);
     });
     await this.announce(done, id);
-    return { approved: true, endsAt: done.end.toISOString(), sponsorRewarded: !!done.sponsor };
+    return { approved: true, endsAt: done.end.toISOString(), sponsorRewarded: !!done.sponsor?.end };
   }
 
   // ─────────────────────────────── paiement en ligne (Chariow)
@@ -388,13 +397,12 @@ export class BillingService {
   }
 
   /**
-   * Paiement reçu : Pro prolongé d'un mois ou d'un an. Premier paiement d'un filleul :
-   * un mois offert au filleul et à son parrain (une seule fois).
+   * Paiement reçu : Pro prolongé d'une semaine, d'un mois ou d'un an. Premier paiement d'un filleul :
+   * il compte pour son parrain ; tous les 4 filleuls abonnés, le parrain gagne un mois de Pro.
    */
   private async grant(tx: Tx, businessId: string, cycle: Cycle, now: Date) {
     const end = await this.extend(tx, businessId, CYCLE_DAYS[cycle], now);
-    let sponsor: { id: string; end: Date } | null = null;
-    let refereeEnd = end;
+    let sponsor: { id: string; end: Date | null; count: number } | null = null;
     const b = (
       await tx.execute(sql`
         SELECT referred_by FROM core.businesses WHERE id = ${businessId}
@@ -402,13 +410,21 @@ export class BillingService {
     ).rows[0] as Row | undefined;
     if (b?.referred_by) {
       const sponsorId = b.referred_by as string;
+      const [{ count }] = (
+        await tx.execute(sql`SELECT count(*)::int + 1 AS count FROM core.referral_rewards
+                             WHERE referrer_id = ${sponsorId}`)
+      ).rows as { count: number }[];
+      const bonus = count % REFERRALS_PER_BONUS === 0;
       await tx.execute(sql`
         INSERT INTO core.referral_rewards (referee_id, referrer_id, days)
-        VALUES (${businessId}, ${sponsorId}, ${REFERRAL_BONUS_DAYS}) ON CONFLICT DO NOTHING`);
-      refereeEnd = await this.extend(tx, businessId, REFERRAL_BONUS_DAYS, now);
-      sponsor = { id: sponsorId, end: await this.extend(tx, sponsorId, REFERRAL_BONUS_DAYS, now) };
+        VALUES (${businessId}, ${sponsorId}, ${bonus ? REFERRAL_BONUS_DAYS : 0}) ON CONFLICT DO NOTHING`);
+      sponsor = {
+        id: sponsorId,
+        count: Number(count),
+        end: bonus ? await this.extend(tx, sponsorId, REFERRAL_BONUS_DAYS, now) : null,
+      };
     }
-    return { businessId, cycle, end: refereeEnd, sponsor };
+    return { businessId, cycle, end, sponsor };
   }
 
   /** Notifications après paiement (au mieux). */
@@ -422,14 +438,24 @@ export class BillingService {
       audience: 'business:update',
       dedupeKey: `pro_active:${key}`,
     });
-    if (done.sponsor) {
+    if (done.sponsor?.end) {
       await this.notify(done.sponsor.id, {
         kind: 'referral_reward',
         title: 'Parrainage : un mois Pro offert',
-        body: `Un commerçant que vous avez invité s’est abonné. Pro jusqu’au ${day(done.sponsor.end)}.`,
+        body: `${REFERRALS_PER_BONUS} commerçants que vous avez invités se sont abonnés. Pro jusqu’au ${day(done.sponsor.end)}.`,
         link: '/referral',
         audience: 'business:update',
         dedupeKey: `referral_reward:${done.businessId}`,
+      });
+    } else if (done.sponsor) {
+      const n = done.sponsor.count % REFERRALS_PER_BONUS;
+      await this.notify(done.sponsor.id, {
+        kind: 'referral_progress',
+        title: `Parrainage : ${n} filleul${n > 1 ? 's' : ''} abonné${n > 1 ? 's' : ''} sur ${REFERRALS_PER_BONUS}`,
+        body: `Encore ${REFERRALS_PER_BONUS - n} et vous gagnez un mois de Sama360 Pro.`,
+        link: '/referral',
+        audience: 'business:update',
+        dedupeKey: `referral_progress:${done.businessId}`,
       });
     }
   }
