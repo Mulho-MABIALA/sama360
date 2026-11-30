@@ -104,14 +104,14 @@ class _PhoneScreenState extends ConsumerState<PhoneScreen> {
           child: ListView(
             padding: EdgeInsets.zero,
             children: [
-              // En-tête émeraude : logo brillant posé sur un miroir.
+              // En-tête émeraude : logo brillant et nom XIM juste dessous.
               MonumentHeader(
                 child: Padding(
                   padding: EdgeInsets.fromLTRB(24, top + 36, 24, 64),
                   child: Column(
                     children: [
-                      const MirrorReflection(size: 76, child: BrandMark(size: 76)),
-                      const SizedBox(height: 6),
+                      const BrandMark(size: 76),
+                      const SizedBox(height: 2),
                       const SamaLogo(size: 34, onDark: true),
                       const SizedBox(height: 6),
                       Text(
@@ -663,7 +663,7 @@ class _ProfileSetupScreenState extends ConsumerState<ProfileSetupScreen> {
                   padding: EdgeInsets.fromLTRB(24, top + 36, 24, 64),
                   child: const Column(
                     children: [
-                      MirrorReflection(size: 68, child: BrandMark(size: 68)),
+                      BrandMark(size: 68),
                       SizedBox(height: 12),
                       Text(
                         'Bienvenue sur XIM',

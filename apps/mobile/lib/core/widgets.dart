@@ -548,23 +548,28 @@ class SamaLogo extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Text.rich(
     TextSpan(
+      // Police ronde et épaisse, comme le logo en relief
+      style: TextStyle(
+        fontFamily: 'LilitaOne',
+        fontSize: size * 1.15,
+        height: 1,
+        letterSpacing: size * 0.06,
+        shadows: [
+          Shadow(
+            color: Colors.black.withValues(alpha: onDark ? 0.35 : 0.12),
+            offset: Offset(0, size * 0.06),
+            blurRadius: size * 0.12,
+          ),
+        ],
+      ),
       children: [
         TextSpan(
           text: 'X',
-          style: TextStyle(
-            color: onDark ? AppColors.glow : AppColors.green,
-            fontSize: size,
-            fontWeight: FontWeight.w900,
-          ),
+          style: TextStyle(color: onDark ? AppColors.glow : AppColors.green),
         ),
         TextSpan(
           text: 'IM',
-          style: TextStyle(
-            color: onDark ? Colors.white : AppColors.ink,
-            fontSize: size,
-            fontWeight: FontWeight.w900,
-            letterSpacing: size * 0.04,
-          ),
+          style: TextStyle(color: onDark ? Colors.white : AppColors.ink),
         ),
       ],
     ),

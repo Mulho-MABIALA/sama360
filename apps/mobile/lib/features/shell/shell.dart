@@ -232,8 +232,8 @@ class SplashScreen extends ConsumerWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const MirrorReflection(size: 84, child: BrandMark(size: 84)),
-            const SizedBox(height: 8),
+            const BrandMark(size: 84),
+            const SizedBox(height: 2),
             const SamaLogo(size: 36, onDark: true),
             const SizedBox(height: 6),
             const Text('Un seul compte. Plusieurs services.', style: TextStyle(color: Color(0xFFCDE9DD))),

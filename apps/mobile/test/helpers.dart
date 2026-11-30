@@ -2844,6 +2844,9 @@ Future<void> loadTestFonts() async {
 
   await load('Roboto', ['Roboto-Regular.ttf', 'Roboto-Medium.ttf', 'Roboto-Bold.ttf', 'Roboto-Black.ttf']);
   await load('MaterialIcons', ['MaterialIcons-Regular.otf']);
+  // Police du nom XIM (dans les fichiers de l'app)
+  final lilita = File('assets/fonts/LilitaOne-Regular.ttf').readAsBytesSync();
+  await (FontLoader('LilitaOne')..addFont(Future.value(ByteData.view(lilita.buffer)))).load();
 }
 
 /// Tableau de bord du back office pour les tests.
