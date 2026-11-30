@@ -27,6 +27,14 @@ class AuthController extends AsyncNotifier<AuthState> {
   Future<AuthState> build() async {
     final session = await _store.read();
     if (session == null) return const AuthState();
+    // Ouverture immédiate : le profil gardé sur le téléphone, puis le serveur met à jour en arrière-plan
+    // (serveur endormi, réseau lent : on n'attend pas sur l'écran de démarrage).
+    final cached = ref.read(repoProvider).cachedMe();
+    if (cached != null) {
+      final quick = await _fromMe(cached);
+      Future.microtask(_refreshInBackground);
+      return quick;
+    }
     try {
       return await _load();
     } on ApiException catch (e) {
@@ -38,9 +46,24 @@ class AuthController extends AsyncNotifier<AuthState> {
     }
   }
 
+  /// Met à jour le profil depuis le serveur après une ouverture rapide. Session refusée : déconnexion.
+  Future<void> _refreshInBackground() async {
+    try {
+      final fresh = await _load();
+      if (ref.mounted) state = AsyncData(fresh);
+    } on ApiException catch (e) {
+      if (e.status == 401 && ref.mounted) {
+        await _store.clear();
+        state = const AsyncData(AuthState());
+      }
+      // Réseau : on garde le profil du téléphone, les écrans réessaient d'eux-mêmes
+    } catch (_) {}
+  }
+
   /// Charge le profil et choisit l'entreprise : celle mémorisée, sinon la seule disponible.
-  Future<AuthState> _load() async {
-    final me = await ref.read(repoProvider).me();
+  Future<AuthState> _load() async => _fromMe(await ref.read(repoProvider).me());
+
+  Future<AuthState> _fromMe(Me me) async {
     var businessId = await _store.readBusinessId();
     if (!me.businesses.any((b) => b.id == businessId)) {
       businessId = me.businesses.length == 1 ? me.businesses.first.id : null;

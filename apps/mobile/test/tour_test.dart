@@ -17,6 +17,7 @@ import 'admin_test.dart' show adminRepo;
 import 'package:sama360/features/auth/auth_controller.dart';
 
 import 'package:sama360/features/sales/cart.dart';
+import 'package:sama360/router.dart';
 import 'helpers.dart';
 
 Future<void> _shot(WidgetTester tester, String name) async {
@@ -216,6 +217,13 @@ void main() {
     });
     await tester.pumpAndSettle();
     await _shot(tester, '77_connexion');
+  });
+  testWidgets('78_code_connexion', (tester) async {
+    phoneSize(tester);
+    final (c, _) = await pumpSama(tester, auth: _SignedOut.new, location: '/login');
+    c.read(routerProvider).push('/otp', extra: '+221787308706');
+    await tester.pump(const Duration(seconds: 1));
+    await _shot(tester, '78_code_connexion');
   });
   testWidgets('74_recherche', (tester) async {
     phoneSize(tester);

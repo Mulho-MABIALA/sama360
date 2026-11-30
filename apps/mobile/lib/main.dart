@@ -16,6 +16,7 @@ import 'core/push.dart';
 import 'core/theme.dart';
 import 'features/auth/auth_controller.dart';
 import 'features/auth/pin_screen.dart';
+import 'features/home/monument.dart';
 import 'router.dart';
 
 Future<void> main() async {
@@ -78,7 +79,9 @@ class SamaApp extends ConsumerWidget {
         // Mode effectif (système, clair ou sombre) et couleur de la boutique → palette de l'app.
         syncPalette(Theme.of(context).brightness, brand);
         // Code secret par-dessus toute l'app (l'écran en cours reste monté dessous)
-        final gated = KeyboardShortcuts(child: PinGate(child: child!));
+        final gated = _Precache(
+          child: KeyboardShortcuts(child: PinGate(child: child!)),
+        );
         if (!display.largeText) return gated;
         final mq = MediaQuery.of(context);
         return MediaQuery(
@@ -88,4 +91,32 @@ class SamaApp extends ConsumerWidget {
       },
     );
   }
+}
+
+/// Logo et photo du jour chargés dès le lancement : les écrans du code secret et de connexion
+/// s'affichent tout de suite complets, sans image qui arrive après coup.
+class _Precache extends ConsumerStatefulWidget {
+  const _Precache({required this.child});
+  final Widget child;
+
+  @override
+  ConsumerState<_Precache> createState() => _PrecacheState();
+}
+
+class _PrecacheState extends ConsumerState<_Precache> {
+  bool _done = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_done) return;
+    _done = true;
+    final monument = monumentOfDay(ref.read(monumentDateProvider)).asset;
+    for (final asset in ['assets/brand/logo.png', monument]) {
+      precacheImage(AssetImage(asset), context).ignore();
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.child;
 }

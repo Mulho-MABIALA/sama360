@@ -107,7 +107,7 @@ class _PhoneScreenState extends ConsumerState<PhoneScreen> {
               // En-tête émeraude : logo brillant et nom XIM juste dessous.
               MonumentHeader(
                 child: Padding(
-                  padding: EdgeInsets.fromLTRB(24, top + 36, 24, 64),
+                  padding: EdgeInsets.fromLTRB(24, top + 36, 24, 44),
                   child: Column(
                     children: [
                       const BrandMark(size: 76),
@@ -123,7 +123,7 @@ class _PhoneScreenState extends ConsumerState<PhoneScreen> {
                 ),
               ),
               Transform.translate(
-                offset: const Offset(0, -36),
+                offset: const Offset(0, 16), // sous l'en-tête, sans chevauchement
                 child: Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 18),
                   child: Glass(
@@ -333,7 +333,7 @@ class _OtpScreenState extends ConsumerState<OtpScreen> {
               // En-tête émeraude, comme l'écran du numéro : le moyen d'envoi et le numéro.
               MonumentHeader(
                 child: Padding(
-                  padding: EdgeInsets.fromLTRB(12, top + 4, 12, 60),
+                  padding: EdgeInsets.fromLTRB(12, top + 4, 12, 40),
                   child: Column(
                     children: [
                       Align(
@@ -367,7 +367,7 @@ class _OtpScreenState extends ConsumerState<OtpScreen> {
                 ),
               ),
               Transform.translate(
-                offset: const Offset(0, -36),
+                offset: const Offset(0, 16), // sous l'en-tête, sans chevauchement
                 child: Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 18),
                   child: Glass(
@@ -660,7 +660,7 @@ class _ProfileSetupScreenState extends ConsumerState<ProfileSetupScreen> {
             children: [
               MonumentHeader(
                 child: Padding(
-                  padding: EdgeInsets.fromLTRB(24, top + 36, 24, 64),
+                  padding: EdgeInsets.fromLTRB(24, top + 36, 24, 44),
                   child: const Column(
                     children: [
                       BrandMark(size: 68),
@@ -680,7 +680,7 @@ class _ProfileSetupScreenState extends ConsumerState<ProfileSetupScreen> {
                 ),
               ),
               Transform.translate(
-                offset: const Offset(0, -36),
+                offset: const Offset(0, 16), // sous l'en-tête, sans chevauchement
                 child: Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 18),
                   child: Glass(

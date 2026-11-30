@@ -126,6 +126,17 @@ class SamaRepository {
 
   Future<Me> me() async => Me.fromJson(await _cachedGet<Map<String, dynamic>>('/v1/me', user: true));
 
+  /// Profil gardé sur le téléphone à la dernière connexion (null : jamais chargé ici).
+  /// Sert à ouvrir l'app tout de suite, sans attendre le serveur.
+  Me? cachedMe() {
+    try {
+      final j = _fromCache<Map<String, dynamic>>('/v1/me', user: true);
+      return j == null ? null : Me.fromJson(j);
+    } catch (_) {
+      return null;
+    }
+  }
+
   /// Couleur de la boutique (« #0A7E4F ») ; null pour revenir au vert XIM.
   Future<void> updateRequireOpenCash(bool value) => api.patch<void>('/v1/business', data: {'requireOpenCash': value});
 

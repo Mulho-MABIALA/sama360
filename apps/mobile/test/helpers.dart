@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -2471,7 +2472,19 @@ class FakeRepo extends SamaRepository {
   bool loggedOutEverywhere = false;
 
   @override
-  Future<Me> me() async => profile;
+  Future<Me> me() async {
+    if (meGate != null) await meGate!.future;
+    if (meError != null) throw meError!;
+    return profile;
+  }
+
+  /// Ouverture rapide : profil gardé sur le téléphone ; [meGate] fait attendre le serveur, [meError] le fait refuser.
+  Me? cachedProfile;
+  Completer<void>? meGate;
+  ApiException? meError;
+
+  @override
+  Me? cachedMe() => cachedProfile;
 
   /// Nom saisi à la première connexion
   String? savedName;
