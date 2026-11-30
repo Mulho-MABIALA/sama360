@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -220,26 +222,41 @@ class SellButton extends ConsumerWidget {
 }
 
 /// Démarrage : chargement de la session, ou erreur réseau avec « Réessayer ».
-class SplashScreen extends ConsumerWidget {
+/// Démarrage : écran clair et vide le temps de lire la session (un instant). Pas d'écran vert :
+/// l'app arrive directement sur la connexion ou le code secret. Si le serveur tarde (premier lancement,
+/// serveur endormi), un petit indicateur apparaît après une seconde ; s'il ne répond pas, on propose de réessayer.
+class SplashScreen extends ConsumerStatefulWidget {
   const SplashScreen({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<SplashScreen> createState() => _SplashScreenState();
+}
+
+class _SplashScreenState extends ConsumerState<SplashScreen> {
+  bool _slow = false;
+  Timer? _timer;
+
+  @override
+  void initState() {
+    super.initState();
+    _timer = Timer(const Duration(milliseconds: 1200), () {
+      if (mounted) setState(() => _slow = true);
+    });
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final auth = ref.watch(authProvider);
     return AuroraScaffold(
-      tone: AuroraTone.deep,
       body: Center(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const BrandMark(size: 84),
-            const SizedBox(height: 2),
-            const SamaLogo(size: 36, onDark: true),
-            const SizedBox(height: 6),
-            const Text('Un seul compte. Plusieurs services.', style: TextStyle(color: Color(0xFFCDE9DD))),
-            const SizedBox(height: 28),
-            if (auth.hasError)
-              Padding(
+        child: auth.hasError
+            ? Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 24),
                 child: Glass(
                   padding: const EdgeInsets.all(16),
@@ -249,10 +266,22 @@ class SplashScreen extends ConsumerWidget {
                   ),
                 ),
               )
-            else
-              const CircularProgressIndicator(color: AppColors.glow),
-          ],
-        ),
+            : AnimatedOpacity(
+                opacity: _slow ? 1 : 0,
+                duration: const Duration(milliseconds: 300),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    SizedBox(
+                      width: 26,
+                      height: 26,
+                      child: CircularProgressIndicator(strokeWidth: 2.6, color: AppColors.green),
+                    ),
+                    const SizedBox(height: 12),
+                    Text('Connexion au serveur…', style: TextStyle(color: AppColors.muted)),
+                  ],
+                ),
+              ),
       ),
     );
   }
