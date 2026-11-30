@@ -61,7 +61,7 @@ class _PinScreenState extends ConsumerState<PinScreen> with SingleTickerProvider
     if (!(ref.read(pinLockProvider).pin?.biometric ?? false)) return;
     final kind = await ref.read(biometricKindProvider.future);
     if (kind == null || !mounted) return;
-    final ok = await ref.read(biometricsProvider).authenticate('Ouvrir Sama360');
+    final ok = await ref.read(biometricsProvider).authenticate('Ouvrir XIM');
     if (!mounted) return;
     if (ok) {
       HapticFeedback.mediumImpact();

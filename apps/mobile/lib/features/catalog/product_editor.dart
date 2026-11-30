@@ -620,7 +620,7 @@ class _ProductEditorScreenState extends ConsumerState<ProductEditorScreen> {
                                 prefixIcon: const Icon(Icons.shopping_cart_checkout_rounded),
                                 helperText: price > 0 && cost > 0
                                     ? null
-                                    : 'Ce que l’article vous coûte : Sama360 calcule vos bénéfices avec',
+                                    : 'Ce que l’article vous coûte : XIM calcule vos bénéfices avec',
                                 helperMaxLines: 2,
                                 errorText: _errors['cost'],
                               ),

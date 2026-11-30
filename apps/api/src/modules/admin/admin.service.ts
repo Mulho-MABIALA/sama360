@@ -30,7 +30,7 @@ const iso = (v: unknown) => (v ? new Date(v as string).toISOString() : null);
 const dayKey = (d: Date) => d.toISOString().slice(0, 10);
 
 /**
- * Back office de l'équipe Sama360 : toutes les boutiques, abonnements, paiements, et les gestes
+ * Back office de l'équipe XIM : toutes les boutiques, abonnements, paiements, et les gestes
  * (mois offert, suspension, restauration). Réservé aux numéros de ADMIN_PHONES.
  */
 @Injectable()

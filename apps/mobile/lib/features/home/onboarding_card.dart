@@ -114,7 +114,7 @@ class OnboardingCard extends ConsumerWidget {
                       ),
                       Text(
                         allDone
-                            ? 'Votre boutique est bien installée sur Sama360.'
+                            ? 'Votre boutique est bien installée sur XIM.'
                             : '$done sur ${steps.length} · quelques minutes pour bien démarrer',
                         key: const Key('onboarding_progress'),
                         style: TextStyle(color: AppColors.muted, fontSize: 12.5),
@@ -270,7 +270,7 @@ class _FocusQuestionState extends ConsumerState<_FocusQuestion> {
           const Text('Que vendez-vous surtout ?', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 17)),
           const SizedBox(height: 4),
           Text(
-            'Sama360 adapte votre accueil et vous guide pas à pas.',
+            'XIM adapte votre accueil et vous guide pas à pas.',
             style: TextStyle(color: AppColors.muted, fontSize: 12.5),
           ),
           const SizedBox(height: 12),

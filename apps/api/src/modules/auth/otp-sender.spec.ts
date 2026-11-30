@@ -18,7 +18,7 @@ function fakeFetch(responses: Array<{ status: number; body?: unknown }>) {
 describe('SMS de connexion', () => {
   it('message court, sans accent, un seul SMS', () => {
     const m = otpMessage('482913', 300);
-    expect(m).toBe('Sama360 : votre code de connexion est 482913. Il expire dans 5 min. Ne le donnez a personne.');
+    expect(m).toBe('XIM : votre code de connexion est 482913. Il expire dans 5 min. Ne le donnez a personne.');
     expect(m.length).toBeLessThanOrEqual(160);
     expect(/[^\x20-\x7e]/.test(m)).toBe(false);
   });
@@ -56,12 +56,12 @@ describe('SMS de connexion', () => {
         { status: 200, body: { access_token: 'tok2', expires_in: 3600 } },
         { status: 201 },
       ]);
-      const sender = new OrangeSmsSender({ ...cfg, senderName: 'Sama360' }, 300, http);
+      const sender = new OrangeSmsSender({ ...cfg, senderName: 'XIM' }, 300, http);
       await sender.send('+221771234567', '111111');
       await sender.send('+221771234567', '222222');
       expect(calls.map((c) => c.url.includes('token'))).toEqual([true, false, false, true, false]);
       expect((calls[4].init.headers as Record<string, string>).Authorization).toBe('Bearer tok2');
-      expect(JSON.parse(calls[4].init.body as string).outboundSMSMessageRequest.senderName).toBe('Sama360');
+      expect(JSON.parse(calls[4].init.body as string).outboundSMSMessageRequest.senderName).toBe('XIM');
     });
 
     it('erreur claire si Orange refuse (crédit épuisé…)', async () => {
@@ -81,14 +81,14 @@ describe('SMS de connexion', () => {
   describe('Twilio', () => {
     it('envoie avec un expéditeur', async () => {
       const { http, calls } = fakeFetch([{ status: 201, body: { sid: 'SM1' } }]);
-      await new TwilioSmsSender({ accountSid: 'AC1', authToken: 'tk', from: 'Sama360' }, 300, http).send(
+      await new TwilioSmsSender({ accountSid: 'AC1', authToken: 'tk', from: 'XIM' }, 300, http).send(
         '+221771234567',
         '654321',
       );
       expect(calls[0].url).toBe('https://api.twilio.com/2010-04-01/Accounts/AC1/Messages.json');
       const form = new URLSearchParams(calls[0].init.body as string);
       expect(form.get('To')).toBe('+221771234567');
-      expect(form.get('From')).toBe('Sama360');
+      expect(form.get('From')).toBe('XIM');
       expect(form.get('Body')).toContain('654321');
     });
 

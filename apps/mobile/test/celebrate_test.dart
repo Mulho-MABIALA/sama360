@@ -4,7 +4,7 @@ import 'package:sama360/core/celebrate.dart';
 
 void main() {
   test('ventes à fêter', () {
-    expect(saleMilestone('VEN-2026-0001'), 'Votre première vente sur Sama360 !');
+    expect(saleMilestone('VEN-2026-0001'), 'Votre première vente sur XIM !');
     expect(saleMilestone('VEN-2026-0100'), startsWith('100'));
     expect(saleMilestone('VEN-2026-0042'), isNull);
     expect(saleMilestone('sans-numero'), isNull);

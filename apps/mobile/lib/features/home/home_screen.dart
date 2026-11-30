@@ -37,7 +37,7 @@ class _Service {
   final String? art;
   final String? route;
 
-  /// Fonction Sama360 Pro : sans Pro, la tuile mène à l'offre.
+  /// Fonction XIM Pro : sans Pro, la tuile mène à l'offre.
   final ProFeature? pro;
 
   /// Droit nécessaire pour voir la tuile sur l'accueil (sinon une autre prend sa place).

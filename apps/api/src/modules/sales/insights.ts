@@ -150,7 +150,7 @@ export function weeklyReportText(r: WeeklyReport): string {
     lines.push(`📒 Vos clients vous doivent ${fcfa(r.customersOwe)}.`);
   }
   lines.push('');
-  lines.push('_Envoyé depuis Sama360_');
+  lines.push('_Envoyé depuis XIM_');
   return lines.join('\n');
 }
 

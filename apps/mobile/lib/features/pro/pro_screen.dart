@@ -35,8 +35,8 @@ String freeFeatures(ProStatus s) =>
 
 /// Message de parrainage envoyé sur WhatsApp.
 String referralMessage({required String business, required String code, required String link}) =>
-    'Salut ! Je gère $business avec Sama360 : ventes, stock, crédits clients, boutique en ligne… '
-    'Essaie Sama360 Pro gratuitement pendant 15 jours : inscris-toi avec mon code *$code*.\n'
+    'Salut ! Je gère $business avec XIM : ventes, stock, crédits clients, boutique en ligne… '
+    'Essaie XIM Pro gratuitement pendant 15 jours : inscris-toi avec mon code *$code*.\n'
     '👉 $link';
 
 /// Lien d'inscription avec le code (version web servie par l'API).
@@ -47,7 +47,7 @@ String proHeadline(ProStatus s) => switch (s.state) {
   ProState.trial => 'Essai Pro offert · ${_daysText(s.daysLeft)}',
   ProState.active =>
     proEndLabel(s.endsAt!) == 'à vie' ? 'Pro actif à vie' : 'Pro actif jusqu’au ${_day.format(s.endsAt!.toLocal())}',
-  ProState.expired => 'Votre Sama360 Pro est terminé',
+  ProState.expired => 'Votre XIM Pro est terminé',
   ProState.free => 'Vous êtes sur l’offre gratuite',
 };
 
@@ -176,7 +176,7 @@ class _ProScreenState extends ConsumerState<ProScreen> with WidgetsBindingObserv
     final canPay = ref.can('business:update');
     return AuroraScaffold(
       appBar: AppBar(
-        title: const Text('Sama360 Pro', style: TextStyle(fontWeight: FontWeight.w800)),
+        title: const Text('XIM Pro', style: TextStyle(fontWeight: FontWeight.w800)),
       ),
       body: AsyncView<ProStatus>(
         value: sub,
@@ -430,7 +430,7 @@ class _Hero extends StatelessWidget {
             ),
             const SizedBox(width: 8),
             const Text(
-              'Sama360',
+              'XIM',
               style: TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 16),
             ),
           ],
@@ -444,7 +444,7 @@ class _Hero extends StatelessWidget {
         const SizedBox(height: 6),
         Text(
           feature != null && !status.pro
-              ? '« ${feature!.label} » fait partie de Sama360 Pro.'
+              ? '« ${feature!.label} » fait partie de XIM Pro.'
               : 'Tout pour vendre plus : en boutique, en ligne et sur WhatsApp.',
           style: TextStyle(color: Colors.white.withValues(alpha: 0.92), fontSize: 13.5),
         ),
@@ -564,7 +564,7 @@ class _OnlineDone extends StatelessWidget {
             children: [
               const Text('Paiement reçu, merci !', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
               const SizedBox(height: 3),
-              Text('Sama360 Pro est activé.', style: TextStyle(color: AppColors.muted, fontSize: 13)),
+              Text('XIM Pro est activé.', style: TextStyle(color: AppColors.muted, fontSize: 13)),
             ],
           ),
         ),
@@ -813,7 +813,7 @@ class _Stat extends StatelessWidget {
   );
 }
 
-// ───────────────────────────────────────────────────────────── Équipe Sama360
+// ───────────────────────────────────────────────────────────── Équipe XIM
 
 /// Moyen de paiement accepté (logo + nom).
 class _MethodChip extends StatelessWidget {

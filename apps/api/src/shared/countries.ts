@@ -1,7 +1,7 @@
 import { sql } from 'drizzle-orm';
 import type { Tx } from './db/db.service';
 
-/** Pays où Sama360 est lancé : indicatif, numéros locaux, monnaie, paiements mobiles. */
+/** Pays où XIM est lancé : indicatif, numéros locaux, monnaie, paiements mobiles. */
 export const COUNTRY_CODES = ['SN', 'CI', 'CG'] as const;
 export type CountryCode = (typeof COUNTRY_CODES)[number];
 

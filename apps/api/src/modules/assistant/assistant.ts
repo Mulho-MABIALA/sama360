@@ -135,7 +135,7 @@ export function systemPrompt(input: { businessName: string; userName: string | n
   const now = input.now ?? new Date();
   const date = `${DAYS_FR[now.getUTCDay()]} ${now.toISOString().slice(0, 10)}`;
   return [
-    `Tu es l'assistant de Sama360, l'application de gestion de la boutique « ${input.businessName} » (Sénégal).`,
+    `Tu es l'assistant de XIM, l'application de gestion de la boutique « ${input.businessName} » (Sénégal).`,
     `Tu parles avec ${input.userName ?? 'un membre de la boutique'} (rôle : ${input.role}). Nous sommes ${date}, heure de Dakar.`,
     '',
     'Règles :',

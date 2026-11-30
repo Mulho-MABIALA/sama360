@@ -18,7 +18,7 @@ void main() {
     test('lien et message de parrainage', () {
       expect(referralLink('http://192.168.1.12:3000/', 'AWA7K2'), 'http://192.168.1.12:3000/app/?ref=AWA7K2');
       final m = referralMessage(business: 'Awa Beauté', code: 'AWA7K2', link: 'https://x/app/?ref=AWA7K2');
-      expect(m, contains('Je gère Awa Beauté avec Sama360'));
+      expect(m, contains('Je gère Awa Beauté avec XIM'));
       expect(m, contains('mon code *AWA7K2*'));
       expect(m, contains('gratuitement pendant 15 jours'));
       expect(m, endsWith('👉 https://x/app/?ref=AWA7K2'));
@@ -38,7 +38,7 @@ void main() {
       expect(proHeadline(s(ProState.trial, days: 23)), 'Essai Pro offert · 23 jours restants');
       expect(proHeadline(s(ProState.trial, days: 1)), 'Essai Pro offert · dernier jour');
       expect(proHeadline(s(ProState.active, end: DateTime(2026, 12, 18, 12))), 'Pro actif jusqu’au 18 décembre 2026');
-      expect(proHeadline(s(ProState.expired)), 'Votre Sama360 Pro est terminé');
+      expect(proHeadline(s(ProState.expired)), 'Votre XIM Pro est terminé');
     });
   });
 
@@ -54,8 +54,8 @@ void main() {
     await tester.tap(find.text('Livraison'));
     await tester.pumpAndSettle();
 
-    expect(find.text('Votre Sama360 Pro est terminé'), findsOneWidget);
-    expect(find.text('« Livraisons et livreurs » fait partie de Sama360 Pro.'), findsOneWidget);
+    expect(find.text('Votre XIM Pro est terminé'), findsOneWidget);
+    expect(find.text('« Livraisons et livreurs » fait partie de XIM Pro.'), findsOneWidget);
 
     // Paiement en ligne indisponible : pas de transfert, on l'explique
     await tester.scrollUntilVisible(
@@ -156,7 +156,7 @@ void main() {
       ctx,
       const ApiException(
         'PRO_REQUIRED',
-        'Livraisons et livreurs : fonction Sama360 Pro',
+        'Livraisons et livreurs : fonction XIM Pro',
         details: {'feature': 'delivery'},
       ),
     );

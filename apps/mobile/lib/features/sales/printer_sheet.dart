@@ -136,7 +136,7 @@ class _PrinterSheetState extends ConsumerState<_PrinterSheet> {
                   _Hint(
                     key: const Key('printer_bluetooth_off'),
                     icon: Icons.bluetooth_disabled_rounded,
-                    text: 'Activez le Bluetooth et autorisez Sama360 à l’utiliser, puis réessayez.',
+                    text: 'Activez le Bluetooth et autorisez XIM à l’utiliser, puis réessayez.',
                     onRetry: () => setState(() => _load = _scan()),
                   ),
                 );

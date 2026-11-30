@@ -156,7 +156,7 @@ class _BusinessScreenState extends ConsumerState<BusinessScreen> {
               const Text('Votre métier *', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15)),
               const SizedBox(height: 2),
               Text(
-                'Sama360 vous montre les outils de votre métier. Vous pourrez en ajouter ensuite.',
+                'XIM vous montre les outils de votre métier. Vous pourrez en ajouter ensuite.',
                 style: TextStyle(color: AppColors.muted, fontSize: 12.5),
               ),
               const SizedBox(height: 8),

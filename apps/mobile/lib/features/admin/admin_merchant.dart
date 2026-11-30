@@ -114,7 +114,7 @@ class _AdminMerchantScreenState extends ConsumerState<AdminMerchantScreen> {
 
   void _whatsApp(AdminBusiness b) {
     final digits = b.ownerPhone.replaceAll(RegExp(r'\D'), '');
-    final hello = 'Bonjour${b.ownerName == null ? '' : ' ${b.ownerName!.split(' ').first}'}, c’est l’équipe Sama360. ';
+    final hello = 'Bonjour${b.ownerName == null ? '' : ' ${b.ownerName!.split(' ').first}'}, c’est l’équipe XIM. ';
     ref.read(openUrlProvider)(Uri.parse('https://wa.me/$digits?text=${Uri.encodeComponent(hello)}'));
   }
 
@@ -478,7 +478,7 @@ class _Actions extends StatelessWidget {
             AdminPlan.free => 'Version gratuite',
           }, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15)),
           Text(
-            b.everPaid ? 'A déjà payé Sama360 Pro' : 'N’a jamais payé',
+            b.everPaid ? 'A déjà payé XIM Pro' : 'N’a jamais payé',
             style: TextStyle(color: AppColors.muted, fontSize: 12.5),
           ),
           const SizedBox(height: 14),

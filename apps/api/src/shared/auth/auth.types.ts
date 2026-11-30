@@ -14,7 +14,7 @@ export interface TenantContext {
   modules: string[];
   /** Pays de l'entreprise (indicatif par défaut des numéros, moyens de paiement). */
   country: CountryCode;
-  /** Sama360 Pro actif (essai ou abonnement payé en cours). */
+  /** XIM Pro actif (essai ou abonnement payé en cours). */
   pro: boolean;
   /**
    * Point de vente où s'écrivent ventes, caisse, réceptions et mouvements de stock :

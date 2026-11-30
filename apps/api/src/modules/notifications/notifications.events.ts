@@ -19,7 +19,7 @@ export class NotificationEventHandlers {
   async welcome(event: BusinessCreated, tx: Tx): Promise<void> {
     await this.notifications.push(tx, event.businessId, {
       kind: 'welcome',
-      title: `Bienvenue sur Sama360, ${event.payload.name}`,
+      title: `Bienvenue sur XIM, ${event.payload.name}`,
       body: 'Ajoutez vos produits, puis faites votre première vente depuis la caisse.',
       link: '/stock',
       audience: 'sales:read',

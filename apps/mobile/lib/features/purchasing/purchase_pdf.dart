@@ -46,7 +46,7 @@ Future<List<int>> buildPurchasePdf(PurchaseDetail d, CurrentBusiness b, {Receipt
     }
   }
 
-  final doc = pw.Document(title: 'Bon de commande ${d.number}', author: b.name, creator: 'Sama360');
+  final doc = pw.Document(title: 'Bon de commande ${d.number}', author: b.name, creator: 'XIM');
   doc.addPage(
     pw.MultiPage(
       pageFormat: PdfPageFormat.a4.copyWith(marginLeft: 40, marginRight: 40, marginTop: 40, marginBottom: 40),
@@ -54,7 +54,7 @@ Future<List<int>> buildPurchasePdf(PurchaseDetail d, CurrentBusiness b, {Receipt
       footer: (ctx) => pw.Row(
         children: [
           pw.Expanded(child: pw.Text('${b.name} · ${d.number}', style: small)),
-          pw.Text('Page ${ctx.pageNumber}/${ctx.pagesCount} · Sama360', style: small),
+          pw.Text('Page ${ctx.pageNumber}/${ctx.pagesCount} · XIM', style: small),
         ],
       ),
       build: (ctx) => [

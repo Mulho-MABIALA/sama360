@@ -71,7 +71,7 @@ export class TenantGuard implements CanActivate {
       .limit(1);
     if (!m) throw new AppError('NOT_A_MEMBER', "Vous n'avez pas accès à cette entreprise", 403);
     if (m.suspendedAt) {
-      throw new AppError('BUSINESS_SUSPENDED', 'Cette boutique est suspendue. Contactez l’équipe Sama360.', 403);
+      throw new AppError('BUSINESS_SUSPENDED', 'Cette boutique est suspendue. Contactez l’équipe XIM.', 403);
     }
 
     const requested = req.header('x-location-id');
@@ -109,7 +109,7 @@ export class TenantGuard implements CanActivate {
       m.plan ? { plan: m.plan, status: m.planStatus ?? 'active', currentPeriodEnd: m.periodEnd } : null,
     ).pro;
     if (proFeature && !pro) {
-      throw proRequired(proFeature, `${PRO_FEATURE_LABELS[proFeature]} : fonction Sama360 Pro`);
+      throw proRequired(proFeature, `${PRO_FEATURE_LABELS[proFeature]} : fonction XIM Pro`);
     }
 
     req.tenant = {

@@ -72,12 +72,12 @@ String receiptText(SaleDetail s, CurrentBusiness b, {String? shopUrl}) {
       ..writeln()
       ..write('🛍️ Commandez en ligne : $shopUrl');
   }
-  // Version gratuite : chaque reçu envoyé fait connaître Sama360 ; Pro l'enlève
+  // Version gratuite : chaque reçu envoyé fait connaître XIM ; Pro l'enlève
   if (!b.isPro) {
     out
       ..writeln()
       ..writeln()
-      ..write('_Reçu fait avec Sama360, la caisse gratuite des commerçants_');
+      ..write('_Reçu fait avec XIM, la caisse gratuite des commerçants_');
   }
   return out.toString();
 }
@@ -112,7 +112,7 @@ Future<List<int>> buildReceiptPdf(
       logoImage = null; // image illisible : reçu sans logo
     }
   }
-  final doc = pw.Document(title: 'Reçu ${s.number}', author: b.name, creator: 'Sama360');
+  final doc = pw.Document(title: 'Reçu ${s.number}', author: b.name, creator: 'XIM');
   final base = pw.TextStyle(font: f.regular, fontSize: 8.5);
   final bold = pw.TextStyle(font: f.bold, fontSize: 8.5);
   pw.Widget row(String left, String right, {pw.TextStyle? style}) => pw.Padding(
@@ -213,7 +213,7 @@ Future<List<int>> buildReceiptPdf(
             pw.SizedBox(height: 2),
           ],
           if (!b.isPro)
-            pw.Text('Reçu émis avec Sama360', textAlign: pw.TextAlign.center, style: base.copyWith(fontSize: 6.5)),
+            pw.Text('Reçu émis avec XIM', textAlign: pw.TextAlign.center, style: base.copyWith(fontSize: 6.5)),
         ],
       ),
     ),

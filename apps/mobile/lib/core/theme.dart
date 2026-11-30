@@ -21,7 +21,7 @@ Color _tuned(Color c, bool Function(Color) ok, {required bool towardsDark}) {
   return hsl.toColor();
 }
 
-/// Couleur de marque par défaut (vert émeraude Sama360).
+/// Couleur de marque par défaut (vert émeraude XIM).
 const defaultBrand = Color(0xFF097E4F);
 
 /// Couleurs de l'app selon le mode (clair / sombre) et la couleur de la boutique.
@@ -144,7 +144,7 @@ class SamaPalette {
   }
 }
 
-/// Palette des maquettes Sama360. Les couleurs qui dépendent du mode ou de la boutique
+/// Palette des maquettes XIM. Les couleurs qui dépendent du mode ou de la boutique
 /// sont lues dans la palette courante ([AppColors.palette]), mise à jour par l'app.
 abstract final class AppColors {
   static SamaPalette palette = SamaPalette.light();

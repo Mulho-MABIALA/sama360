@@ -43,7 +43,7 @@ final defaultPromos = [
   PromoSlide(
     id: 'pro',
     tag: 'OFFRE',
-    title: 'Passez à Sama360 Pro',
+    title: 'Passez à XIM Pro',
     body: 'Vendeurs, boutique en ligne, livraisons, assistant IA et statistiques.',
     cta: 'Découvrir',
     colors: [Color(0xFFFFF1E2), Color(0xFFFFD9B8)],

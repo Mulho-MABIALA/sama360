@@ -34,7 +34,7 @@ void main() {
         check('$mode bouton principal (accent)', p.onAccent, p.accent);
       }
     }
-    // En-tête Sama360 Pro : texte blanc sur les deux teintes du dégradé, badge « PRO » sur blanc
+    // En-tête XIM Pro : texte blanc sur les deux teintes du dégradé, badge « PRO » sur blanc
     for (final c in proGold) {
       check('en-tête Pro', Colors.white, c);
     }

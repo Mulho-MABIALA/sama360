@@ -175,7 +175,7 @@ class _Forbidden extends StatelessWidget {
         children: [
           Icon(Icons.lock_rounded, size: 44, color: AppColors.muted),
           const SizedBox(height: 10),
-          const Text('Réservé à l’équipe Sama360', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
+          const Text('Réservé à l’équipe XIM', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
         ],
       ),
     ),
@@ -273,7 +273,7 @@ class _Sidebar extends StatelessWidget {
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Text(
-                                'Sama360',
+                                'XIM',
                                 style: TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 18),
                               ),
                               Text('Back office', style: TextStyle(color: muted, fontSize: 12.5)),

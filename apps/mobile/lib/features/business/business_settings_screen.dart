@@ -262,7 +262,7 @@ class _BusinessSettingsScreenState extends ConsumerState<BusinessSettingsScreen>
                     key: const Key('pro_row'),
                     icon: Icons.workspace_premium_rounded,
                     color: const Color(0xFFFF7A00),
-                    label: 'Sama360 Pro',
+                    label: 'XIM Pro',
                     value: !b.isPro
                         ? 'Offre gratuite'
                         : b.trial

@@ -247,7 +247,7 @@ class _DeleteAccountScreenState extends ConsumerState<DeleteAccountScreen> {
     final ok = _word.text.trim().toUpperCase() == accountConfirmWord;
     return _ClosureScaffold(
       title: 'Supprimer mon compte',
-      intro: 'Vous allez supprimer votre compte Sama360',
+      intro: 'Vous allez supprimer votre compte XIM',
       points: [
         if (owned.isNotEmpty)
           (

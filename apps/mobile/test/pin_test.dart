@@ -218,7 +218,7 @@ void sensitiveAndBiometricTests() {
       await tester.pumpAndSettle();
       expect(find.byKey(const Key('confirm_pin_title')), findsNothing);
       expect(repo.voidedSales, {'s2': 'Doublon'});
-      expect(bio.prompts, ['Ouvrir Sama360', 'Annuler la vente VEN-2026-0042 (${money(demoSale.total)})']);
+      expect(bio.prompts, ['Ouvrir XIM', 'Annuler la vente VEN-2026-0042 (${money(demoSale.total)})']);
     });
   });
 
@@ -256,7 +256,7 @@ void sensitiveAndBiometricTests() {
       await tester.tap(find.byKey(const Key('biometric_row')));
       await tester.pumpAndSettle();
       expect(store.pin!.biometric, isTrue);
-      expect(bio.prompts.single, 'Activer Face ID pour Sama360');
+      expect(bio.prompts.single, 'Activer Face ID pour XIM');
       expect(find.text('Activé'), findsOneWidget);
     });
 

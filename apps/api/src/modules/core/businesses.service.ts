@@ -96,7 +96,7 @@ export class BusinessesService {
         roleId: SYSTEM_ROLE_IDS.owner,
         status: 'active',
       });
-      // 30 jours de Pro offerts pour découvrir tout Sama360
+      // 30 jours de Pro offerts pour découvrir tout XIM
       const trialEnd = extendFrom(null, TRIAL_DAYS);
       await tx.insert(subscriptions).values({
         id: newId(),

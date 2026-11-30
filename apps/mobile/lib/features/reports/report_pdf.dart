@@ -57,7 +57,7 @@ Future<List<int>> buildReportPdf(ReportOverview r, CurrentBusiness b, {ReceiptFo
   );
 
   final dayFmt = DateFormat(r.byMonth ? 'MMMM yyyy' : 'EEE d MMM', 'fr');
-  final doc = pw.Document(title: 'Rapport ${_period(r)}', author: b.name, creator: 'Sama360');
+  final doc = pw.Document(title: 'Rapport ${_period(r)}', author: b.name, creator: 'XIM');
   doc.addPage(
     pw.MultiPage(
       pageFormat: PdfPageFormat.a4.copyWith(marginLeft: 40, marginRight: 40, marginTop: 40, marginBottom: 40),
@@ -65,7 +65,7 @@ Future<List<int>> buildReportPdf(ReportOverview r, CurrentBusiness b, {ReceiptFo
       footer: (ctx) => pw.Row(
         children: [
           pw.Expanded(child: pw.Text('${b.name} · Rapport ${_period(r)}', style: small)),
-          pw.Text('Page ${ctx.pageNumber}/${ctx.pagesCount} · Sama360', style: small),
+          pw.Text('Page ${ctx.pageNumber}/${ctx.pagesCount} · XIM', style: small),
         ],
       ),
       build: (ctx) => [

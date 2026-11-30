@@ -220,7 +220,7 @@ export class AuthService {
     if (!result.ok) {
       throw new AppError('OTP_INVALID', 'Code incorrect', 400, { remainingAttempts: result.remainingAttempts });
     }
-    if (!result.userId) throw AppError.notFound('Compte Sama360 pour ce numéro');
+    if (!result.userId) throw AppError.notFound('Compte XIM pour ce numéro');
     return result.userId;
   }
 

@@ -1,4 +1,4 @@
-// Back office de l'équipe Sama360 : application web à part, servie sur /admin.
+// Back office de l'équipe XIM : application web à part, servie sur /admin.
 // Rien de commun à l'écran avec l'app des commerçants : sa propre connexion, ses propres écrans.
 // Construction : flutter build web -t lib/admin_main.dart --base-href /admin/ -o build/admin
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -87,7 +87,7 @@ final adminRouterProvider = Provider<GoRouter>((ref) {
       GoRoute(path: '/denied', builder: (_, _) => const _AdminDenied()),
       GoRoute(
         path: '/login',
-        builder: (_, _) => const PhoneScreen(tagline: 'Back office · équipe Sama360'),
+        builder: (_, _) => const PhoneScreen(tagline: 'Back office · équipe XIM'),
       ),
       GoRoute(
         path: '/otp',
@@ -112,7 +112,7 @@ class AdminApp extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) => MaterialApp.router(
-    title: 'Sama360 · Back office',
+    title: 'XIM · Back office',
     debugShowCheckedModeBanner: false,
     theme: AppTheme.build(SamaPalette.light(), googleFonts: googleFonts),
     themeMode: ThemeMode.light,
@@ -163,13 +163,13 @@ class _AdminDenied extends ConsumerWidget {
                 Icon(Icons.lock_rounded, size: 48, color: AppColors.muted),
                 const SizedBox(height: 12),
                 const Text(
-                  'Réservé à l’équipe Sama360',
+                  'Réservé à l’équipe XIM',
                   textAlign: TextAlign.center,
                   style: TextStyle(fontWeight: FontWeight.w900, fontSize: 20),
                 ),
                 const SizedBox(height: 6),
                 Text(
-                  'Ce numéro n’a pas accès au back office. Les commerçants utilisent l’application Sama360.',
+                  'Ce numéro n’a pas accès au back office. Les commerçants utilisent l’application XIM.',
                   textAlign: TextAlign.center,
                   style: TextStyle(color: AppColors.muted),
                 ),

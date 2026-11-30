@@ -126,7 +126,7 @@ class SamaRepository {
 
   Future<Me> me() async => Me.fromJson(await _cachedGet<Map<String, dynamic>>('/v1/me', user: true));
 
-  /// Couleur de la boutique (« #0A7E4F ») ; null pour revenir au vert Sama360.
+  /// Couleur de la boutique (« #0A7E4F ») ; null pour revenir au vert XIM.
   Future<void> updateRequireOpenCash(bool value) => api.patch<void>('/v1/business', data: {'requireOpenCash': value});
 
   /// Métier et services de l'accueil (services null = ceux du métier).
@@ -135,7 +135,7 @@ class SamaRepository {
     data: {'category': ?category, 'services': ?services, if (resetServices) 'services': null},
   );
 
-  // ── Sama360 Pro et parrainage
+  // ── XIM Pro et parrainage
 
   Future<ProStatus> subscription() async => ProStatus.fromJson(await api.get<Map<String, dynamic>>('/v1/subscription'));
 
@@ -165,7 +165,7 @@ class SamaRepository {
 
   Future<ReferralInfo> referrals() async => ReferralInfo.fromJson(await api.get<Map<String, dynamic>>('/v1/referrals'));
 
-  /// Équipe Sama360 : validation des paiements Pro.
+  /// Équipe XIM : validation des paiements Pro.
   Future<bool> isPlatformAdmin() async => (await api.get<Map<String, dynamic>>('/v1/admin/me'))['admin'] == true;
 
   Future<List<PaymentRequest>> adminPaymentRequests({String status = 'pending'}) async => [
@@ -178,7 +178,7 @@ class SamaRepository {
   Future<void> rejectPayment(String id, String? note) =>
       api.post<void>('/v1/admin/subscription-requests/$id/reject', data: {'note': ?note});
 
-  // ───────────── back office de l'équipe Sama360
+  // ───────────── back office de l'équipe XIM
 
   Future<AdminOverview> adminOverview({int days = 30}) async =>
       AdminOverview.fromJson(await api.get<Map<String, dynamic>>('/v1/admin/overview', query: {'days': days}));

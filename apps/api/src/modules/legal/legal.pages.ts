@@ -1,5 +1,5 @@
 /**
- * Pages légales publiques de Sama360 : conditions d'utilisation, politique de confidentialité,
+ * Pages légales publiques de XIM : conditions d'utilisation, politique de confidentialité,
  * suppression du compte (page web exigée par Google Play). HTML autonome, sans dépendance.
  */
 
@@ -23,7 +23,7 @@ function layout(title: string, body: string, script = ''): string {
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#052E24">
-<title>${esc(title)} · Sama360</title>
+<title>${esc(title)} · XIM</title>
 <style>
 :root{--green:#097E4F;--deep:#052E24;--ink:#13241C;--muted:#5E6E66;--line:#E3EBE6;--soft:#E4F5EC;--danger:#B42318;--accent:#FF7A2F}
 *{box-sizing:border-box}html,body{margin:0}
@@ -60,13 +60,13 @@ button:disabled{opacity:.5;cursor:default}
 </head>
 <body>
 <header class="hero"><div class="in">
-  <div class="brand"><b>S</b>Sama360</div>
+  <div class="brand"><b>X</b>XIM</div>
   <h1>${esc(title)}</h1>
   <p>Version du ${LEGAL_VERSION}</p>
   <nav class="nav"><a href="/cgu">Conditions d’utilisation</a><a href="/confidentialite">Confidentialité</a><a href="/suppression-compte">Supprimer mon compte</a></nav>
 </div></header>
 <main class="wrap">${body}
-<p class="foot">Sama360 · Zolaa Tech · Dakar, Sénégal · <a href="mailto:${esc(legalEmail())}">${esc(legalEmail())}</a></p>
+<p class="foot">XIM · Zolaa Tech · Dakar, Sénégal · <a href="mailto:${esc(legalEmail())}">${esc(legalEmail())}</a></p>
 </main>
 ${script}
 </body>
@@ -81,27 +81,27 @@ export function termsPage(): string {
   return layout(
     'Conditions d’utilisation',
     `<section class="card">
-<p class="lead">En créant un compte Sama360, vous acceptez ces conditions. Elles disent ce que nous vous apportons, ce que vous vous engagez à faire, et comment arrêter quand vous voulez.</p>
+<p class="lead">En créant un compte XIM, vous acceptez ces conditions. Elles disent ce que nous vous apportons, ce que vous vous engagez à faire, et comment arrêter quand vous voulez.</p>
 
 <h2>1. Qui sommes-nous</h2>
-<p>Sama360 est une application de gestion pour les commerçants, éditée par <strong>Zolaa Tech</strong> (Ibrahim-Trésor Mabiala-Mulho, entrepreneur individuel), à Dakar, Sénégal. Pour nous écrire : ${contact()}.</p>
+<p>XIM est une application de gestion pour les commerçants, éditée par <strong>Zolaa Tech</strong> (Ibrahim-Trésor Mabiala-Mulho, entrepreneur individuel), à Dakar, Sénégal. Pour nous écrire : ${contact()}.</p>
 
 <h2>2. Le service</h2>
-<p>Sama360 vous aide à tenir votre commerce : caisse, stock, clients et crédits, factures et devis, achats, dépenses, rapports, boutique en ligne, réservations, équipe. L’application fonctionne sur Android et dans un navigateur, au Sénégal, en Côte d’Ivoire et au Congo.</p>
-<p>Sama360 est un outil d’aide à la gestion. Il ne remplace ni un comptable, ni vos obligations fiscales et déclaratives.</p>
+<p>XIM vous aide à tenir votre commerce : caisse, stock, clients et crédits, factures et devis, achats, dépenses, rapports, boutique en ligne, réservations, équipe. L’application fonctionne sur Android et dans un navigateur, au Sénégal, en Côte d’Ivoire et au Congo.</p>
+<p>XIM est un outil d’aide à la gestion. Il ne remplace ni un comptable, ni vos obligations fiscales et déclaratives.</p>
 
 <h2>3. Votre compte</h2>
 <ul>
 <li>Vous vous connectez avec votre numéro de téléphone et un code reçu par SMS, appel ou WhatsApp. Le numéro doit être le vôtre.</li>
 <li>Vous gardez votre téléphone et votre code secret pour vous. Tout ce qui est fait depuis votre compte est réputé fait par vous.</li>
 <li>Si vous invitez des vendeurs ou un gérant, vous choisissez ce qu’ils peuvent faire et vous restez responsable des accès donnés.</li>
-<li>Sama360 est réservé aux personnes de 18 ans et plus, pour un usage professionnel.</li>
+<li>XIM est réservé aux personnes de 18 ans et plus, pour un usage professionnel.</li>
 </ul>
 
-<h2>4. Offre gratuite et Sama360 Pro</h2>
+<h2>4. Offre gratuite et XIM Pro</h2>
 <ul>
-<li>L’offre gratuite reste gratuite : ventes, caisse, stock (jusqu’à ${FREE_LIMITS.products} produits), clients et crédits, dépenses, factures et rapports des ${FREE_LIMITS.historyDays} derniers jours. Les reçus envoyés depuis l’offre gratuite portent la mention « fait avec Sama360 ».</li>
-<li><strong>Sama360 Pro</strong> donne accès à tout : produits illimités, tout l’historique, boutique en ligne, vendeurs, livraisons, réservation en ligne, statistiques avancées, assistant et les autres outils. Prix fixe, sans commission sur vos ventes : <strong>${price(PRO_PRICES.weekly)} par semaine</strong>, <strong>${price(PRO_PRICES.monthly)} par mois</strong> ou <strong>${price(PRO_PRICES.yearly)} par an</strong>. Une nouvelle boutique reçoit un essai gratuit de ${TRIAL_DAYS} jours.</li>
+<li>L’offre gratuite reste gratuite : ventes, caisse, stock (jusqu’à ${FREE_LIMITS.products} produits), clients et crédits, dépenses, factures et rapports des ${FREE_LIMITS.historyDays} derniers jours. Les reçus envoyés depuis l’offre gratuite portent la mention « fait avec XIM ».</li>
+<li><strong>XIM Pro</strong> donne accès à tout : produits illimités, tout l’historique, boutique en ligne, vendeurs, livraisons, réservation en ligne, statistiques avancées, assistant et les autres outils. Prix fixe, sans commission sur vos ventes : <strong>${price(PRO_PRICES.weekly)} par semaine</strong>, <strong>${price(PRO_PRICES.monthly)} par mois</strong> ou <strong>${price(PRO_PRICES.yearly)} par an</strong>. Une nouvelle boutique reçoit un essai gratuit de ${TRIAL_DAYS} jours.</li>
 <li>Vous payez en ligne (Wave, Orange Money, MoMo, carte, via notre prestataire Chariow) ou par transfert que nous vérifions. Pro s’active pour la durée payée. <strong>Il n’y a pas de renouvellement automatique</strong> : rien n’est prélevé sans que vous payiez à nouveau.</li>
 <li>Une période payée n’est pas remboursée, sauf si l’erreur vient de nous (paiement débité deux fois, Pro jamais activé). Écrivez-nous dans ce cas.</li>
 <li>Nous pouvons changer les prix ; le nouveau prix ne s’applique qu’à la période suivante, et nous vous prévenons dans l’application avant.</li>
@@ -114,14 +114,14 @@ export function termsPage(): string {
 <h2>6. Ce qui est interdit</h2>
 <ul>
 <li>Vendre ou annoncer des produits illégaux, contrefaits ou dangereux, y compris dans la boutique en ligne.</li>
-<li>Tromper vos clients, frauder, ou utiliser Sama360 pour blanchir de l’argent.</li>
+<li>Tromper vos clients, frauder, ou utiliser XIM pour blanchir de l’argent.</li>
 <li>Envoyer des messages non désirés en masse (relances, statuts) à des personnes qui ne sont pas vos clients.</li>
 <li>Utiliser le compte ou les données de quelqu’un d’autre sans son accord.</li>
 <li>Chercher à contourner la sécurité, surcharger ou copier le service.</li>
 </ul>
 
 <h2>7. Disponibilité</h2>
-<p>Nous faisons de notre mieux pour que Sama360 marche tout le temps et nous sauvegardons les données. Des coupures peuvent arriver (maintenance, réseau, prestataires). La caisse continue de fonctionner hors connexion et envoie les ventes au retour du réseau.</p>
+<p>Nous faisons de notre mieux pour que XIM marche tout le temps et nous sauvegardons les données. Des coupures peuvent arriver (maintenance, réseau, prestataires). La caisse continue de fonctionner hors connexion et envoie les ventes au retour du réseau.</p>
 
 <h2>8. Suspension et suppression</h2>
 <ul>
@@ -130,10 +130,10 @@ export function termsPage(): string {
 </ul>
 
 <h2>9. Responsabilité</h2>
-<p>Sama360 est fourni tel quel. Nous ne sommes pas responsables des pertes dues à une erreur de saisie, à un téléphone perdu, à un accès donné par vous à un tiers, ou à une coupure de réseau. Si notre responsabilité est engagée, elle est limitée au montant que vous nous avez payé sur les 12 derniers mois.</p>
+<p>XIM est fourni tel quel. Nous ne sommes pas responsables des pertes dues à une erreur de saisie, à un téléphone perdu, à un accès donné par vous à un tiers, ou à une coupure de réseau. Si notre responsabilité est engagée, elle est limitée au montant que vous nous avez payé sur les 12 derniers mois.</p>
 
 <h2>10. Changements</h2>
-<p>Nous pouvons mettre à jour ces conditions. Pour un changement important, nous vous prévenons dans l’application au moins 15 jours avant. Continuer à utiliser Sama360 après cette date vaut accord.</p>
+<p>Nous pouvons mettre à jour ces conditions. Pour un changement important, nous vous prévenons dans l’application au moins 15 jours avant. Continuer à utiliser XIM après cette date vaut accord.</p>
 
 <h2>11. Droit applicable</h2>
 <p>Ces conditions sont soumises au droit sénégalais. En cas de désaccord, nous cherchons d’abord une solution à l’amiable ; à défaut, les tribunaux de Dakar sont compétents.</p>
@@ -147,7 +147,7 @@ export function privacyPage(): string {
   return layout(
     'Politique de confidentialité',
     `<section class="card">
-<p class="lead">Cette page dit quelles données Sama360 garde, pourquoi, avec qui elles sont partagées, combien de temps, et comment vous pouvez les voir, les corriger ou les effacer.</p>
+<p class="lead">Cette page dit quelles données XIM garde, pourquoi, avec qui elles sont partagées, combien de temps, et comment vous pouvez les voir, les corriger ou les effacer.</p>
 
 <h2>Responsable</h2>
 <p><strong>Zolaa Tech</strong> (Ibrahim-Trésor Mabiala-Mulho), Dakar, Sénégal. Contact pour toute question ou demande : ${contact()}.</p>
@@ -160,24 +160,24 @@ export function privacyPage(): string {
 <tr><td>Votre activité : produits, ventes, stock, dépenses, achats, factures, caisse</td><td>Le service lui-même : caisse, stock, rapports</td></tr>
 <tr><td>Les clients et fournisseurs que vous saisissez : nom, téléphone, crédit, notes</td><td>Suivi des crédits, relances, factures (voir « Les données de vos clients »)</td></tr>
 <tr><td>Votre téléphone : identifiant de session, jeton de notifications</td><td>Garder votre session ouverte, vous envoyer des alertes (stock bas, commandes)</td></tr>
-<tr><td>Paiements Sama360 Pro : montant, référence, e-mail de reçu</td><td>Activer Pro et garder la preuve du paiement</td></tr>
+<tr><td>Paiements XIM Pro : montant, référence, e-mail de reçu</td><td>Activer Pro et garder la preuve du paiement</td></tr>
 <tr><td>Questions posées à l’assistant, photos de factures fournisseurs</td><td>Répondre à vos questions, lire la facture pour remplir l’achat</td></tr>
 </table>
-<p>Nous n’utilisons pas votre position, nous ne lisons pas les contacts de votre téléphone, nous n’avons ni publicité ni outil de pistage. L’appareil photo ne sert que quand vous scannez un code-barres ou prenez une photo. Votre empreinte digitale reste sur votre téléphone : Sama360 ne la reçoit jamais.</p>
+<p>Nous n’utilisons pas votre position, nous ne lisons pas les contacts de votre téléphone, nous n’avons ni publicité ni outil de pistage. L’appareil photo ne sert que quand vous scannez un code-barres ou prenez une photo. Votre empreinte digitale reste sur votre téléphone : XIM ne la reçoit jamais.</p>
 
 <h2>Les données de vos clients</h2>
-<p>Quand vous enregistrez vos clients, vous êtes responsable de ces données et Sama360 les traite pour votre compte. Nous ne les utilisons jamais pour nous-mêmes, nous ne contactons pas vos clients, et nous ne les partageons avec aucune autre boutique. Un client qui veut voir ou effacer ses données s’adresse à vous ; nous vous aidons si besoin.</p>
+<p>Quand vous enregistrez vos clients, vous êtes responsable de ces données et XIM les traite pour votre compte. Nous ne les utilisons jamais pour nous-mêmes, nous ne contactons pas vos clients, et nous ne les partageons avec aucune autre boutique. Un client qui veut voir ou effacer ses données s’adresse à vous ; nous vous aidons si besoin.</p>
 
 <h2>Avec qui elles sont partagées</h2>
 <p>Nous ne vendons aucune donnée. Seuls les prestataires techniques nécessaires au service y accèdent, pour notre compte :</p>
 <table>
 <tr><th>Prestataire</th><th>Rôle</th></tr>
-<tr><td>Render</td><td>Héberge le serveur de Sama360 (États-Unis)</td></tr>
+<tr><td>Render</td><td>Héberge le serveur de XIM (États-Unis)</td></tr>
 <tr><td>Neon</td><td>Base de données</td></tr>
 <tr><td>Cloudflare</td><td>Stockage des logos, photos et documents</td></tr>
 <tr><td>Twilio</td><td>Envoi des codes de connexion par SMS, appel ou WhatsApp</td></tr>
 <tr><td>Google Firebase</td><td>Envoi des notifications sur votre téléphone</td></tr>
-<tr><td>Chariow</td><td>Paiement en ligne de Sama360 Pro</td></tr>
+<tr><td>Chariow</td><td>Paiement en ligne de XIM Pro</td></tr>
 <tr><td>Anthropic</td><td>Assistant et lecture des factures photographiées, seulement quand vous les utilisez</td></tr>
 </table>
 <p>Ces serveurs se trouvent en dehors de l’Afrique, surtout aux États-Unis et en Europe. Les échanges sont chiffrés (HTTPS) et l’accès est réservé à ce dont chaque prestataire a besoin. Nous ne communiquons des données aux autorités que sur demande légale.</p>
@@ -191,7 +191,7 @@ export function privacyPage(): string {
 </ul>
 
 <h2>Sécurité</h2>
-<p>Connexion par code à usage unique, code secret et empreinte sur le téléphone, échanges chiffrés, chaque boutique isolée des autres dans la base de données, accès de l’équipe Sama360 limité, et ses actions sur une boutique enregistrées.</p>
+<p>Connexion par code à usage unique, code secret et empreinte sur le téléphone, échanges chiffrés, chaque boutique isolée des autres dans la base de données, accès de l’équipe XIM limité, et ses actions sur une boutique enregistrées.</p>
 
 <h2>Vos droits</h2>
 <p>Vous pouvez demander à voir vos données, les corriger, vous opposer à un traitement ou les faire effacer. La plupart se fait directement dans l’application (Mon compte, Ma boutique). Pour le reste, écrivez à ${contact()} : nous répondons sous 30 jours.</p>
@@ -218,7 +218,7 @@ export function deletionPage(): string {
   return layout(
     'Supprimer mon compte',
     `<section class="card">
-<p class="lead">Vous pouvez supprimer votre compte Sama360 et ses données ici, sans l’application.</p>
+<p class="lead">Vous pouvez supprimer votre compte XIM et ses données ici, sans l’application.</p>
 <h2>Ce qui est supprimé</h2>
 <ul>
 <li>Votre compte : numéro, nom, e-mail, photo, sessions et notifications.</li>

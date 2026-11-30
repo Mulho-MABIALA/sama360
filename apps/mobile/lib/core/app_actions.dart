@@ -2,7 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'trades.dart';
 
-/// Une chose qu'on peut faire dans Sama360, trouvable par la recherche de l'accueil
+/// Une chose qu'on peut faire dans XIM, trouvable par la recherche de l'accueil
 /// (« facture », « dépense », « crédit »…) et par les raccourcis de l'icône.
 class AppAction {
   const AppAction(
@@ -270,7 +270,7 @@ const appActions = <AppAction>[
   ),
   AppAction(
     'pro',
-    'Sama360 Pro',
+    'XIM Pro',
     'Abonnement, prix, avantages',
     Icons.workspace_premium_rounded,
     '/pro',
@@ -298,7 +298,7 @@ const appActions = <AppAction>[
   AppAction(
     'feedback',
     'Une idée ? Un souci ?',
-    'Écrivez à l’équipe Sama360',
+    'Écrivez à l’équipe XIM',
     Icons.forum_rounded,
     '/feedback',
     words: 'suggestion aide probleme support contact',

@@ -5,7 +5,7 @@ const _apiUrlOverride = String.fromEnvironment('API_URL');
 /// API en ligne (Render, voir DEPLOY.md) : utilisée par les versions publiées sans --dart-define.
 const productionApiUrl = 'https://sama360-api.onrender.com';
 
-/// Adresse de l'API Sama360.
+/// Adresse de l'API XIM.
 ///
 /// Par défaut :
 /// - émulateur Android : http://10.0.2.2:3000 (le PC hôte vu depuis l'émulateur) ;

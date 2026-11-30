@@ -11,7 +11,7 @@ String? saleMilestone(String number) {
   final m = RegExp(r'(\d+)$').firstMatch(number);
   if (m == null) return null;
   final n = int.parse(m.group(1)!);
-  if (n == 1) return 'Votre première vente sur Sama360 !';
+  if (n == 1) return 'Votre première vente sur XIM !';
   if (n % 100 == 0) return '$nᵉ vente : bravo !';
   return null;
 }
@@ -101,7 +101,7 @@ class _CheckPainter extends CustomPainter {
   bool shouldRepaint(_CheckPainter old) => old.progress != progress || old.color != color;
 }
 
-/// Pluie de confettis aux couleurs de Sama360 (une seule fois, ~2 s). Rien si les animations sont coupées.
+/// Pluie de confettis aux couleurs de XIM (une seule fois, ~2 s). Rien si les animations sont coupées.
 class ConfettiBurst extends StatefulWidget {
   const ConfettiBurst({super.key, this.pieces = 70});
   final int pieces;

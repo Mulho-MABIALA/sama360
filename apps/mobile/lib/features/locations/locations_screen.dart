@@ -406,7 +406,7 @@ class LocationsScreen extends ConsumerWidget {
               if (!ref.watch(isProProvider) && canManage) ...[
                 const SizedBox(height: 14),
                 Text(
-                  'Plusieurs points de vente fait partie de Sama360 Pro.',
+                  'Plusieurs points de vente fait partie de XIM Pro.',
                   style: TextStyle(color: AppColors.muted, fontSize: 12.5),
                 ),
               ],

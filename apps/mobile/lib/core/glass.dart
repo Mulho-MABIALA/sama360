@@ -557,7 +557,7 @@ class MirrorReflection extends StatelessWidget {
   );
 }
 
-/// Logo « S » en pastille brillante.
+/// Logo de l'app XIM : le chariot vert en relief (assets/brand/logo.png).
 class BrandMark extends StatelessWidget {
   const BrandMark({super.key, this.size = 34, this.shadow = true});
   final double size;
@@ -567,46 +567,25 @@ class BrandMark extends StatelessWidget {
   Widget build(BuildContext context) => Container(
     width: size,
     height: size,
-    alignment: Alignment.center,
-    decoration: BoxDecoration(
-      borderRadius: BorderRadius.circular(size * 0.32),
-      gradient: LinearGradient(
-        begin: Alignment.topLeft,
-        end: Alignment.bottomRight,
-        colors: [Color(0xFF7DF0B5), AppColors.leaf, AppColors.green],
-      ),
-      boxShadow: [
-        BoxShadow(
-          color: AppColors.leaf.withValues(alpha: 0.45),
-          blurRadius: size * 0.5,
-          offset: Offset(0, size * 0.15),
-        ),
-      ],
-    ),
-    child: Stack(
-      alignment: Alignment.center,
-      children: [
-        Positioned(
-          top: size * 0.06,
-          left: size * 0.1,
-          right: size * 0.1,
-          height: size * 0.42,
-          child: DecoratedBox(
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(size * 0.26),
-              gradient: LinearGradient(
-                begin: Alignment.topCenter,
-                end: Alignment.bottomCenter,
-                colors: [Colors.white.withValues(alpha: 0.55), Colors.white.withValues(alpha: 0)],
+    decoration: shadow
+        ? BoxDecoration(
+            shape: BoxShape.circle,
+            boxShadow: [
+              BoxShadow(
+                color: AppColors.leaf.withValues(alpha: 0.35),
+                blurRadius: size * 0.45,
+                offset: Offset(0, size * 0.12),
               ),
-            ),
-          ),
-        ),
-        Text(
-          'S',
-          style: TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: size * 0.56, height: 1),
-        ),
-      ],
+            ],
+          )
+        : null,
+    child: Image.asset(
+      'assets/brand/logo.png',
+      width: size,
+      height: size,
+      fit: BoxFit.contain,
+      filterQuality: FilterQuality.medium,
+      semanticLabel: 'XIM',
     ),
   );
 }

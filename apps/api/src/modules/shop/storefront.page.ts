@@ -293,7 +293,7 @@ input:focus,textarea:focus{border-color:var(--green)}
       '<div class="tools"><input class="search" id="q" placeholder="Rechercher un produit" value="' + esc(state.q) + '">' +
       (cats.length ? '<div class="chips"><button class="chip' + (state.cat ? '' : ' on') + '" data-cat="">Tout</button>' +
         cats.map(function(c){ return '<button class="chip' + (state.cat===c.id?' on':'') + '" data-cat="' + esc(c.id) + '">' + esc(c.name) + '</button>'; }).join('') + '</div>' : '') +
-      '</div><div class="grid" id="grid"></div></section><div class="foot">Boutique propulsée par Sama360</div></div>';
+      '</div><div class="grid" id="grid"></div></section><div class="foot">Boutique propulsée par XIM</div></div>';
     document.getElementById('go').addEventListener('click', function(e){ e.preventDefault(); openShop(); });
     document.getElementById('q').addEventListener('input', function(e){ state.q = e.target.value; renderGrid(); });
     Array.prototype.forEach.call(app.querySelectorAll('.chip'), function(b){

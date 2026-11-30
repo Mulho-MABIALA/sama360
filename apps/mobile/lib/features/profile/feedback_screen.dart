@@ -9,7 +9,7 @@ import '../../core/widgets.dart';
 import '../auth/auth_controller.dart';
 import 'profile_screen.dart' show appVersion;
 
-/// Profil → Suggestions : une idée, un problème… L'équipe Sama360 les lit dans son back office.
+/// Profil → Suggestions : une idée, un problème… L'équipe XIM les lit dans son back office.
 class FeedbackScreen extends ConsumerStatefulWidget {
   const FeedbackScreen({super.key});
 
@@ -71,7 +71,7 @@ class _FeedbackScreenState extends ConsumerState<FeedbackScreen> {
           ),
           const SizedBox(height: 6),
           Text(
-            'L’équipe Sama360 lit chaque message. Vos idées font avancer l’application.',
+            'L’équipe XIM lit chaque message. Vos idées font avancer l’application.',
             textAlign: TextAlign.center,
             style: TextStyle(color: AppColors.muted),
           ),
@@ -92,7 +92,7 @@ class _FeedbackScreenState extends ConsumerState<FeedbackScreen> {
     padding: const EdgeInsets.fromLTRB(16, 4, 16, 32),
     children: [
       Text(
-        'Une idée pour améliorer Sama360, un problème, une fonction qui vous manque ? Dites-le-nous.',
+        'Une idée pour améliorer XIM, un problème, une fonction qui vous manque ? Dites-le-nous.',
         style: TextStyle(color: AppColors.muted),
       ),
       const SizedBox(height: 16),

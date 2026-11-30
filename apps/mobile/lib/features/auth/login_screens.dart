@@ -21,7 +21,7 @@ import 'auth_controller.dart';
 class PhoneScreen extends ConsumerStatefulWidget {
   const PhoneScreen({super.key, this.tagline = 'Un seul compte. Plusieurs services.'});
 
-  /// Phrase sous le logo (« Back office » dans l'application de l'équipe Sama360).
+  /// Phrase sous le logo (« Back office » dans l'application de l'équipe XIM).
   final String tagline;
   @override
   ConsumerState<PhoneScreen> createState() => _PhoneScreenState();
@@ -666,7 +666,7 @@ class _ProfileSetupScreenState extends ConsumerState<ProfileSetupScreen> {
                       MirrorReflection(size: 68, child: BrandMark(size: 68)),
                       SizedBox(height: 12),
                       Text(
-                        'Bienvenue sur Sama360',
+                        'Bienvenue sur XIM',
                         textAlign: TextAlign.center,
                         style: TextStyle(color: Colors.white, fontSize: 25, fontWeight: FontWeight.w800),
                       ),
@@ -756,7 +756,7 @@ class _ProfileSetupScreenState extends ConsumerState<ProfileSetupScreen> {
                     for (final (icon, text) in const [
                       (Icons.storefront_rounded, 'Vous créez votre boutique et choisissez votre métier'),
                       (Icons.point_of_sale_rounded, 'Vous ajoutez vos produits et faites votre première vente'),
-                      (Icons.workspace_premium_rounded, 'Sama360 Pro offert pendant 15 jours'),
+                      (Icons.workspace_premium_rounded, 'XIM Pro offert pendant 15 jours'),
                     ])
                       Padding(
                         padding: const EdgeInsets.only(bottom: 10),
@@ -802,7 +802,7 @@ Future<void> editServerUrl(BuildContext context, WidgetRef ref) async {
     context: context,
     builder: (ctx) => StatefulBuilder(
       builder: (ctx, setState) => AlertDialog(
-        title: const Text('Serveur Sama360'),
+        title: const Text('Serveur XIM'),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,

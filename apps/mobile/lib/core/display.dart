@@ -88,7 +88,7 @@ Color? parseHexColor(String? hex) {
 /// Couleur → « #0A7E4F ».
 String toHexColor(Color c) => '#${(c.toARGB32() & 0xFFFFFF).toRadixString(16).padLeft(6, '0').toUpperCase()}';
 
-/// Couleur de la boutique active (vert Sama360 par défaut).
+/// Couleur de la boutique active (vert XIM par défaut).
 final brandColorProvider = Provider<Color>((ref) {
   final b = ref.watch(currentBusinessProvider).value;
   return parseHexColor(b?.brandColor) ?? defaultBrand;

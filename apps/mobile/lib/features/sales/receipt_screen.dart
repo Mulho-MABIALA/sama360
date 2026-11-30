@@ -524,7 +524,7 @@ class ReceiptPaper extends StatelessWidget {
                 const SizedBox(height: 6),
               ],
               Text(
-                'Reçu émis avec Sama360',
+                'Reçu émis avec XIM',
                 textAlign: TextAlign.center,
                 style: TextStyle(fontSize: 11, color: AppColors.muted),
               ),

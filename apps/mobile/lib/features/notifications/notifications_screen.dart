@@ -227,7 +227,7 @@ class _PushBannerState extends ConsumerState<PushBanner> {
                   const SizedBox(height: 2),
                   Text(
                     denied
-                        ? 'Autorisez-les pour Sama360 dans les réglages du téléphone ou du navigateur.'
+                        ? 'Autorisez-les pour XIM dans les réglages du téléphone ou du navigateur.'
                         : 'Commandes en ligne, stock bas, crédits en retard… même app fermée.',
                     style: TextStyle(color: AppColors.muted, fontSize: 13),
                   ),

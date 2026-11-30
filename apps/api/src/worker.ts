@@ -17,7 +17,7 @@ async function bootstrap() {
   app.enableShutdownHooks();
   app.get(OutboxRelayService).start();
   app.get(EventWorkerService).start();
-  Logger.log('Worker Sama360 démarré', 'Bootstrap');
+  Logger.log('Worker XIM démarré', 'Bootstrap');
 }
 
 bootstrap().catch((err) => {

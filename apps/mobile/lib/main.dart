@@ -65,7 +65,7 @@ class SamaApp extends ConsumerWidget {
     ref.watch(pushBootstrapProvider);
     ref.watch(appShortcutsProvider);
     return MaterialApp.router(
-      title: 'Sama360',
+      title: 'XIM',
       debugShowCheckedModeBanner: false,
       theme: AppTheme.build(SamaPalette.light(brand), googleFonts: googleFonts),
       darkTheme: AppTheme.build(SamaPalette.dark(brand), googleFonts: googleFonts),

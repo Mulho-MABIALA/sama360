@@ -29,7 +29,7 @@ const Gift = z.object({
 });
 const Suspend = z.object({ reason: z.string().trim().min(3).max(300) });
 
-/** Back office de l'équipe Sama360 (numéros dans ADMIN_PHONES). */
+/** Back office de l'équipe XIM (numéros dans ADMIN_PHONES). */
 @Controller('v1/admin')
 export class AdminController {
   constructor(

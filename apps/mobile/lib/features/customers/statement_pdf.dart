@@ -50,7 +50,7 @@ Future<List<int>> buildStatementPdf(
   final debit = entries.where((e) => e.amount > 0).fold(0, (s, e) => s + e.amount);
   final credit = entries.where((e) => e.amount < 0).fold(0, (s, e) => s - e.amount);
 
-  final doc = pw.Document(title: 'Relevé de compte ${c.name}', author: b.name, creator: 'Sama360');
+  final doc = pw.Document(title: 'Relevé de compte ${c.name}', author: b.name, creator: 'XIM');
   doc.addPage(
     pw.MultiPage(
       pageFormat: PdfPageFormat.a4.copyWith(marginLeft: 40, marginRight: 40, marginTop: 40, marginBottom: 40),
@@ -58,7 +58,7 @@ Future<List<int>> buildStatementPdf(
       footer: (ctx) => pw.Row(
         children: [
           pw.Expanded(child: pw.Text('${b.name} · Relevé de ${c.name}', style: small)),
-          pw.Text('Page ${ctx.pageNumber}/${ctx.pagesCount} · Sama360', style: small),
+          pw.Text('Page ${ctx.pageNumber}/${ctx.pagesCount} · XIM', style: small),
         ],
       ),
       build: (ctx) => [

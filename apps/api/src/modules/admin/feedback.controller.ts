@@ -20,7 +20,7 @@ const ListQuery = z.object({
 });
 const SetStatus = z.object({ status: z.enum(['new', 'read', 'done']) });
 
-/** Suggestions : envoyées par tout utilisateur connecté, lues par l'équipe Sama360. */
+/** Suggestions : envoyées par tout utilisateur connecté, lues par l'équipe XIM. */
 @Controller('v1')
 export class FeedbackController {
   constructor(

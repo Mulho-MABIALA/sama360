@@ -40,7 +40,7 @@ export function payTo(country: CountryCode): string | null {
   return v?.trim() || null;
 }
 
-/** Numéros de l'équipe Sama360 qui valident les paiements (ADMIN_PHONES, séparés par des virgules). */
+/** Numéros de l'équipe XIM qui valident les paiements (ADMIN_PHONES, séparés par des virgules). */
 export function adminPhones(): string[] {
   return (env().ADMIN_PHONES ?? '')
     .split(',')
@@ -112,7 +112,7 @@ export class BillingService {
     });
   }
 
-  /** Le commerçant a payé (Wave, Orange Money, MoMo…) : demande à valider par l'équipe Sama360. */
+  /** Le commerçant a payé (Wave, Orange Money, MoMo…) : demande à valider par l'équipe XIM. */
   async requestPayment(businessId: string, userId: string, input: PaymentRequestInput) {
     return this.dbs.transaction(async (tx) => {
       const b = (await tx.execute(sql`SELECT country FROM core.businesses WHERE id = ${businessId}`)).rows[0] as Row;
@@ -174,7 +174,7 @@ export class BillingService {
     });
   }
 
-  // ─────────────────────────────── équipe Sama360
+  // ─────────────────────────────── équipe XIM
 
   async isAdmin(userId: string): Promise<boolean> {
     const admins = adminPhones();
@@ -185,7 +185,7 @@ export class BillingService {
   }
 
   async assertAdmin(userId: string) {
-    if (!(await this.isAdmin(userId))) throw AppError.forbidden('Réservé à l’équipe Sama360');
+    if (!(await this.isAdmin(userId))) throw AppError.forbidden('Réservé à l’équipe XIM');
   }
 
   async adminList(status: 'pending' | 'approved' | 'rejected' = 'pending') {
@@ -334,7 +334,7 @@ export class BillingService {
   }
 
   /**
-   * Pulse Chariow (webhook signé). « successful.sale » d'un paiement Sama360 : Pro prolongé.
+   * Pulse Chariow (webhook signé). « successful.sale » d'un paiement XIM : Pro prolongé.
    * Rejoué sans risque : un paiement n'est crédité qu'une fois.
    */
   async handlePulse(
@@ -367,7 +367,7 @@ export class BillingService {
     if (p.event !== 'successful.sale') return { ok: true, ignored: p.event };
     const paymentId = typeof p.metadata.payment_id === 'string' ? p.metadata.payment_id : null;
     if (!paymentId || !/^[0-9a-f-]{36}$/i.test(paymentId)) {
-      // Vente Chariow qui ne vient pas de Sama360 (autre produit de la boutique)
+      // Vente Chariow qui ne vient pas de XIM (autre produit de la boutique)
       return { ok: true, ignored: 'not_sama360' };
     }
 
@@ -432,7 +432,7 @@ export class BillingService {
     const day = (d: Date) => d.toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' });
     await this.notify(done.businessId, {
       kind: 'pro_active',
-      title: 'Sama360 Pro est activé',
+      title: 'XIM Pro est activé',
       body: `Merci ! Votre abonnement court jusqu’au ${day(done.end)}.`,
       link: '/pro',
       audience: 'business:update',
@@ -452,7 +452,7 @@ export class BillingService {
       await this.notify(done.sponsor.id, {
         kind: 'referral_progress',
         title: `Parrainage : ${n} filleul${n > 1 ? 's' : ''} abonné${n > 1 ? 's' : ''} sur ${REFERRALS_PER_BONUS}`,
-        body: `Encore ${REFERRALS_PER_BONUS - n} et vous gagnez un mois de Sama360 Pro.`,
+        body: `Encore ${REFERRALS_PER_BONUS - n} et vous gagnez un mois de XIM Pro.`,
         link: '/referral',
         audience: 'business:update',
         dedupeKey: `referral_progress:${done.businessId}`,
@@ -483,14 +483,14 @@ export class BillingService {
   }
 
   /** Prolonge Pro de `days` jours (à partir de la fin en cours si elle est à venir). */
-  /** Équipe Sama360 : jours de Pro offerts (geste commercial, dédommagement). */
+  /** Équipe XIM : jours de Pro offerts (geste commercial, dédommagement). */
   async gift(businessId: string, days: number, reason: string | null, now = new Date()) {
     const end = await this.dbs.transaction((tx) => this.extend(tx, businessId, days, now));
     const day = end.toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' });
     await this.notify(businessId, {
       kind: 'pro_active',
       title: `Cadeau : ${days} jour${days > 1 ? 's' : ''} de Pro offert${days > 1 ? 's' : ''}`,
-      body: `${reason ? `${reason}. ` : ''}Sama360 Pro court jusqu’au ${day}.`,
+      body: `${reason ? `${reason}. ` : ''}XIM Pro court jusqu’au ${day}.`,
       link: '/pro',
       audience: 'business:update',
       dedupeKey: `pro_gift:${businessId}:${now.getTime()}`,

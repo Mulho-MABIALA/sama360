@@ -29,7 +29,7 @@ class ApiException implements Exception {
   String toString() => 'ApiException($code, $message)';
 }
 
-/// Client HTTP de Sama360 :
+/// Client HTTP de XIM :
 /// - ajoute le jeton d'accès et l'entreprise courante (X-Business-Id) ;
 /// - rafraîchit la session une seule fois même si plusieurs requêtes expirent en même temps
 ///   (le serveur révoque toute la session si un jeton de rafraîchissement est réutilisé) ;

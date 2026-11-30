@@ -264,10 +264,10 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('réservé à l’équipe Sama360', (tester) async {
+  testWidgets('réservé à l’équipe XIM', (tester) async {
     phoneSize(tester);
     await pumpAdmin(tester, repo: FakeRepo()..platformAdmin = false);
-    expect(find.text('Réservé à l’équipe Sama360'), findsOneWidget);
+    expect(find.text('Réservé à l’équipe XIM'), findsOneWidget);
   });
 
   test('libellés de durée et montants courts', () {

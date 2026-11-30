@@ -1,4 +1,4 @@
-/// Modèles alignés sur les réponses de l'API Sama360 (apps/api).
+/// Modèles alignés sur les réponses de l'API XIM (apps/api).
 library;
 
 import 'countries.dart';
@@ -140,7 +140,7 @@ class CurrentBusiness {
   /// Pays : indicatif des numéros, paiements mobiles, identifiant fiscal.
   final Country country;
 
-  /// Fin de Sama360 Pro (essai ou abonnement) ; null = jamais Pro.
+  /// Fin de XIM Pro (essai ou abonnement) ; null = jamais Pro.
   final DateTime? proUntil;
 
   /// Pro offert pour découvrir (15 jours à l'inscription).
@@ -198,7 +198,7 @@ DateTime? _proUntil(Map? sub) {
   return DateTime.tryParse(sub['currentPeriodEnd'] as String);
 }
 
-// ───────────────────────────────────────── Sama360 Pro et parrainage
+// ───────────────────────────────────────── XIM Pro et parrainage
 
 /// Fonctions réservées à Pro (mêmes clés que l'API : shared/plans.ts).
 enum ProFeature {
@@ -213,7 +213,7 @@ enum ProFeature {
   documents('documents', 'Coffre de documents'),
   invoiceScan('invoice_scan', 'Facture fournisseur en photo'),
   multiShop('multi_shop', 'Plusieurs points de vente'),
-  branding('branding', 'Reçus à votre seul nom, sans mention Sama360');
+  branding('branding', 'Reçus à votre seul nom, sans mention XIM');
 
   const ProFeature(this.key, this.label);
   final String key;
@@ -260,7 +260,7 @@ class PaymentRequest {
   final DateTime createdAt;
   final String? payerPhone;
   final String? note;
-  // Côté équipe Sama360
+  // Côté équipe XIM
   final String? businessName;
   final Country? businessCountry;
   final String? businessCity;

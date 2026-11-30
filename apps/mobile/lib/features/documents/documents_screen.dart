@@ -302,7 +302,7 @@ class _EmptyDocuments extends StatelessWidget {
         const SizedBox(height: 6),
         Text(
           'Registre de commerce, NINEA, factures fournisseurs, bail, reçus… '
-          'Toujours sur vous, même si le papier se perd. Sama360 vous prévient avant les échéances.',
+          'Toujours sur vous, même si le papier se perd. XIM vous prévient avant les échéances.',
           textAlign: TextAlign.center,
           style: TextStyle(color: AppColors.muted, height: 1.35),
         ),

@@ -1,5 +1,5 @@
 /**
- * Sama360 Pro : ce qui est payant, combien, et l'état effectif d'un abonnement.
+ * XIM Pro : ce qui est payant, combien, et l'état effectif d'un abonnement.
  * Gratuit : vendre, caisse, stock, clients, dépenses, factures, rapports simples,
  * dans les limites de FREE_LIMITS. Pro : un abonnement fixe, tout compris, sans commission.
  */

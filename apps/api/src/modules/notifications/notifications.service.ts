@@ -273,7 +273,7 @@ export class NotificationsService {
       }
     }
 
-    // Sama360 Pro : fin d'essai ou d'abonnement (7 jours, 3 jours, la veille, puis terminé),
+    // XIM Pro : fin d'essai ou d'abonnement (7 jours, 3 jours, la veille, puis terminé),
     // avec ce que ce commerçant-là va perdre : c'est le moment où il est le plus prêt à payer
     if (can('business:update')) {
       const sub = (
@@ -282,7 +282,7 @@ export class NotificationsService {
           FROM core.subscriptions WHERE business_id = ${businessId}`)
       ).rows[0] as unknown as SubscriptionRow | undefined;
       const p = effectivePlan(sub, now);
-      const what = sub?.status === 'trialing' ? 'Votre essai Sama360 Pro' : 'Votre abonnement Sama360 Pro';
+      const what = sub?.status === 'trialing' ? 'Votre essai XIM Pro' : 'Votre abonnement XIM Pro';
       const end = p.endsAt?.slice(0, 10);
       if (p.pro && p.daysLeft <= 7) {
         const bucket = p.daysLeft <= 1 ? 1 : p.daysLeft <= 3 ? 3 : 7;

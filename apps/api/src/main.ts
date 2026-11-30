@@ -31,7 +31,7 @@ async function bootstrap() {
   app.enableCors({ origin: true, credentials: true });
   app.enableShutdownHooks();
   serveWebApp(app, '/app', e.WEB_APP_DIR, '../../builds/web');
-  // Back office de l'équipe Sama360 : application à part
+  // Back office de l'équipe XIM : application à part
   serveWebApp(app, '/admin', e.WEB_ADMIN_DIR, '../../builds/admin');
   await app.listen(e.PORT, '0.0.0.0');
   if (e.RUN_WORKER) {
@@ -44,12 +44,12 @@ async function bootstrap() {
     app.get(PushService).start();
     Logger.log('Worker intégré démarré (RUN_WORKER=true)', 'Bootstrap');
   }
-  Logger.log(`API Sama360 prête sur le port ${e.PORT} (${e.NODE_ENV})`, 'Bootstrap');
+  Logger.log(`API XIM prête sur le port ${e.PORT} (${e.NODE_ENV})`, 'Bootstrap');
 }
 
 /**
  * Applications web construites avec Flutter, servies seulement si le dossier existe :
- * /app (commerçants ; sur iPhone, Safari → « Sur l'écran d'accueil ») et /admin (équipe Sama360).
+ * /app (commerçants ; sur iPhone, Safari → « Sur l'écran d'accueil ») et /admin (équipe XIM).
  */
 function serveWebApp(app: NestExpressApplication, prefix: string, dir: string | undefined, fallback: string) {
   const root = dir ? resolve(dir) : resolve(process.cwd(), fallback);

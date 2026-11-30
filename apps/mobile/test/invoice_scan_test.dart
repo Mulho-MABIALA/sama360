@@ -163,7 +163,7 @@ void main() {
     expect(find.text('Nouvel achat'), findsOneWidget);
   });
 
-  testWidgets('sans Pro : la carte mène à Sama360 Pro', (tester) async {
+  testWidgets('sans Pro : la carte mène à XIM Pro', (tester) async {
     phoneSize(tester);
     final repo = FakeRepo()..proUntil = DateTime(2026, 1, 1);
     await pumpSama(tester, location: '/purchases', repo: repo, overrides: [_picker]);

@@ -95,7 +95,7 @@ Future<List<int>> buildDocumentPdf(DocDetail d, CurrentBusiness b, {ReceiptFonts
     }
   }
 
-  final doc = pw.Document(title: '${d.kind.label} ${d.number}', author: b.name, creator: 'Sama360');
+  final doc = pw.Document(title: '${d.kind.label} ${d.number}', author: b.name, creator: 'XIM');
   doc.addPage(
     pw.MultiPage(
       pageFormat: PdfPageFormat.a4.copyWith(marginLeft: 40, marginRight: 40, marginTop: 40, marginBottom: 40),
@@ -103,7 +103,7 @@ Future<List<int>> buildDocumentPdf(DocDetail d, CurrentBusiness b, {ReceiptFonts
       footer: (ctx) => pw.Row(
         children: [
           pw.Expanded(child: pw.Text('${b.name} · ${d.kind.label} ${d.number}', style: small)),
-          pw.Text('Page ${ctx.pageNumber}/${ctx.pagesCount} · Émis avec Sama360', style: small),
+          pw.Text('Page ${ctx.pageNumber}/${ctx.pagesCount} · Émis avec XIM', style: small),
         ],
       ),
       build: (ctx) => [

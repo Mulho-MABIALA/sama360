@@ -95,7 +95,7 @@ class _OpenFormState extends ConsumerState<_OpenForm> {
             ),
             const SizedBox(height: 6),
             Text(
-              'Comptez la monnaie de départ. Le soir, Sama360 vous dira combien vous devez avoir '
+              'Comptez la monnaie de départ. Le soir, XIM vous dira combien vous devez avoir '
               'en espèces, Wave et Orange Money.',
               textAlign: TextAlign.center,
               style: TextStyle(color: AppColors.muted, height: 1.4),

@@ -53,7 +53,7 @@ const UpdateBusiness = CreateBusiness.omit({ referralCode: true })
     onboardingDismissed: z.boolean().optional(),
     // Services montrés sur l'accueil (selon le métier) ; null = revenir à ceux du métier
     services: z.array(z.enum(BIZ_SERVICES)).max(BIZ_SERVICES.length).nullish(),
-    // Couleur de la boutique (« #0A7E4F ») ; null pour revenir au vert Sama360
+    // Couleur de la boutique (« #0A7E4F ») ; null pour revenir au vert XIM
     brandColor: z
       .string()
       .regex(/^#?[0-9a-fA-F]{6}$/, 'couleur attendue au format #RRGGBB')

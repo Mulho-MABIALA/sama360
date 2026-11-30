@@ -68,7 +68,7 @@ export class LocationsService {
       if (count >= 1 && !t.pro) {
         throw new AppError(
           'PRO_REQUIRED',
-          `${PRO_FEATURE_LABELS.multi_shop} : fonction Sama360 Pro`,
+          `${PRO_FEATURE_LABELS.multi_shop} : fonction XIM Pro`,
           HttpStatus.PAYMENT_REQUIRED,
           { feature: 'multi_shop' },
         );

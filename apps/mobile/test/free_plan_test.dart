@@ -17,10 +17,10 @@ void main() {
     await initializeDateFormatting('fr');
   });
 
-  test('reçu : mention Sama360 en gratuit, au seul nom du commerçant en Pro', () {
+  test('reçu : mention XIM en gratuit, au seul nom du commerçant en Pro', () {
     expect(
       receiptText(demoSale, demoBusiness),
-      endsWith('_Reçu fait avec Sama360, la caisse gratuite des commerçants_'),
+      endsWith('_Reçu fait avec XIM, la caisse gratuite des commerçants_'),
     );
     final paid = CurrentBusiness.fromJson({
       'business': {'id': 'b1', 'name': 'Awa Beauté', 'slug': 'awa-beaute'},
@@ -98,7 +98,7 @@ void main() {
     expect(find.byKey(const Key('pro_offer_message')), findsOneWidget);
     await tester.tap(find.byKey(const Key('pro_offer_open')));
     await tester.pumpAndSettle();
-    expect(find.text('« Produits illimités » fait partie de Sama360 Pro.'), findsOneWidget);
+    expect(find.text('« Produits illimités » fait partie de XIM Pro.'), findsOneWidget);
   });
 
   testWidgets('écran bloqué par une limite : message et accès à Pro au lieu de « Réessayer »', (tester) async {

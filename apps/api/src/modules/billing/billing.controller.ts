@@ -28,7 +28,7 @@ const Reject = z.object({ note: z.string().trim().max(300).nullish() });
 export class BillingController {
   constructor(private readonly billing: BillingService) {}
 
-  /** Abonnement Sama360 Pro : état, prix, comment payer. */
+  /** Abonnement XIM Pro : état, prix, comment payer. */
   @Get('subscription')
   @RequirePermission('business:read')
   overview(@CurrentTenant() t: TenantContext) {
@@ -83,7 +83,7 @@ export class BillingController {
     return this.billing.referrals(t.businessId);
   }
 
-  // ───────────── équipe Sama360 (numéros dans ADMIN_PHONES)
+  // ───────────── équipe XIM (numéros dans ADMIN_PHONES)
 
   @Get('admin/me')
   async adminMe(@CurrentUser() user: AuthUser) {

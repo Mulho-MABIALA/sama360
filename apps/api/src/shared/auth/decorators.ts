@@ -22,7 +22,7 @@ export const RequirePermission = (permission: Permission) => SetMetadata(REQUIRE
 /** Exige que le module soit activé pour l'entreprise courante. */
 export const RequireModule = (module: ModuleKey) => SetMetadata(REQUIRED_MODULE, module);
 
-/** Fonction réservée à Sama360 Pro (essai ou abonnement en cours) ; implique TenantScoped. */
+/** Fonction réservée à XIM Pro (essai ou abonnement en cours) ; implique TenantScoped. */
 export const RequirePro = (feature: ProFeature) => SetMetadata(REQUIRED_PRO, feature);
 
 export const CurrentUser = createParamDecorator((_: unknown, ctx: ExecutionContext): AuthUser => {

@@ -52,7 +52,7 @@ void main() {
 
     await tester.tap(find.text('Émeraude'));
     await tester.pumpAndSettle();
-    expect(repo.brandColorUpdates.last, isNull); // retour au vert Sama360
+    expect(repo.brandColorUpdates.last, isNull); // retour au vert XIM
   });
 
   testWidgets('œil : masque les montants partout, et les réaffiche', (tester) async {

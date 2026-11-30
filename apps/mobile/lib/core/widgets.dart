@@ -24,7 +24,7 @@ class AsyncView<T> extends StatelessWidget {
   Widget build(BuildContext context) {
     return switch (value) {
       AsyncData(:final value) => data(value),
-      // Boutique suspendue par l'équipe Sama360 : rien à réessayer
+      // Boutique suspendue par l'équipe XIM : rien à réessayer
       AsyncError(:final error) when error is ApiException && error.code == 'BUSINESS_SUSPENDED' => ErrorPanel(
         message: errorMessage(error),
         icon: Icons.block_rounded,
@@ -68,7 +68,7 @@ class ProLockPanel extends StatelessWidget {
             style: accentButtonStyle(),
             onPressed: () => GoRouter.of(context).push('/pro${feature == null ? '' : '?feature=$feature'}'),
             icon: const Icon(Icons.workspace_premium_rounded, size: 18),
-            label: const Text('Voir Sama360 Pro'),
+            label: const Text('Voir XIM Pro'),
           ),
         ],
       ),
@@ -98,7 +98,7 @@ Future<void> showProOffer(BuildContext context, {required String message, String
               ),
               const SizedBox(height: 6),
               Text(
-                'Sama360 Pro : tout compris, prix fixe, sans commission. Dès 1 500 F la semaine.',
+                'XIM Pro : tout compris, prix fixe, sans commission. Dès 1 500 F la semaine.',
                 textAlign: TextAlign.center,
                 style: TextStyle(color: AppColors.muted),
               ),
@@ -112,7 +112,7 @@ Future<void> showProOffer(BuildContext context, {required String message, String
                     Navigator.of(sheet).pop();
                     GoRouter.of(context).push('/pro${feature == null ? '' : '?feature=$feature'}');
                   },
-                  child: const Text('Voir Sama360 Pro'),
+                  child: const Text('Voir XIM Pro'),
                 ),
               ),
               TextButton(onPressed: () => Navigator.of(sheet).pop(), child: const Text('Plus tard')),
@@ -539,7 +539,7 @@ void showInfo(BuildContext context, String message) {
     ..showSnackBar(SnackBar(content: Text(message)));
 }
 
-/// Logo texte « Sama360 ».
+/// Logo texte « XIM ».
 class SamaLogo extends StatelessWidget {
   const SamaLogo({super.key, this.size = 30, this.onDark = false});
   final double size;
@@ -550,20 +550,25 @@ class SamaLogo extends StatelessWidget {
     TextSpan(
       children: [
         TextSpan(
-          text: 'Sama',
-          style: TextStyle(color: onDark ? Colors.white : AppColors.ink, fontSize: size, fontWeight: FontWeight.w800),
-        ),
-        TextSpan(
-          text: '360',
+          text: 'X',
           style: TextStyle(
             color: onDark ? AppColors.glow : AppColors.green,
             fontSize: size,
-            fontWeight: FontWeight.w800,
+            fontWeight: FontWeight.w900,
+          ),
+        ),
+        TextSpan(
+          text: 'IM',
+          style: TextStyle(
+            color: onDark ? Colors.white : AppColors.ink,
+            fontSize: size,
+            fontWeight: FontWeight.w900,
+            letterSpacing: size * 0.04,
           ),
         ),
       ],
     ),
-    semanticsLabel: 'Sama360',
+    semanticsLabel: 'XIM',
   );
 }
 

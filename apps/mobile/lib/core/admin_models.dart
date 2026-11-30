@@ -1,4 +1,4 @@
-// Back office de l'équipe Sama360 : données renvoyées par /v1/admin/*.
+// Back office de l'équipe XIM : données renvoyées par /v1/admin/*.
 import 'package:material_ui/material_ui.dart';
 
 import 'countries.dart';

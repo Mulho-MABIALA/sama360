@@ -33,7 +33,7 @@ export class SmsDeliveryError extends Error {
 /** Texte du SMS : court (un seul SMS de 160 caractères), sans accent qui doublerait le coût. */
 export function otpMessage(code: string, ttlSeconds: number): string {
   const minutes = Math.max(1, Math.round(ttlSeconds / 60));
-  return `Sama360 : votre code de connexion est ${code}. Il expire dans ${minutes} min. Ne le donnez a personne.`;
+  return `XIM : votre code de connexion est ${code}. Il expire dans ${minutes} min. Ne le donnez a personne.`;
 }
 
 /** Numéro E.164 sans le « + » (Orange l'attend après « tel:+ »). */

@@ -183,7 +183,7 @@ class FakeRepo extends SamaRepository {
   String? logoFileId;
   int logoUploads = 0;
 
-  /// Couleur de la boutique (null : vert Sama360).
+  /// Couleur de la boutique (null : vert XIM).
   String? brandColor;
   final brandColorUpdates = <String?>[];
 
@@ -319,7 +319,7 @@ class FakeRepo extends SamaRepository {
   /// Boutique en ligne ouverte (QR code sur les reçus).
   bool shopOpen = false;
 
-  // ── Sama360 Pro et parrainage
+  // ── XIM Pro et parrainage
   /// Pro jusqu'à… (par défaut : actif, pour ne rien verrouiller dans les autres tests).
   DateTime? proUntil = DateTime(2100);
   bool proTrial = false;
@@ -2235,7 +2235,7 @@ class FakeRepo extends SamaRepository {
         {'name': 'Huile de coco 500 ml', 'marginRate': 8.3},
       ],
       'text':
-          '📊 *Awa Beauté — semaine du ${from.day} nov. au ${to.day} nov.*\n\n💰 Chiffre d\'affaires : *318 500 F* (+12,5 % ↗)\n⏰ Heure de pointe : 18 h – 20 h (34 % des ventes)\n\n_Envoyé depuis Sama360_',
+          '📊 *Awa Beauté — semaine du ${from.day} nov. au ${to.day} nov.*\n\n💰 Chiffre d\'affaires : *318 500 F* (+12,5 % ↗)\n⏰ Heure de pointe : 18 h – 20 h (34 % des ventes)\n\n_Envoyé depuis XIM_',
     });
   }
 
@@ -2800,7 +2800,7 @@ Future<(ProviderContainer, FakeRepo)> pumpSama(
 
 GoRouter routerOf(ProviderContainer c) => c.read(routerProvider);
 
-/// Back office : l'application à part de l'équipe Sama360 (lib/admin_main.dart).
+/// Back office : l'application à part de l'équipe XIM (lib/admin_main.dart).
 Future<(ProviderContainer, FakeRepo)> pumpAdmin(
   WidgetTester tester, {
   String location = '/admin',

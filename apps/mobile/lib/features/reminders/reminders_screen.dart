@@ -157,7 +157,7 @@ class _RemindersScreenState extends ConsumerState<RemindersScreen> {
                           const _Empty(
                             icon: Icons.history_rounded,
                             title: 'Aucun rappel envoyé',
-                            text: 'Les rappels envoyés depuis Sama360 s’afficheront ici.',
+                            text: 'Les rappels envoyés depuis XIM s’afficheront ici.',
                           ),
                         ]
                       : [

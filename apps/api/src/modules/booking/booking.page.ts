@@ -108,7 +108,7 @@ input:focus{border-color:var(--green)}
         '<label for="m">Note (facultatif)</label><input id="m" placeholder="Ex. mèches fournies"></div>' +
         '<div class="err" id="e"></div><button class="cta" id="go">Réserver ' + esc(fmtDay(st.day, { weekday: 'long', day: 'numeric', month: 'long' })) + ' à ' + hourLabel(st.time) + '</button>';
     }
-    app.innerHTML = html + '<div class="foot">Réservation propulsée par Sama360</div>';
+    app.innerHTML = html + '<div class="foot">Réservation propulsée par XIM</div>';
     Array.prototype.forEach.call(app.querySelectorAll('[data-svc]'), function(b){ b.addEventListener('click', function(){
       st.service = d.services.find(function(s){ return s.id === b.getAttribute('data-svc'); }); st.time = null; if (st.day) loadSlots(); else render();
     }); });

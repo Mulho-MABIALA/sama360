@@ -29,7 +29,7 @@ final openUrlProvider = Provider<Future<bool> Function(Uri)>(
 
 /// Message d'invitation à envoyer par WhatsApp.
 String inviteMessage({required String business, required String phone, String? name}) =>
-    'Bonjour${name == null || name.isEmpty ? '' : ' ${firstName(name)}'}, je t’ai ajouté(e) à l’équipe de $business sur Sama360. '
+    'Bonjour${name == null || name.isEmpty ? '' : ' ${firstName(name)}'}, je t’ai ajouté(e) à l’équipe de $business sur XIM. '
     'Installe l’application et connecte-toi avec ton numéro ${intlPhone(phone)} : '
     'un code te sera envoyé par SMS.';
 

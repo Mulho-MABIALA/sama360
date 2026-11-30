@@ -11,7 +11,7 @@ import '../../core/theme.dart';
 import '../../core/widgets.dart';
 import 'admin_widgets.dart';
 
-/// Back office : vue d'ensemble de Sama360 (boutiques, abonnements, revenus).
+/// Back office : vue d'ensemble de XIM (boutiques, abonnements, revenus).
 class AdminDashboardScreen extends ConsumerStatefulWidget {
   const AdminDashboardScreen({super.key});
   @override
@@ -28,7 +28,7 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
     return AdminShell(
       section: AdminSection.dashboard,
       title: 'Tableau de bord',
-      subtitle: 'Toute l’activité de Sama360',
+      subtitle: 'Toute l’activité de XIM',
       actions: [
         IconButton(
           tooltip: 'Actualiser',
@@ -251,7 +251,7 @@ class _PendingBanner extends StatelessWidget {
   );
 }
 
-/// Carte vert profond : ce que Sama360 encaisse.
+/// Carte vert profond : ce que XIM encaisse.
 class _Hero extends StatelessWidget {
   const _Hero({required this.o});
   final AdminOverview o;
@@ -456,7 +456,7 @@ class _Latest extends StatelessWidget {
   );
 }
 
-/// Semaine par semaine : est-ce que Sama360 prend ? Inscrits → ont vendu → Pro, et les départs.
+/// Semaine par semaine : est-ce que XIM prend ? Inscrits → ont vendu → Pro, et les départs.
 class _Weeks extends StatelessWidget {
   const _Weeks({required this.o});
   final AdminOverview o;

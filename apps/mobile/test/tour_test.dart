@@ -205,6 +205,18 @@ void main() {
     await tester.pumpAndSettle();
     await _shot(tester, '73_rapports_chiffres');
   });
+  testWidgets('77_connexion', (tester) async {
+    phoneSize(tester);
+    await pumpSama(tester, auth: _SignedOut.new, location: '/login');
+    // Le logo (image) se charge hors du temps simulé des tests
+    await tester.runAsync(() async {
+      for (final e in find.byType(Image).evaluate()) {
+        await precacheImage((e.widget as Image).image, e);
+      }
+    });
+    await tester.pumpAndSettle();
+    await _shot(tester, '77_connexion');
+  });
   testWidgets('74_recherche', (tester) async {
     phoneSize(tester);
     await pumpSama(tester, location: '/search');
@@ -317,4 +329,9 @@ class _NoNameAuth extends AuthController {
   Future<AuthState> build() async => const AuthState(
     me: Me(id: 'u1', phone: '+221771234567', fullName: null, createdAt: null, businesses: []),
   );
+}
+
+class _SignedOut extends AuthController {
+  @override
+  Future<AuthState> build() async => const AuthState();
 }

@@ -1,5 +1,5 @@
 /**
- * Parcours de bout en bout du socle Sama360 :
+ * Parcours de bout en bout du socle XIM :
  * OTP → profil → entreprise → événements (outbox → BullMQ → abonnés) → catalogue,
  * contacts, isolation entre entreprises (RLS), invitations et rôles, rotation des sessions.
  *
@@ -16,7 +16,7 @@ process.env.OTP_SECRET = 'test-otp-secret-0123456789-abcdefghijklmn';
 process.env.MAX_UPLOAD_MB = '1';
 process.env.ASSISTANT_PROVIDER = 'fake'; // faux modèle : toute la chaîne testée sans API payante
 process.env.ASSISTANT_DAILY_LIMIT = '6';
-process.env.ADMIN_PHONES = '+221700000099'; // équipe Sama360 (validation des paiements Pro)
+process.env.ADMIN_PHONES = '+221700000099'; // équipe XIM (validation des paiements Pro)
 process.env.REVIEW_PHONE = '+221700000777'; // compte de démonstration pour la validation Play Store
 process.env.REVIEW_CODE = '246810';
 process.env.PRO_PAY_TO_SN = 'Wave au 77 000 00 00 (Zolaa Tech)';
@@ -86,7 +86,7 @@ async function waitFor<T>(fn: () => Promise<T>, ok: (v: T) => boolean, timeoutMs
   }
 }
 
-describe('Socle Sama360 (e2e)', () => {
+describe('Socle XIM (e2e)', () => {
   let app: INestApplication;
   let http: ReturnType<typeof request>;
   let otp: ConsoleOtpSender;
@@ -105,7 +105,7 @@ describe('Socle Sama360 (e2e)', () => {
   let cashierToken: string;
   let cashierRefresh: string;
   let moussaBiz: string;
-  let adminToken: string | undefined; // équipe Sama360, connectée une fois (codes limités par numéro)
+  let adminToken: string | undefined; // équipe XIM, connectée une fois (codes limités par numéro)
 
   const auth = (token: string, businessId?: string) => {
     const h: Record<string, string> = { Authorization: `Bearer ${token}` };
@@ -2866,7 +2866,7 @@ describe('Socle Sama360 (e2e)', () => {
       expect(w.salesCount).toBeGreaterThan(0);
       expect(w.text).toContain(`*${w.businessName} — semaine du`);
       expect(w.text).toContain("Chiffre d'affaires");
-      expect(w.text).toContain('Envoyé depuis Sama360');
+      expect(w.text).toContain('Envoyé depuis XIM');
       // Sans date : la semaine complète précédente (lundi → dimanche)
       const last = (await http.get('/v1/reports/weekly').set(A()).expect(200)).body;
       expect(new Date(`${last.from}T00:00:00Z`).getUTCDay()).toBe(1);
@@ -3439,7 +3439,7 @@ describe('Socle Sama360 (e2e)', () => {
     });
   });
 
-  describe('Sama360 Pro et parrainage', () => {
+  describe('XIM Pro et parrainage', () => {
     it('essai de 15 jours, fonctions verrouillées après la fin, paiement validé, parrainage par 4', async () => {
       const { sql } = await import('drizzle-orm');
       // Le parrain
@@ -3547,7 +3547,7 @@ describe('Socle Sama360 (e2e)', () => {
         .send({ cycle: 'monthly', method: 'wave', reference: 'TX-AUTRE' })
         .expect(409);
 
-      // L'équipe Sama360 valide
+      // L'équipe XIM valide
       await http.get('/v1/admin/subscription-requests').set(auth(ibou.accessToken)).expect(403);
       const admin = await login('+221700000099');
       adminToken = admin.accessToken;
@@ -3726,7 +3726,7 @@ describe('Socle Sama360 (e2e)', () => {
         // Autre produit : refusé sans créditer
         const wrong = pulse('successful.sale', { payment_id: co.paymentId }, 'prd_mois');
         expect((await send(wrong, sign(wrong), 'd-0').expect(200)).body).toMatchObject({ credited: false });
-        // Vente abandonnée, vente étrangère à Sama360 : ignorées
+        // Vente abandonnée, vente étrangère à XIM : ignorées
         const ab = pulse('abandoned.sale', { payment_id: co.paymentId });
         await send(ab, sign(ab), 'd-1').expect(200);
         const other = pulse('successful.sale', { book: 'x' });
@@ -4872,7 +4872,7 @@ describe('Socle Sama360 (e2e)', () => {
     });
   });
 
-  describe('Back office Sama360', () => {
+  describe('Back office XIM', () => {
     it('tableau de bord, commerçants, gestes de l’équipe, réservé aux admins', async () => {
       const A = () => auth(adminToken!);
       const owner = await login('+221770050001');

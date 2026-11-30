@@ -1,6 +1,6 @@
 import 'models.dart' show PayMethod;
 
-/// Pays où Sama360 est lancé (même liste que l'API : shared/countries.ts).
+/// Pays où XIM est lancé (même liste que l'API : shared/countries.ts).
 enum Country {
   // 9 chiffres : mobiles 7x, fixes 33
   sn(

@@ -164,7 +164,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
   /// Activer : on vérifie d'abord l'empreinte / Face ID de la personne.
   Future<void> _toggleBiometric(BiometricKind kind, bool enable) async {
     if (enable) {
-      final ok = await ref.read(biometricsProvider).authenticate('Activer ${kind.label} pour Sama360');
+      final ok = await ref.read(biometricsProvider).authenticate('Activer ${kind.label} pour XIM');
       if (!ok) {
         if (mounted) showInfo(context, '${kind.label} non reconnu');
         return;
@@ -393,7 +393,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                         color: const Color(0xFFFF7A00),
                         label: 'Suggestions',
                         value: 'Une idée, un problème ?',
-                        hint: 'Écrivez à l’équipe Sama360',
+                        hint: 'Écrivez à l’équipe XIM',
                         onTap: () => context.push('/feedback'),
                       ),
                       SettingsRow(
@@ -409,7 +409,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                         icon: Icons.info_outline_rounded,
                         color: AppColors.muted,
                         label: 'Version',
-                        value: 'Sama360 $appVersion',
+                        value: 'XIM $appVersion',
                       ),
                     ],
                   ),

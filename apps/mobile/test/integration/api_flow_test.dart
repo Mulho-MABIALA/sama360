@@ -1,7 +1,7 @@
 @Tags(['integration'])
 library;
 
-/// Parcours réel contre l'API Sama360 (pas de données factices).
+/// Parcours réel contre l'API XIM (pas de données factices).
 /// Prérequis : API + worker démarrés, et SAMA_API_URL / SAMA_OTP_LOG (journal de l'API
 /// où s'affichent les codes OTP en développement).
 ///   SAMA_API_URL=http://localhost:3000 SAMA_OTP_LOG=/tmp/api.log flutter test --tags integration

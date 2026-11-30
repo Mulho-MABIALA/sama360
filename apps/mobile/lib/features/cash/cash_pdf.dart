@@ -31,7 +31,7 @@ Future<List<int>> buildCashZPdf(CashSession s, CurrentBusiness b, {ReceiptFonts?
   );
   String signed(int v) => v == 0 ? '0 F' : '${v > 0 ? '+' : '-'}${receiptMoney(v.abs())}';
   final r = s.report;
-  final doc = pw.Document(title: 'Rapport ${s.number}', author: b.name, creator: 'Sama360');
+  final doc = pw.Document(title: 'Rapport ${s.number}', author: b.name, creator: 'XIM');
   doc.addPage(
     pw.Page(
       pageFormat: PdfPageFormat.roll80.copyWith(marginLeft: 12, marginRight: 12, marginTop: 14, marginBottom: 14),
@@ -87,7 +87,7 @@ Future<List<int>> buildCashZPdf(CashSession s, CurrentBusiness b, {ReceiptFonts?
           pw.SizedBox(height: 10),
           row('Signature gérant', '________________'),
           pw.SizedBox(height: 8),
-          pw.Text('Sama360', textAlign: pw.TextAlign.center, style: base.copyWith(fontSize: 7)),
+          pw.Text('XIM', textAlign: pw.TextAlign.center, style: base.copyWith(fontSize: 7)),
         ],
       ),
     ),

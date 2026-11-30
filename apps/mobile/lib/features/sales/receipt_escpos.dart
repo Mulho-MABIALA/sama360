@@ -48,7 +48,7 @@ List<int> receiptEscPos(SaleDetail s, CurrentBusiness b, {int width = 32, String
     p.qr(shopUrl);
     p.text(receiptShopLine, bold: true, center: true);
   }
-  if (!b.isPro) p.text('Reçu émis avec Sama360', center: true);
+  if (!b.isPro) p.text('Reçu émis avec XIM', center: true);
   p.cut();
   return p.bytes;
 }

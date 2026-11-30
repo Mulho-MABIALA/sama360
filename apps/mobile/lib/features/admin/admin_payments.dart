@@ -93,7 +93,7 @@ class _AdminPaymentsScreenState extends ConsumerState<AdminPaymentsScreen> {
     return AdminShell(
       section: AdminSection.payments,
       title: 'Paiements',
-      subtitle: 'Abonnements Sama360 Pro',
+      subtitle: 'Abonnements XIM Pro',
       actions: dialogActions([
         IconButton(tooltip: 'Actualiser', onPressed: _refresh, icon: const Icon(Icons.refresh_rounded)),
       ]),

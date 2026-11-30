@@ -112,7 +112,7 @@ class FirebasePush implements PushPlatform {
             ),
           );
         }
-        // Safari sur iPhone : seulement une fois Sama360 ajouté à l'écran d'accueil
+        // Safari sur iPhone : seulement une fois XIM ajouté à l'écran d'accueil
         return await _m.isSupported();
       }
       // Android : configuration lue dans google-services.json (absent : pas de notifications)
