@@ -639,7 +639,7 @@ class _Hero extends StatelessWidget {
               children: [
                 const Positioned.fill(child: MonumentBackdrop()),
                 Padding(
-                  padding: EdgeInsets.fromLTRB(16, top + 12, 16, 50),
+                  padding: EdgeInsets.fromLTRB(16, top + 12, 16, 60),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
@@ -738,23 +738,38 @@ class _Hero extends StatelessWidget {
           left: 16,
           right: 16,
           bottom: -27,
-          child: Glass(
+          // Fond plein (pas de verre) : la photo et la carte du dessus ne transparaissent pas,
+          // même sur iPhone où le flou est coupé.
+          child: Material(
             key: const Key('home_search'),
-            radius: 20,
-            onTap: () => context.push('/search'),
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 15),
-            child: Row(
-              children: [
-                Icon(Icons.search_rounded, color: AppColors.green),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Text(
-                    'Rechercher un produit, un service…',
-                    style: TextStyle(color: AppColors.muted, fontSize: 14),
-                  ),
+            color: AppColors.surface(),
+            elevation: 6,
+            shadowColor: Colors.black.withValues(alpha: 0.25),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(20),
+              side: BorderSide(color: AppColors.cardLine),
+            ),
+            clipBehavior: Clip.antiAlias,
+            child: InkWell(
+              onTap: () => context.push('/search'),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 15),
+                child: Row(
+                  children: [
+                    Icon(Icons.search_rounded, color: AppColors.green),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Text(
+                        'Rechercher un produit, un client…',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(color: AppColors.muted, fontSize: 14),
+                      ),
+                    ),
+                    const _ScanButton(),
+                  ],
                 ),
-                const _ScanButton(),
-              ],
+              ),
             ),
           ),
         ),
