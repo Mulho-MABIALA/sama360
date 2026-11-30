@@ -1805,6 +1805,13 @@ describe('Socle XIM (e2e)', () => {
       expect(JSON.stringify(v)).not.toMatch(/cost|onHand/); // ni coût d'achat ni stock exact
 
       const page = await http.get(`/s/${slug}`).expect(200);
+      // Politique de contenu : seuls les scripts portant le jeton de la page s'exécutent
+      const csp = page.headers['content-security-policy'] as string;
+      const nonce = /'nonce-([^']+)'/.exec(csp)?.[1];
+      expect(nonce).toBeTruthy();
+      expect(page.text).toContain(`<script nonce="${nonce}">`);
+      expect(page.text).not.toMatch(/<script>/);
+      expect(page.headers['cross-origin-opener-policy']).toBe('same-origin');
       expect(page.headers['content-type']).toContain('text/html');
       expect(page.text).toContain(`var SLUG = "${slug}";`);
       await http.get(`/s/${slug}/c/01938000-0000-7000-8000-000000000001`).expect(200);

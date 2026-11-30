@@ -1,3 +1,4 @@
+import { HtmlPageInterceptor } from '../../shared/http/html-page.interceptor';
 import {
   Body,
   Controller,
@@ -95,6 +96,7 @@ export class ShopController {
   @Public()
   @Get(['s/:slug', 's/:slug/c/:orderId'])
   @Header('Content-Type', 'text/html; charset=utf-8')
+  @UseInterceptors(HtmlPageInterceptor)
   @Header('Cache-Control', 'no-cache')
   page(@Param('slug') slug: string) {
     return storefrontPage(slugOf(slug));

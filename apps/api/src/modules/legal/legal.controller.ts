@@ -1,4 +1,5 @@
-import { Body, Controller, Get, Header, HttpCode, Post } from '@nestjs/common';
+import { HtmlPageInterceptor } from '../../shared/http/html-page.interceptor';
+import { Body, Controller, Get, Header, HttpCode, Post, UseInterceptors } from '@nestjs/common';
 import { Throttle } from '@nestjs/throttler';
 import { z } from 'zod';
 import { Public } from '../../shared/auth/decorators';
@@ -28,6 +29,7 @@ export class LegalController {
   @Public()
   @Get(['cgu', 'conditions'])
   @Header('Content-Type', 'text/html; charset=utf-8')
+  @UseInterceptors(HtmlPageInterceptor)
   @Header('Cache-Control', 'public, max-age=3600')
   terms() {
     return termsPage();
@@ -36,6 +38,7 @@ export class LegalController {
   @Public()
   @Get(['confidentialite', 'privacy'])
   @Header('Content-Type', 'text/html; charset=utf-8')
+  @UseInterceptors(HtmlPageInterceptor)
   @Header('Cache-Control', 'public, max-age=3600')
   privacy() {
     return privacyPage();
@@ -44,6 +47,7 @@ export class LegalController {
   @Public()
   @Get(['suppression-compte', 'delete-account'])
   @Header('Content-Type', 'text/html; charset=utf-8')
+  @UseInterceptors(HtmlPageInterceptor)
   @Header('Cache-Control', 'public, max-age=3600')
   deletion() {
     return deletionPage();

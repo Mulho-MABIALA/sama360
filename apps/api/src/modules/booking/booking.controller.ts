@@ -1,4 +1,5 @@
-import { Body, Controller, Get, Header, Param, ParseUUIDPipe, Patch, Post, Put, Query, Res } from '@nestjs/common';
+import { HtmlPageInterceptor } from '../../shared/http/html-page.interceptor';
+import { Body, Controller, Get, Header, Param, ParseUUIDPipe, Patch, Post, Put, Query, Res, UseInterceptors } from '@nestjs/common';
 import { Throttle } from '@nestjs/throttler';
 import type { Response } from 'express';
 import { z } from 'zod';
@@ -105,6 +106,7 @@ export class BookingPublicController {
   @Public()
   @Get('r/:slug')
   @Header('Content-Type', 'text/html; charset=utf-8')
+  @UseInterceptors(HtmlPageInterceptor)
   @Header('Cache-Control', 'no-cache')
   page(@Param('slug') slug: string) {
     return bookingPage(slugOf(slug));
