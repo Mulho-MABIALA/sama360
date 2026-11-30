@@ -392,6 +392,15 @@ final salesTodayProvider = FutureProvider<List<SaleSummary>>((ref) async {
   return ref.watch(repoProvider).salesOfDay(null, !hasPermission(b.permissions, 'reports:read'));
 });
 
+/// Historique des ventes : (du, au, seulement mes ventes).
+typedef SalesHistoryKey = (DateTime, DateTime, bool);
+
+/// Première page de l'historique d'une période (les suivantes : « Voir plus »).
+final salesHistoryProvider = FutureProvider.autoDispose.family<SalesPage, SalesHistoryKey>((ref, k) {
+  ref.watch(scopeProvider);
+  return ref.watch(repoProvider).salesBetween(k.$1, k.$2, mine: k.$3);
+});
+
 /// Demandes d'annulation des vendeurs, en attente (gérant seulement ; vide sinon).
 final pendingVoidsProvider = FutureProvider<List<SaleSummary>>((ref) async {
   ref.watch(scopeProvider);
@@ -471,6 +480,7 @@ void refreshBusinessData(WidgetRef ref) {
   ref.invalidate(customerOverviewProvider);
   ref.invalidate(salesTodayProvider);
   ref.invalidate(pendingVoidsProvider);
+  ref.invalidate(salesHistoryProvider);
   ref.invalidate(myDayProvider);
   ref.invalidate(cashCurrentProvider);
   ref.invalidate(unreadNotificationsProvider);

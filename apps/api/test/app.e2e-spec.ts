@@ -2719,6 +2719,28 @@ describe('Socle Sama360 (e2e)', () => {
       await sell({ items: [{ name: 'Savon', quantity: 1, unitPrice: 2000, discount: 2001 }] }).expect(422);
     });
 
+    it('historique : totaux de toute la période, même quand la liste est paginée', async () => {
+      const today = new Date().toISOString().slice(0, 10);
+      const all = (await http.get(`/v1/sales?from=${today}&to=${today}&limit=100`).set(A()).expect(200)).body.data as {
+        status: string;
+        total: number;
+      }[];
+      const done = all.filter((x) => x.status === 'completed');
+      const page = await http.get(`/v1/sales?from=${today}&to=${today}&limit=1&withTotals=true`).set(A()).expect(200);
+      expect(page.body.data).toHaveLength(1);
+      expect(page.body.nextCursor).toBeTruthy();
+      expect(page.body.totals).toMatchObject({
+        count: done.length,
+        amount: done.reduce((t, x) => t + x.total, 0),
+      });
+      const next = await http
+        .get(`/v1/sales?from=${today}&to=${today}&limit=1&withTotals=true&cursor=${page.body.nextCursor}`)
+        .set(A())
+        .expect(200);
+      expect(next.body.data[0].id).not.toBe(page.body.data[0].id);
+      expect(next.body.totals).toEqual(page.body.totals);
+    });
+
     it('demande d’annulation : le vendeur demande, le gérant refuse ou annule, chacun est prévenu', async () => {
       const C = auth(cashierToken, awaBiz);
       const vend = async () =>

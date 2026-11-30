@@ -70,6 +70,8 @@ const ListSales = PageQuery.extend({
   voidRequest: z.enum(['pending']).optional(),
   /** Numéro du reçu : « 42 », « 0042 » ou « VEN-2026-0042 ». */
   number: z.string().trim().min(1).max(30).optional(),
+  /** « true » : nombre de ventes et chiffre d'affaires de toute la période (pas seulement la page). */
+  withTotals: z.enum(['true', 'false']).optional(),
 });
 const Period = z.object({ from: day.optional(), to: day.optional() });
 
@@ -132,10 +134,23 @@ export class SalesController {
             : sql`${sales.number} ILIKE ${`%${q.number.replace(/[%_\\]/g, '')}%`}`,
         );
       }
-      if (q.cursor) where.push(lt(sales.id, q.cursor));
       if (t.locationFilter) where.push(eq(sales.warehouseId, t.locationFilter));
       // Sans accès aux rapports (vendeur), on ne voit que ses propres ventes
       if (!hasPermission(t.permissions, 'reports:read')) where.push(eq(sales.cashierId, user.id));
+      const totals =
+        q.withTotals === 'true'
+          ? (
+              await tx
+                .select({
+                  count: sql<number>`count(*) FILTER (WHERE ${sales.status} = 'completed')::int`,
+                  amount: sql<number>`coalesce(sum(${sales.total}) FILTER (WHERE ${sales.status} = 'completed'), 0)::int`,
+                  due: sql<number>`coalesce(sum(${sales.total} - ${sales.paid}) FILTER (WHERE ${sales.status} = 'completed'), 0)::int`,
+                })
+                .from(sales)
+                .where(where.length ? and(...where) : undefined)
+            )[0]
+          : undefined;
+      if (q.cursor) where.push(lt(sales.id, q.cursor));
       const rows = await tx
         .select({
           id: sales.id,
@@ -165,7 +180,7 @@ export class SalesController {
         .limit(q.limit + 1);
       const hasMore = rows.length > q.limit;
       const data = rows.slice(0, q.limit).map((r) => ({ ...r, due: r.total - r.paid }));
-      return { data, nextCursor: hasMore ? data[data.length - 1].id : null };
+      return { data, nextCursor: hasMore ? data[data.length - 1].id : null, ...(totals ? { totals } : {}) };
     });
   }
 

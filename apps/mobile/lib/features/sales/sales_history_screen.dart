@@ -17,7 +17,10 @@ final saleSearchProvider = FutureProvider.autoDispose.family<List<SaleSummary>, 
   (ref, q) => ref.watch(repoProvider).salesByNumber(q),
 );
 
-/// Ventes du jour : retrouver une vente et renvoyer son reçu.
+/// Période de l'historique des ventes, et clé (du, au, seulement mes ventes).
+enum _Period { today, yesterday, week, month, custom }
+
+/// Historique des ventes (aujourd'hui par défaut) : retrouver une vente et renvoyer son reçu.
 class SalesHistoryScreen extends ConsumerStatefulWidget {
   const SalesHistoryScreen({super.key});
 
@@ -78,59 +81,212 @@ class _SalesHistoryScreenState extends ConsumerState<SalesHistoryScreen> {
           ),
   );
 
+  _Period _period = _Period.today;
+  DateTimeRange? _custom;
+  final _more = <SaleSummary>[];
+  String? _next;
+  bool _loadingMore = false;
+
+  DateTime get _today => DateUtils.dateOnly(DateTime.now());
+
+  DateTimeRange get _range => switch (_period) {
+    _Period.today => DateTimeRange(start: _today, end: _today),
+    _Period.yesterday => DateTimeRange(
+      start: _today.subtract(const Duration(days: 1)),
+      end: _today.subtract(const Duration(days: 1)),
+    ),
+    _Period.week => DateTimeRange(start: _today.subtract(const Duration(days: 6)), end: _today),
+    _Period.month => DateTimeRange(start: _today.subtract(const Duration(days: 29)), end: _today),
+    _Period.custom => _custom ?? DateTimeRange(start: _today, end: _today),
+  };
+
+  void _select(_Period p) => setState(() {
+    _period = p;
+    _more.clear();
+    _next = null;
+  });
+
+  Future<void> _pickRange() async {
+    final pro = ref.read(currentBusinessProvider).value?.isPro ?? false;
+    final r = await showDateRangePicker(
+      context: context,
+      locale: const Locale('fr'),
+      firstDate: pro ? DateTime(2024) : _today.subtract(const Duration(days: 29)),
+      lastDate: _today,
+      initialDateRange: _custom,
+      helpText: 'Choisir la période',
+      saveText: 'Voir',
+    );
+    if (r == null) return;
+    setState(() {
+      _custom = r;
+      _period = _Period.custom;
+      _more.clear();
+      _next = null;
+    });
+  }
+
+  Future<void> _loadMore(SalesHistoryKey key, String cursor) async {
+    setState(() => _loadingMore = true);
+    try {
+      final page = await ref.read(repoProvider).salesBetween(key.$1, key.$2, mine: key.$3, cursor: cursor);
+      setState(() {
+        _more.addAll(page.sales);
+        _next = page.next;
+      });
+    } catch (e) {
+      if (mounted) showError(context, e);
+    } finally {
+      if (mounted) setState(() => _loadingMore = false);
+    }
+  }
+
+  String _rangeLabel(DateTimeRange r) {
+    final f = DateFormat('d MMM', 'fr');
+    return r.start == r.end
+        ? DateFormat('EEEE d MMMM', 'fr').format(r.start)
+        : '${f.format(r.start)} – ${f.format(r.end)}';
+  }
+
+  Widget _periods() {
+    final chips = [
+      (_Period.today, "Aujourd'hui"),
+      (_Period.yesterday, 'Hier'),
+      (_Period.week, '7 jours'),
+      (_Period.month, '30 jours'),
+    ];
+    return SizedBox(
+      height: 44,
+      child: ListView(
+        scrollDirection: Axis.horizontal,
+        padding: const EdgeInsets.symmetric(horizontal: 16),
+        children: [
+          for (final (p, label) in chips)
+            Padding(
+              padding: const EdgeInsets.only(right: 8),
+              child: Pill(key: Key('period_${p.name}'), label: label, selected: _period == p, onTap: () => _select(p)),
+            ),
+          Pill(
+            key: const Key('period_custom'),
+            icon: Icons.date_range_rounded,
+            label: _period == _Period.custom && _custom != null ? _rangeLabel(_custom!) : 'Dates…',
+            selected: _period == _Period.custom,
+            onTap: _pickRange,
+          ),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
-    final sales = ref.watch(salesTodayProvider);
+    final manager = ref.can('reports:read');
+    final range = _range;
+    final SalesHistoryKey key = (range.start, range.end, !manager);
+    final first = ref.watch(salesHistoryProvider(key));
+    final isToday = _period == _Period.today;
+    final single = range.start == range.end;
     return AuroraScaffold(
       appBar: AppBar(
         title: Text(
-          ref.can('reports:read') ? "Ventes d'aujourd'hui" : 'Mes ventes du jour',
+          manager ? 'Historique des ventes' : 'Mes ventes',
           style: const TextStyle(fontWeight: FontWeight.w800),
         ),
       ),
       body: Column(
         children: [
           _searchField(),
+          if (_q.isEmpty) ...[_periods(), const SizedBox(height: 10)],
           Expanded(
             child: _q.isNotEmpty
                 ? _results()
-                : AsyncView<List<SaleSummary>>(
-                    value: sales,
-                    onRetry: () => ref.invalidate(salesTodayProvider),
-                    data: (list) {
-                      final done = list.where((s) => s.status == 'completed');
-                      // Plusieurs vendeurs aujourd'hui : on indique qui a fait chaque vente
+                : AsyncView<SalesPage>(
+                    value: first,
+                    onRetry: () => ref.invalidate(salesHistoryProvider(key)),
+                    data: (page) {
+                      final list = [...page.sales, ..._more];
+                      final next = _more.isEmpty ? page.next : _next;
+                      // Plusieurs vendeurs : on indique qui a fait chaque vente
                       final showSeller = list.map((s) => s.cashierName).whereType<String>().toSet().length > 1;
-                      final total = done.fold(0, (sum, s) => sum + s.total);
+                      final children = <Widget>[];
+                      DateTime? day;
+                      for (final s in list) {
+                        final d = DateUtils.dateOnly(s.soldAt.toLocal());
+                        if (!single && d != day) {
+                          day = d;
+                          children.add(_DayHeader(day: d, sales: list));
+                        }
+                        children.add(_SaleTile(sale: s, showSeller: showSeller));
+                      }
                       return RefreshIndicator(
-                        onRefresh: () async => ref.invalidate(salesTodayProvider),
+                        onRefresh: () async {
+                          _select(_period);
+                          ref.invalidate(salesHistoryProvider(key));
+                        },
                         child: ListView(
                           padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
                           children: [
                             Row(
                               children: [
                                 Expanded(
-                                  child: StatTile(label: 'Ventes', value: '${done.length}'),
+                                  child: StatTile(label: 'Ventes', value: '${page.count}'),
                                 ),
                                 const SizedBox(width: 8),
                                 Expanded(
-                                  child: StatTile(label: "Chiffre d'affaires", value: moneyShort(total), money: true),
+                                  child: StatTile(
+                                    label: "Chiffre d'affaires",
+                                    value: moneyShort(page.amount),
+                                    money: true,
+                                  ),
                                 ),
                               ],
                             ),
+                            if (page.due > 0)
+                              Padding(
+                                padding: const EdgeInsets.only(top: 6, left: 4),
+                                child: Text(
+                                  'Dont ${moneyShort(page.due)} à crédit',
+                                  key: const Key('history_due'),
+                                  style: TextStyle(color: AppColors.warnText, fontWeight: FontWeight.w700),
+                                ),
+                              ),
                             const SizedBox(height: 12),
                             const _PendingVoids(),
-                            const PendingSalesSection(),
-                            if (list.isEmpty && ref.watch(pendingForBusinessProvider).isEmpty)
+                            if (isToday) const PendingSalesSection(),
+                            if (list.isEmpty && (!isToday || ref.watch(pendingForBusinessProvider).isEmpty))
                               Padding(
-                                padding: EdgeInsets.all(32),
+                                padding: const EdgeInsets.all(32),
                                 child: Text(
-                                  "Aucune vente aujourd'hui pour l'instant.",
+                                  isToday
+                                      ? "Aucune vente aujourd'hui pour l'instant."
+                                      : 'Aucune vente sur cette période.',
                                   textAlign: TextAlign.center,
                                   style: TextStyle(color: AppColors.muted),
                                 ),
                               ),
-                            for (final s in list) _SaleTile(sale: s, showSeller: showSeller),
+                            ...children,
+                            if (next != null)
+                              Padding(
+                                padding: const EdgeInsets.only(top: 8),
+                                child: OutlinedButton(
+                                  key: const Key('history_more'),
+                                  onPressed: _loadingMore ? null : () => _loadMore(key, next),
+                                  child: Text(_loadingMore ? 'Chargement…' : 'Voir plus de ventes'),
+                                ),
+                              ),
+                            if (!(ref.watch(currentBusinessProvider).value?.isPro ?? true))
+                              Padding(
+                                padding: const EdgeInsets.only(top: 16),
+                                child: InkWell(
+                                  key: const Key('history_pro'),
+                                  onTap: () => context.push('/pro?feature=history'),
+                                  child: Text(
+                                    'Offre gratuite : historique des 30 derniers jours. Avec Pro, tout l’historique.',
+                                    textAlign: TextAlign.center,
+                                    style: TextStyle(color: AppColors.muted, fontSize: 12.5),
+                                  ),
+                                ),
+                              ),
                           ],
                         ),
                       );
@@ -243,6 +399,43 @@ class _PendingVoids extends ConsumerWidget {
             ),
           ),
           for (final s in list) _SaleTile(sale: s, showSeller: true),
+        ],
+      ),
+    );
+  }
+}
+
+/// En-tête d'une journée dans l'historique : « Lundi 30 novembre · 4 ventes · 85 000 F ».
+class _DayHeader extends StatelessWidget {
+  const _DayHeader({required this.day, required this.sales});
+  final DateTime day;
+  final List<SaleSummary> sales;
+
+  @override
+  Widget build(BuildContext context) {
+    final done = sales.where((s) => s.status == 'completed' && DateUtils.dateOnly(s.soldAt.toLocal()) == day);
+    final total = done.fold(0, (t, s) => t + s.total);
+    final today = DateUtils.dateOnly(DateTime.now());
+    final label = day == today
+        ? "Aujourd'hui"
+        : day == today.subtract(const Duration(days: 1))
+        ? 'Hier'
+        : toBeginningOfSentenceCase(DateFormat('EEEE d MMMM', 'fr').format(day));
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(4, 14, 4, 6),
+      child: Row(
+        children: [
+          Expanded(
+            child: Text(label, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15)),
+          ),
+          Text(
+            '${done.length} vente${done.length > 1 ? 's' : ''} · ',
+            style: TextStyle(color: AppColors.muted, fontWeight: FontWeight.w600),
+          ),
+          Text(
+            moneyShort(total),
+            style: TextStyle(color: AppColors.green, fontWeight: FontWeight.w800),
+          ),
         ],
       ),
     );

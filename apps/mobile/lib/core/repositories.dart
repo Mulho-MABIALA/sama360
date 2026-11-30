@@ -533,6 +533,30 @@ class SamaRepository {
     return (r['data'] as List).map((e) => SaleSummary.fromJson(e as Map<String, dynamic>)).toList();
   }
 
+  /// Historique : ventes d'une période (dates comprises), par pages de 50, avec les totaux de la période.
+  Future<SalesPage> salesBetween(DateTime from, DateTime to, {bool mine = false, String? cursor}) async {
+    String d(DateTime x) => DateFormat('yyyy-MM-dd').format(x);
+    final r = await _cachedGet<Map<String, dynamic>>(
+      '/v1/sales',
+      query: {
+        'from': d(from),
+        'to': d(to),
+        'limit': 50,
+        'withTotals': 'true',
+        'mine': mine ? 'true' : null,
+        'cursor': ?cursor,
+      },
+    );
+    final t = r['totals'] as Map<String, dynamic>?;
+    return SalesPage(
+      (r['data'] as List).map((e) => SaleSummary.fromJson(e as Map<String, dynamic>)).toList(),
+      next: r['nextCursor'] as String?,
+      count: (t?['count'] as num?)?.toInt() ?? 0,
+      amount: (t?['amount'] as num?)?.toInt() ?? 0,
+      due: (t?['due'] as num?)?.toInt() ?? 0,
+    );
+  }
+
   /// Reçus dont le numéro correspond (« 42 », « VEN-2026-0042 »), tous les jours.
   Future<List<SaleSummary>> salesByNumber(String number) async {
     final r = await api.get<Map<String, dynamic>>('/v1/sales', query: {'number': number, 'limit': 50});

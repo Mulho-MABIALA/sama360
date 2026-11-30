@@ -3945,3 +3945,17 @@ class StockTransfer {
     createdAt: DateTime.parse(j['createdAt'] as String).toLocal(),
   );
 }
+
+/// Une page de l'historique des ventes, avec les totaux de toute la période.
+class SalesPage {
+  const SalesPage(this.sales, {this.next, this.count = 0, this.amount = 0, this.due = 0});
+  final List<SaleSummary> sales;
+
+  /// Curseur de la page suivante (null : tout est chargé).
+  final String? next;
+
+  /// Ventes encaissées sur la période, chiffre d'affaires et crédits.
+  final int count;
+  final int amount;
+  final int due;
+}

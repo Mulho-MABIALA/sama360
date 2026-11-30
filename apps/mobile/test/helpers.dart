@@ -2620,6 +2620,31 @@ class FakeRepo extends SamaRepository {
   }
 
   @override
+  /// Historique : aujourd'hui = les ventes du jour ; hier = rien ; plus long = deux pages.
+  @override
+  Future<SalesPage> salesBetween(DateTime from, DateTime to, {bool mine = false, String? cursor}) async {
+    final n = DateTime.now();
+    final today = DateTime(n.year, n.month, n.day);
+    if (from == to && from != today) return const SalesPage([]);
+    final day = await salesOfDay();
+    final done = day.where((x) => x.status == 'completed');
+    final older = SaleSummary(
+      id: 's0',
+      number: 'VEN-2026-0007',
+      status: 'completed',
+      customerName: 'Khady Ndiaye',
+      total: 4000,
+      due: 0,
+      soldAt: DateTime(2026, 11, 12, 15, 30),
+    );
+    final amount = done.fold(0, (t, x) => t + x.total);
+    final due = done.fold(0, (t, x) => t + x.due);
+    if (from == to) return SalesPage(day, count: done.length, amount: amount, due: due);
+    if (cursor == 'p2') return SalesPage([older], count: done.length + 1, amount: amount + 4000, due: due);
+    return SalesPage(day, next: 'p2', count: done.length + 1, amount: amount + 4000, due: due);
+  }
+
+  @override
   Future<List<SaleSummary>> salesOfDay([DateTime? day, bool mine = false]) async => [
     SaleSummary(
       id: 's2',
