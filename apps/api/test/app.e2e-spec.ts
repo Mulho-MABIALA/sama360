@@ -191,6 +191,28 @@ describe('Socle XIM (e2e)', () => {
         .expect(200);
     });
 
+    it('plafonne les codes envoyés à un numéro sur 24 h', async () => {
+      const phone = '+221770009901';
+      const db = app.get(DbService).db;
+      for (let i = 0; i < 10; i++) {
+        await db.execute(sql`
+          INSERT INTO core.otp_codes (id, phone, code_hash, channel, expires_at, created_at)
+          VALUES (gen_random_uuid(), ${phone}, 'x', 'sms', now() - interval '1 hour', now() - interval '2 hours')`);
+      }
+      const res = await http.post('/v1/auth/otp/request').send({ phone }).expect(429);
+      expect(res.body.error.code).toBe('OTP_DAILY_LIMIT');
+    });
+
+    it('coupe la session d’un compte suspendu au renouvellement', async () => {
+      const phone = '+221770009902';
+      const s = await login(phone);
+      await app.get(DbService).db.execute(sql`UPDATE core.users SET status = 'suspended' WHERE id = ${s.user.id}`);
+      await http.post('/v1/auth/refresh').send({ refreshToken: s.refreshToken }).expect(401);
+      await app.get(DbService).db.execute(sql`UPDATE core.users SET status = 'active' WHERE id = ${s.user.id}`);
+      // Sessions révoquées : il faut se reconnecter
+      await http.post('/v1/auth/refresh').send({ refreshToken: s.refreshToken }).expect(401);
+    });
+
     it('refuse un numéro invalide', async () => {
       const res = await http.post('/v1/auth/otp/request').send({ phone: '12345678' }).expect(422);
       expect(res.body.error.code).toBe('PHONE_INVALID');
@@ -365,7 +387,7 @@ describe('Socle XIM (e2e)', () => {
             .insert(contacts)
             .values({ id: '01930000-0000-7000-8000-0000000000aa', businessId: awaBiz, name: 'Intrus' }),
         ),
-      ).rejects.toThrow(/row-level security/);
+      ).rejects.toMatchObject({ cause: { message: expect.stringMatching(/row-level security/) } });
     });
   });
 

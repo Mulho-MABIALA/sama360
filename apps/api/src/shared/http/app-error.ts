@@ -10,6 +10,7 @@ export type ErrorCode =
   | 'OTP_EXPIRED'
   | 'OTP_TOO_MANY_ATTEMPTS'
   | 'OTP_TOO_SOON'
+  | 'OTP_DAILY_LIMIT'
   | 'SMS_FAILED'
   | 'PHONE_INVALID'
   | 'BUSINESS_REQUIRED'

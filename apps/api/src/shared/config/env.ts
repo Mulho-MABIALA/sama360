@@ -57,6 +57,8 @@ const BaseSchema = z.object({
     .pipe(z.array(z.enum(['sms', 'whatsapp', 'call'])).min(1)),
   OTP_TTL_SECONDS: z.coerce.number().int().positive().default(300),
   OTP_MAX_ATTEMPTS: z.coerce.number().int().positive().default(5),
+  /** Codes envoyés au plus par numéro sur 24 h. */
+  OTP_DAILY_LIMIT: z.coerce.number().int().positive().default(10),
   OUTBOX_POLL_MS: z.coerce.number().int().positive().default(1000),
   // Fichiers : disque local en développement / sur VPS (S3 ou R2 à brancher plus tard)
   // Fichiers : local (disque) ou s3 (Cloudflare R2, AWS S3, Backblaze… tout service compatible S3)

@@ -36,7 +36,9 @@ export class AllExceptionsFilter implements ExceptionFilter {
     }
 
     // Violation d'unicité PostgreSQL
-    if (typeof exception === 'object' && exception && (exception as { code?: string }).code === '23505') {
+    // (drizzle ≥ 0.44 enveloppe l'erreur PostgreSQL dans `cause`)
+    const pg = (exception as { code?: string; cause?: { code?: string } } | null) ?? null;
+    if (pg && typeof pg === 'object' && (pg.code === '23505' || pg.cause?.code === '23505')) {
       res.status(HttpStatus.CONFLICT).json({ error: { code: 'CONFLICT', message: 'Cette valeur existe déjà' } });
       return;
     }

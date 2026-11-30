@@ -13,6 +13,7 @@ import { OutboxRelayService } from './shared/events/outbox-relay.service';
 import { env } from './shared/config/env';
 import { existsSync } from 'node:fs';
 import { join, resolve } from 'node:path';
+import { securityHeaders } from './shared/http/security-headers';
 
 async function bootstrap() {
   const e = env();
@@ -28,7 +29,10 @@ async function bootstrap() {
   });
   // Derrière Render, Caddy… : l'IP réelle du client (limite de requêtes par personne, pas par proxy)
   if (e.TRUST_PROXY > 0) app.set('trust proxy', e.TRUST_PROXY);
-  app.enableCors({ origin: true, credentials: true });
+  app.disable('x-powered-by');
+  app.use(securityHeaders(e.NODE_ENV === 'production'));
+  // Jetons dans l'en-tête Authorization (pas de cookie) : aucun identifiant envoyé d'office par le navigateur
+  app.enableCors({ origin: true, credentials: false });
   app.enableShutdownHooks();
   serveWebApp(app, '/app', e.WEB_APP_DIR, '../../builds/web');
   // Back office de l'équipe XIM : application à part

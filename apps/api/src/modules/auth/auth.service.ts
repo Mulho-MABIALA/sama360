@@ -1,6 +1,6 @@
 import { HttpStatus, Inject, Injectable, Logger } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
-import { and, desc, eq, gt, isNull } from 'drizzle-orm';
+import { and, desc, eq, gt, isNull, sql } from 'drizzle-orm';
 import { env } from '../../shared/config/env';
 import { DbService, Tx } from '../../shared/db/db.service';
 import { businesses, memberships, otpCodes, refreshTokens, users } from '../../shared/db/schema';
@@ -76,6 +76,17 @@ export class AuthService {
 
     // Compte de démonstration (validation des magasins d'applications) : code fixe, pas de SMS
     const review = this.isReview(phone);
+    if (!review) {
+      // Plafond sur 24 h par numéro : limite les devinettes (5 essais par code) et les envois de SMS payants
+      const [{ n }] = (
+        await db.execute(sql`
+          SELECT count(*)::int AS n FROM core.otp_codes
+          WHERE phone = ${phone} AND created_at > now() - interval '24 hours'`)
+      ).rows as { n: number }[];
+      if (n >= e.OTP_DAILY_LIMIT) {
+        throw new AppError('OTP_DAILY_LIMIT', 'Trop de codes demandés pour ce numéro. Réessayez demain.', 429);
+      }
+    }
     const code = review ? e.REVIEW_CODE! : generateOtp();
     const otpId = newId();
     await db.insert(otpCodes).values({
@@ -243,6 +254,19 @@ export class AuthService {
           .where(and(eq(refreshTokens.userId, row.userId), isNull(refreshTokens.revokedAt)));
         return { ok: false as const };
       }
+      // Compte suspendu ou supprimé depuis la connexion : la session s'arrête là
+      const [u] = await tx
+        .select({ status: users.status, deletedAt: users.deletedAt })
+        .from(users)
+        .where(eq(users.id, row.userId))
+        .limit(1);
+      if (!u || u.status === 'suspended' || u.deletedAt) {
+        await tx
+          .update(refreshTokens)
+          .set({ revokedAt: new Date() })
+          .where(and(eq(refreshTokens.userId, row.userId), isNull(refreshTokens.revokedAt)));
+        return { ok: false as const };
+      }
       return { ok: true as const, pair: await this.issueTokens(tx, row.userId, row.deviceId ?? undefined, row.id) };
     });
     if (!result.ok) throw new AppError('TOKEN_INVALID', 'Session invalide ou expirée, reconnectez-vous', 401);
@@ -272,7 +296,7 @@ export class AuthService {
     const accessToken = await this.jwt.signAsync(
       { sub: userId, typ: 'access' },
       // JWT_ACCESS_TTL est une durée « ms » (ex. 15m), validée au démarrage
-      { secret: e.JWT_ACCESS_SECRET, expiresIn: e.JWT_ACCESS_TTL as unknown as number },
+      { secret: e.JWT_ACCESS_SECRET, algorithm: 'HS256', expiresIn: e.JWT_ACCESS_TTL as unknown as number },
     );
     const refreshToken = generateRefreshToken();
     const id = newId();

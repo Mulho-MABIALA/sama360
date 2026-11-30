@@ -63,7 +63,7 @@ const UpdateBusiness = CreateBusiness.omit({ referralCode: true })
     requireOpenCash: z.boolean().optional(),
     // Comptes de paiement mobile du commerçant, montrés au client à la caisse (numéro, lien de paiement)
     payAccounts: z
-      .record(
+      .partialRecord(
         z.enum(MOBILE_MONEY),
         z.object({
           number: emptyAsNull(

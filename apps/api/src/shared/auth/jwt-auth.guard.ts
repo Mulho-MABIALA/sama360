@@ -25,7 +25,7 @@ export class JwtAuthGuard implements CanActivate {
       throw new AppError('UNAUTHENTICATED', 'Authentification requise', 401);
     }
     try {
-      const payload = await this.jwt.verifyAsync<AccessTokenPayload>(token, { secret: env().JWT_ACCESS_SECRET });
+      const payload = await this.jwt.verifyAsync<AccessTokenPayload>(token, { secret: env().JWT_ACCESS_SECRET, algorithms: ['HS256'] });
       if (payload.typ !== 'access') throw new Error('mauvais type de jeton');
       req.user = { id: payload.sub };
       return true;
