@@ -152,6 +152,10 @@ class ApiClient {
     ),
   );
 
+  /// Fichier brut (export Excel, PDF…).
+  Future<List<int>> getBytes(String path) =>
+      _wrap(() => dio.get<List<int>>(path, options: Options(responseType: ResponseType.bytes)));
+
   Future<T> patch<T>(String path, {Object? data}) => _wrap(() => dio.patch<T>(path, data: data));
 
   Future<T> put<T>(String path, {Object? data, String? key}) => _wrap(

@@ -3,6 +3,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/admin_models.dart';
+import '../../core/countries.dart';
 import '../../core/format.dart';
 import '../../core/glass.dart';
 import '../../core/providers.dart';
@@ -98,6 +99,7 @@ class _AdminUsersScreenState extends ConsumerState<AdminUsersScreen> {
       title: 'Comptes',
       subtitle: data.value == null ? 'Propriétaires et employés' : '${data.value!.total} comptes',
       actions: [
+        const AdminExportButton(kind: 'users', name: 'comptes'),
         IconButton(
           tooltip: 'Actualiser',
           onPressed: () => ref.invalidate(adminUsersProvider),
@@ -198,11 +200,21 @@ class _AdminUsersScreenState extends ConsumerState<AdminUsersScreen> {
                                       ],
                                     ],
                                   ),
-                                  Text(
-                                    '${intlPhone(u.phone)} · ${_seen(u.lastSeenAt)}',
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: TextStyle(color: AppColors.muted, fontSize: 12.5),
+                                  Row(
+                                    children: [
+                                      if (Country.ofPhone(u.phone) case final c?) ...[
+                                        CountryFlag(c, width: 16),
+                                        const SizedBox(width: 6),
+                                      ],
+                                      Flexible(
+                                        child: Text(
+                                          '${intlPhone(u.phone)} · ${_seen(u.lastSeenAt)}',
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: TextStyle(color: AppColors.muted, fontSize: 12.5),
+                                        ),
+                                      ),
+                                    ],
                                   ),
                                   if (u.businesses.isNotEmpty)
                                     Wrap(

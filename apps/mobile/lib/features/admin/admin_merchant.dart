@@ -127,6 +127,7 @@ class _AdminMerchantScreenState extends ConsumerState<AdminMerchantScreen> {
       section: AdminSection.merchants,
       back: true,
       title: d?.business.name ?? 'Boutique',
+      country: d?.business.country,
       subtitle: d == null
           ? null
           : '${d.business.country.name} · inscrite le ${DateFormat('d MMMM y', 'fr').format(d.business.createdAt)}',
@@ -338,7 +339,7 @@ class _Header extends StatelessWidget {
               children: [
                 Row(
                   children: [
-                    ShopAvatar(b.name, size: 54),
+                    ShopAvatar(b.name, size: 54, logoFileId: b.logoFileId),
                     const SizedBox(width: 14),
                     Expanded(
                       child: Column(

@@ -251,6 +251,62 @@ class SamaRepository {
 
   Future<void> adminUnsuspendUser(String id) => api.post<void>('/v1/admin/users/$id/unsuspend');
 
+  Future<List<AdminAnnouncement>> adminAnnouncements() async => [
+    for (final a in await api.get<List<dynamic>>('/v1/admin/announcements'))
+      AdminAnnouncement.fromJson(a as Map<String, dynamic>),
+  ];
+
+  /// Envoie une annonce ; renvoie le nombre de boutiques qui l'ont reçue.
+  Future<int> adminAnnounce(String title, String body, {String? country}) async {
+    final j = await api.post<Map<String, dynamic>>(
+      '/v1/admin/announcements',
+      data: {'title': title, 'body': body, 'country': ?country},
+    );
+    return (j['recipients'] as num).toInt();
+  }
+
+  Future<AdminOrders> adminOrders({OrderState? status, int days = 30}) async => AdminOrders.fromJson(
+    await api.get<Map<String, dynamic>>('/v1/admin/orders', query: {'status': ?status?.api, 'days': days}),
+  );
+
+  Future<List<TeamMember>> adminTeam() async => [
+    for (final m in await api.get<List<dynamic>>('/v1/admin/team')) TeamMember.fromJson(m as Map<String, dynamic>),
+  ];
+
+  Future<void> adminAddTeam(String phone) => api.post<void>('/v1/admin/team', data: {'phone': phone});
+
+  Future<void> adminRemoveTeam(String userId) => api.delete<void>('/v1/admin/team/$userId');
+
+  /// Export Excel (CSV « ; ») : `businesses`, `payments` ou `users`.
+  Future<List<int>> adminExport(String kind) => api.getBytes('/v1/admin/export/$kind');
+
+  Future<AdminFinances> adminFinances() async =>
+      AdminFinances.fromJson(await api.get<Map<String, dynamic>>('/v1/admin/finances'));
+
+  Future<List<PlatformExpense>> adminExpenses({String? month}) async => [
+    for (final e in await api.get<List<dynamic>>('/v1/admin/expenses', query: {'month': ?month}))
+      PlatformExpense.fromJson(e as Map<String, dynamic>),
+  ];
+
+  Future<void> adminAddExpense({
+    required String label,
+    required ExpenseCategory category,
+    required int amount,
+    required DateTime spentOn,
+    String? note,
+  }) => api.post<void>(
+    '/v1/admin/expenses',
+    data: {
+      'label': label,
+      'category': category.name,
+      'amount': amount,
+      'spentOn': spentOn.toIso8601String().substring(0, 10),
+      'note': ?note,
+    },
+  );
+
+  Future<void> adminDeleteExpense(String id) => api.delete<void>('/v1/admin/expenses/$id');
+
   Future<AdminSystem> adminSystem() async => AdminSystem(await api.get<Map<String, dynamic>>('/v1/admin/system'));
 
   /// Suggestion envoyée depuis le profil (rattachée à l'entreprise ouverte).

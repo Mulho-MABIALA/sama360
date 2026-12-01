@@ -506,6 +506,85 @@ class FakeRepo extends SamaRepository {
   @override
   Future<void> adminUnsuspendUser(String id) async => suspendedUsers.remove(id);
 
+  final announcements = <AdminAnnouncement>[
+    AdminAnnouncement(id: 'a1', title: 'Maintenance dimanche', body: 'XIM sera indisponible de 2 h à 3 h.', country: null, recipients: 8, author: 'Awa Diallo', createdAt: DateTime(2026, 11, 28, 10)),
+  ];
+  final announced = <(String, String, String?)>[];
+  @override
+  Future<List<AdminAnnouncement>> adminAnnouncements() async => announcements;
+  @override
+  Future<int> adminAnnounce(String title, String body, {String? country}) async {
+    announced.add((title, body, country));
+    return 6;
+  }
+
+  @override
+  Future<AdminOrders> adminOrders({OrderState? status, int days = 30}) async {
+    final all = [
+      AdminOrder(id: 'o1', number: 'CMD-0012', status: OrderState.fresh, customer: 'Aminata', delivery: true, total: 12500, createdAt: DateTime(2026, 11, 30, 19, 4), businessId: 'b1', business: 'XIM'),
+      AdminOrder(id: 'o2', number: 'CMD-0011', status: OrderState.completed, customer: 'Ibou', delivery: false, total: 7000, createdAt: DateTime(2026, 11, 29, 12, 30), businessId: 'b5', business: 'Diop Cosmétiques'),
+      AdminOrder(id: 'o3', number: 'CMD-0010', status: OrderState.cancelled, customer: 'Khady', delivery: true, total: 3500, createdAt: DateTime(2026, 11, 27, 9, 0), businessId: 'b1', business: 'XIM'),
+    ];
+    return AdminOrders(
+      items: [for (final o in all) if (status == null || o.status == status) o],
+      counts: {OrderState.fresh: 1, OrderState.completed: 1, OrderState.cancelled: 1},
+      amount: 19500,
+    );
+  }
+
+  final xteam = <TeamMember>[
+    const TeamMember(id: 'u-me', phone: '+221771234567', name: 'Awa Diallo', fixed: true),
+    TeamMember(id: 'u9', phone: '+221776665544', name: 'Moussa Ndiaye', fixed: false, addedBy: 'Awa Diallo', addedAt: DateTime(2026, 11, 20)),
+  ];
+  @override
+  Future<List<TeamMember>> adminTeam() async => xteam;
+  @override
+  Future<void> adminAddTeam(String phone) async =>
+      xteam.add(TeamMember(id: 'u-new', phone: phone, name: 'Nouveau', fixed: false, addedBy: 'Awa Diallo', addedAt: DateTime(2026, 11, 30)));
+  @override
+  Future<void> adminRemoveTeam(String userId) async => xteam.removeWhere((m) => m.id == userId);
+
+  final exported = <String>[];
+  @override
+  Future<List<int>> adminExport(String kind) async {
+    exported.add(kind);
+    return utf8.encode('Boutique;Pays\r\n');
+  }
+
+  final expensesList = <PlatformExpense>[
+    PlatformExpense(id: 'e1', label: 'Render (serveur)', category: ExpenseCategory.hosting, amount: 4500, spentOn: DateTime(2026, 11, 2)),
+    PlatformExpense(id: 'e2', label: 'Pub Facebook', category: ExpenseCategory.marketing, amount: 10000, spentOn: DateTime(2026, 11, 15), note: 'Lancement'),
+  ];
+  @override
+  Future<List<PlatformExpense>> adminExpenses({String? month}) async => expensesList;
+  @override
+  Future<void> adminAddExpense({required String label, required ExpenseCategory category, required int amount, required DateTime spentOn, String? note}) async =>
+      expensesList.insert(0, PlatformExpense(id: 'e${expensesList.length + 1}', label: label, category: category, amount: amount, spentOn: spentOn, note: note));
+  @override
+  Future<void> adminDeleteExpense(String id) async => expensesList.removeWhere((e) => e.id == id);
+
+  @override
+  Future<AdminFinances> adminFinances() async {
+    final spent = expensesList.fold(0, (a, e) => a + e.amount);
+    return AdminFinances(
+      months: [
+        for (var i = 11; i >= 0; i--)
+          FinanceMonth(DateTime(2026, 11 - i, 1), i == 0 ? 15000 : (i == 1 ? 5000 : 0), i == 0 ? spent : (i == 1 ? 4500 : 0)),
+      ],
+      allTimeRevenue: 20000,
+      allTimeExpenses: spent + 4500,
+      mrr: 10000,
+      arpu: 5000,
+      payingShops: 2,
+      renewalsCount: 2,
+      renewalsAmount: 10000,
+      byMethod: const [('en ligne', 15000), ('wave', 5000)],
+      byCycle: const [('monthly', 20000)],
+      byCountry: const [('SN', 15000), ('CG', 5000)],
+      expensesByCategory: const [('marketing', 10000), ('hosting', 4500)],
+    );
+  }
+
   @override
   Future<AdminSystem> adminSystem() async => AdminSystem({
     'checkedAt': '2026-11-30T23:30:00Z',

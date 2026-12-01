@@ -7,6 +7,7 @@ import type { Tx } from '../../shared/db/db.service';
  * premiers pas) restent dans la cloche de l'app.
  */
 export const PUSH_KINDS = new Set([
+  'announcement',
   'shop_order',
   'appointment_online',
   'stock_low',

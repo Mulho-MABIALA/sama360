@@ -357,6 +357,79 @@ void main() {
     expect(find.byKey(const Key('sys_otp_warning')), findsOneWidget); // 5 codes utilisés sur 14
   });
 
+  testWidgets('finances, annonces, commandes en ligne, équipe et exports', (tester) async {
+    desktopSize(tester);
+    final repo = adminRepo();
+    final saved = <String>[];
+    final (c, _) = await pumpAdmin(
+      tester,
+      repo: repo,
+      location: '/admin/finances',
+      overrides: [adminSaveFileProvider.overrideWithValue((bytes, name) async => saved.add(name))],
+    );
+    // Finances : bénéfice du mois, ajout d'une dépense
+    expect(find.text('Revenu mensuel récurrent'), findsOneWidget);
+    expect(find.textContaining('Bénéfice de'), findsOneWidget);
+    expect(find.text('Render (serveur)'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('expense_add')));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const Key('expense_label')), 'SMS Orange');
+    await tester.enterText(find.byKey(const Key('expense_amount')), '7 500');
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Enregistrer'));
+    await tester.pumpAndSettle();
+    expect(repo.expensesList.first.label, 'SMS Orange');
+    expect(repo.expensesList.first.amount, 7500);
+
+    // Annonce au Sénégal
+    c.read(adminRouterProvider).go('/admin/announcements');
+    await tester.pumpAndSettle();
+    expect(find.text('Maintenance dimanche'), findsOneWidget);
+    await tester.enterText(find.byKey(const Key('ann_title')), 'Nouveau : QR code');
+    await tester.enterText(find.byKey(const Key('ann_body')), 'Vos reçus montrent votre boutique en ligne.');
+    await tester.tap(find.byKey(const Key('ann_SN')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('ann_send')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Envoyer').last);
+    await tester.pumpAndSettle();
+    expect(repo.announced.single, ('Nouveau : QR code', 'Vos reçus montrent votre boutique en ligne.', 'SN'));
+
+    // Commandes en ligne de toutes les boutiques
+    c.read(adminRouterProvider).go('/admin/orders');
+    await tester.pumpAndSettle();
+    expect(find.text('CMD-0012 · Aminata'), findsOneWidget);
+    await tester.ensureVisible(find.byKey(const Key('orders_cancelled')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('orders_cancelled')));
+    await tester.pumpAndSettle();
+    expect(find.text('CMD-0012 · Aminata'), findsNothing);
+    expect(find.text('CMD-0010 · Khady'), findsOneWidget);
+
+    // Équipe : les numéros fixés dans Render ne se retirent pas
+    c.read(adminRouterProvider).go('/admin/team');
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('team_remove_+221771234567')), findsNothing);
+    await tester.tap(find.byKey(const Key('team_remove_+221776665544')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Retirer'));
+    await tester.pumpAndSettle();
+    expect(repo.xteam.map((m) => m.phone), isNot(contains('+221776665544')));
+    await tester.enterText(find.byKey(const Key('team_phone')), '+221 70 111 22 33');
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('team_add')));
+    await tester.pumpAndSettle();
+    expect(repo.xteam.last.phone, '+221 70 111 22 33');
+
+    // Export Excel des commerçants
+    c.read(adminRouterProvider).go('/admin/merchants');
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('export_businesses')));
+    await tester.pumpAndSettle();
+    expect(repo.exported, ['businesses']);
+    expect(saved.single, startsWith('xim-commercants-'));
+  });
+
   testWidgets('back office sur téléphone : « Plus » ouvre les autres rubriques', (tester) async {
     phoneSize(tester);
     final repo = adminRepo();

@@ -94,9 +94,10 @@ class _AdminPaymentsScreenState extends ConsumerState<AdminPaymentsScreen> {
       section: AdminSection.payments,
       title: 'Paiements',
       subtitle: 'Abonnements XIM Pro',
-      actions: dialogActions([
+      actions: [
+        const AdminExportButton(kind: 'payments', name: 'paiements'),
         IconButton(tooltip: 'Actualiser', onPressed: _refresh, icon: const Icon(Icons.refresh_rounded)),
-      ]),
+      ],
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [

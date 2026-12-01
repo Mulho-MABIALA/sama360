@@ -20,6 +20,7 @@ import 'package:sama360/features/sales/cart.dart';
 import 'package:sama360/core/splash_hold.dart';
 import 'package:sama360/features/home/monument.dart';
 import 'package:sama360/router.dart';
+import 'package:sama360/features/admin/admin_widgets.dart' show adminNowProvider;
 import 'helpers.dart';
 
 Future<void> _shot(WidgetTester tester, String name) async {
@@ -419,12 +420,22 @@ void main() {
     ('87_admin_comptes', '/admin/users'),
     ('88_admin_systeme', '/admin/system'),
     ('89_admin_menu_reduit', '/admin'),
+    ('90_admin_finances', '/admin/finances'),
+    ('91_admin_annonces', '/admin/announcements'),
+    ('92_admin_commandes', '/admin/orders'),
+    ('93_admin_equipe', '/admin/team'),
+    ('94_admin_commercants', '/admin/merchants'),
   ]) {
     testWidgets(name, (tester) async {
       tester.view.physicalSize = const Size(1440, 900);
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.reset);
-      await pumpAdmin(tester, repo: adminRepo()..overview = earlyOverview(), location: path);
+      await pumpAdmin(
+        tester,
+        repo: adminRepo()..overview = earlyOverview(),
+        location: path,
+        overrides: [adminNowProvider.overrideWithValue(() => DateTime(2026, 12, 1, 0, 5))],
+      );
       if (name.contains('reduit')) {
         await tester.tap(find.byKey(const Key('admin_sidebar_toggle')));
         await tester.pumpAndSettle();

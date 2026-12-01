@@ -521,7 +521,13 @@ class _Latest extends StatelessWidget {
                     overflow: TextOverflow.ellipsis,
                     style: const TextStyle(fontWeight: FontWeight.w700),
                   ),
-                  subtitle: Text([b.country.name, DateFormat('d MMM', 'fr').format(b.createdAt)].join(' · ')),
+                  subtitle: Row(
+                    children: [
+                      CountryFlag(b.country, width: 16),
+                      const SizedBox(width: 6),
+                      Flexible(child: Text([b.country.name, DateFormat('d MMM', 'fr').format(b.createdAt)].join(' · '))),
+                    ],
+                  ),
                   trailing: PlanBadge(b.plan),
                 ),
             ],

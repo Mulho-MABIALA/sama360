@@ -4998,6 +4998,56 @@ describe('Socle XIM (e2e)', () => {
       expect(sys.redis.ok).toBe(true);
       expect(sys.otp.last7d).toBeGreaterThan(0);
       expect(sys.sessions.active24h).toBeGreaterThan(0);
+
+      // Annonce : envoyée dans les notifications de chaque boutique du pays visé
+      const ann = (
+        await http.post('/v1/admin/announcements').set(A()).send({ title: 'Nouveauté', body: 'Les reçus ont un QR code', country: 'SN' }).expect(201)
+      ).body;
+      expect(ann.recipients).toBeGreaterThan(0);
+      const inbox = (await http.get('/v1/notifications').set(auth(sleepy.accessToken)).set('x-business-id', quiet).expect(200)).body;
+      expect(JSON.stringify(inbox)).toContain('Les reçus ont un QR code');
+      expect((await http.get('/v1/admin/announcements').set(A()).expect(200)).body[0]).toEqual(
+        expect.objectContaining({ title: 'Nouveauté', country: 'SN', recipients: ann.recipients }),
+      );
+      await http.post('/v1/admin/announcements').set(auth(sleepy.accessToken)).send({ title: 'x', body: 'pirate' }).expect(403);
+
+      // Commandes en ligne de toutes les boutiques
+      const orders = (await http.get('/v1/admin/orders?days=30').set(A()).expect(200)).body;
+      expect(Array.isArray(orders.items)).toBe(true);
+      for (const o of orders.items) expect(o.business).toBeTruthy();
+
+      // Équipe : ajout par numéro, accès au back office, retrait ; les numéros fixes ne se retirent pas
+      const crew = (await http.post('/v1/admin/team').set(A()).send({ phone: '+221770050009' }).expect(201)).body;
+      expect(crew).toContainEqual(expect.objectContaining({ phone: '+221770050009', fixed: false }));
+      await http.get('/v1/admin/overview').set(auth(sleepy.accessToken)).expect(200);
+      await http.delete(`/v1/admin/team/${uid}`).set(A()).expect(200);
+      await http.get('/v1/admin/overview').set(auth(sleepy.accessToken)).expect(403);
+      await http.post('/v1/admin/team').set(A()).send({ phone: '+221779999990' }).expect(404);
+
+      // Exports Excel
+      const csv = await http.get('/v1/admin/export/businesses').set(A()).expect(200);
+      expect(csv.headers['content-type']).toContain('text/csv');
+      expect(csv.headers['content-disposition']).toContain('xim-commercants');
+      expect(csv.text ?? csv.body.toString()).toContain('Boutique Endormie');
+      await http.get('/v1/admin/export/users').set(A()).expect(200);
+      await http.get('/v1/admin/export/payments').set(A()).expect(200);
+      await http.get('/v1/admin/export/secrets').set(A()).expect(404);
+
+      // Finances : dépenses, bénéfice du mois
+      const month = new Date().toISOString().slice(0, 7);
+      const exp = (
+        await http.post('/v1/admin/expenses').set(A())
+          .send({ label: 'Render', category: 'hosting', amount: 4500, spentOn: `${month}-01` }).expect(201)
+      ).body;
+      const fin = (await http.get('/v1/admin/finances').set(A()).expect(200)).body;
+      expect(fin.months).toHaveLength(12);
+      expect(fin.thisMonth.expenses).toBeGreaterThanOrEqual(4500);
+      expect(fin.thisMonth.profit).toBe(fin.thisMonth.revenue - fin.thisMonth.expenses);
+      expect(fin.expensesByCategory).toContainEqual(expect.objectContaining({ key: 'hosting' }));
+      expect((await http.get(`/v1/admin/expenses?month=${month}`).set(A()).expect(200)).body[0]).toEqual(
+        expect.objectContaining({ label: 'Render', amount: 4500 }),
+      );
+      await http.delete(`/v1/admin/expenses/${exp.id}`).set(A()).expect(200);
       const fb = (await http.get('/v1/admin/feedback?status=new').set(A()).expect(200)).body;
       const idea = fb.items.find((f: { message: string }) => f.message === 'Ajoutez le wolof svp');
       expect(idea).toMatchObject({

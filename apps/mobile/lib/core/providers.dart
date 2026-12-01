@@ -133,6 +133,18 @@ final adminUsersProvider = FutureProvider.autoDispose.family<AdminPage<AdminUser
 /// Back office : santé technique.
 final adminSystemProvider = FutureProvider.autoDispose<AdminSystem>((ref) => ref.watch(repoProvider).adminSystem());
 
+final adminAnnouncementsProvider = FutureProvider.autoDispose<List<AdminAnnouncement>>(
+  (ref) => ref.watch(repoProvider).adminAnnouncements(),
+);
+final adminOrdersProvider = FutureProvider.autoDispose.family<AdminOrders, ({OrderState? status, int days})>(
+  (ref, f) => ref.watch(repoProvider).adminOrders(status: f.status, days: f.days),
+);
+final adminTeamProvider = FutureProvider.autoDispose<List<TeamMember>>((ref) => ref.watch(repoProvider).adminTeam());
+final adminFinancesProvider = FutureProvider.autoDispose<AdminFinances>((ref) => ref.watch(repoProvider).adminFinances());
+final adminExpensesProvider = FutureProvider.autoDispose<List<PlatformExpense>>(
+  (ref) => ref.watch(repoProvider).adminExpenses(),
+);
+
 final adminBusinessesProvider = FutureProvider.autoDispose.family<AdminPage<AdminBusiness>, AdminBusinessQuery>(
   (ref, q) => ref.watch(repoProvider).adminBusinesses(q),
 );

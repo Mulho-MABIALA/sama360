@@ -1,13 +1,17 @@
+import 'dart:async';
+import 'dart:typed_data';
 import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
+import 'package:share_plus/share_plus.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../core/admin_models.dart';
 import '../auth/auth_controller.dart';
+import '../../core/countries.dart';
 import '../../core/format.dart';
 import '../../core/glass.dart';
 import '../../core/providers.dart';
@@ -26,12 +30,16 @@ const adminWide = 900.0;
 
 enum AdminSection {
   dashboard('Tableau de bord', Icons.space_dashboard_rounded, '/admin', 'PILOTAGE'),
+  finances('Finances', Icons.account_balance_rounded, '/admin/finances', 'PILOTAGE'),
   activity('Activité', Icons.timeline_rounded, '/admin/activity', 'PILOTAGE'),
   merchants('Commerçants', Icons.storefront_rounded, '/admin/merchants', 'GESTION'),
   users('Comptes', Icons.people_alt_rounded, '/admin/users', 'GESTION'),
+  orders('Commandes en ligne', Icons.shopping_bag_rounded, '/admin/orders', 'GESTION'),
   payments('Paiements', Icons.payments_rounded, '/admin/payments', 'GESTION'),
-  feedback('Suggestions', Icons.lightbulb_rounded, '/admin/feedback', 'SUIVI'),
-  system('Système', Icons.monitor_heart_rounded, '/admin/system', 'SUIVI');
+  announcements('Annonces', Icons.campaign_rounded, '/admin/announcements', 'COMMUNICATION'),
+  feedback('Suggestions', Icons.lightbulb_rounded, '/admin/feedback', 'COMMUNICATION'),
+  team('Équipe XIM', Icons.admin_panel_settings_rounded, '/admin/team', 'ADMINISTRATION'),
+  system('Système', Icons.monitor_heart_rounded, '/admin/system', 'ADMINISTRATION');
 
   const AdminSection(this.label, this.icon, this.path, this.group);
   final String label;
@@ -54,8 +62,12 @@ class AdminShell extends ConsumerWidget {
     required this.child,
     this.actions = const [],
     this.subtitle,
+    this.country,
     this.back = false,
   });
+
+  /// Drapeau affiché devant le sous-titre (fiche d'une boutique).
+  final Country? country;
   final AdminSection section;
   final String title;
   final String? subtitle;
@@ -74,8 +86,10 @@ class AdminShell extends ConsumerWidget {
   Future<void> _more(BuildContext context, int Function(AdminSection) badgeOf) => showModalBottomSheet<void>(
     context: context,
     showDragHandle: true,
+    isScrollControlled: true,
     builder: (ctx) => SafeArea(
-      child: Column(
+      child: SingleChildScrollView(
+        child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
           for (final s in AdminSection.values)
@@ -92,6 +106,7 @@ class AdminShell extends ConsumerWidget {
               ),
           const SizedBox(height: 8),
         ],
+      ),
       ),
     ),
   );
@@ -137,15 +152,23 @@ class AdminShell extends ConsumerWidget {
                   ),
                 ),
                 if (subtitle != null)
-                  Text(
+                  Row(
+                    children: [
+                      if (country != null) ...[CountryFlag(country!, width: 18), const SizedBox(width: 6)],
+                      Expanded(
+                        child: Text(
                     subtitle!,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(color: AppColors.muted, fontSize: 13),
+                        ),
+                      ),
+                    ],
                   ),
               ],
             ),
           ),
+          if (wide) const Padding(padding: EdgeInsets.only(right: 8), child: AdminClock()),
           ...actions,
           if (!wide && !back)
             IconButton(
@@ -689,6 +712,113 @@ class _SideItem extends StatelessWidget {
   }
 }
 
+/// Enregistrement d'un fichier exporté (remplacé dans les tests).
+final adminSaveFileProvider = Provider<Future<void> Function(List<int> bytes, String name)>(
+  (ref) => (bytes, name) => SharePlus.instance.share(
+    ShareParams(files: [XFile.fromData(Uint8List.fromList(bytes), mimeType: 'text/csv', name: name)], fileNameOverrides: [name]),
+  ),
+);
+
+/// Bouton « Exporter » : télécharge la liste au format Excel (CSV « ; »).
+class AdminExportButton extends ConsumerStatefulWidget {
+  const AdminExportButton({super.key, required this.kind, required this.name});
+
+  /// `businesses`, `payments` ou `users`.
+  final String kind;
+  final String name;
+
+  @override
+  ConsumerState<AdminExportButton> createState() => _AdminExportButtonState();
+}
+
+class _AdminExportButtonState extends ConsumerState<AdminExportButton> {
+  bool _busy = false;
+
+  Future<void> _run() async {
+    setState(() => _busy = true);
+    try {
+      final bytes = await ref.read(repoProvider).adminExport(widget.kind);
+      final day = DateFormat('yyyy-MM-dd').format(DateTime.now());
+      await ref.read(adminSaveFileProvider)(bytes, 'xim-${widget.name}-$day.csv');
+    } catch (e) {
+      if (mounted) showError(context, e);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => IconButton(
+    key: Key('export_${widget.kind}'),
+    tooltip: 'Exporter en Excel',
+    onPressed: _busy ? null : _run,
+    icon: _busy
+        ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
+        : const Icon(Icons.file_download_rounded),
+  );
+}
+
+/// Heure utilisée par l'horloge de l'en-tête (remplacée dans les tests).
+final adminNowProvider = Provider<DateTime Function()>((ref) => DateTime.now);
+
+/// Date et heure en haut à droite du back office, mises à jour chaque minute.
+class AdminClock extends ConsumerStatefulWidget {
+  const AdminClock({super.key});
+  @override
+  ConsumerState<AdminClock> createState() => _AdminClockState();
+}
+
+class _AdminClockState extends ConsumerState<AdminClock> {
+  Timer? _timer;
+
+  @override
+  void initState() {
+    super.initState();
+    _timer = Timer.periodic(const Duration(seconds: 20), (_) {
+      if (mounted) setState(() {});
+    });
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final now = ref.watch(adminNowProvider)();
+    final day = DateFormat('EEEE d MMMM y', 'fr').format(now);
+    return Glass(
+      key: const Key('admin_clock'),
+      radius: 16,
+      shadow: false,
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(Icons.schedule_rounded, size: 18, color: AppColors.green),
+          const SizedBox(width: 8),
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.end,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                DateFormat('HH:mm', 'fr').format(now),
+                style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 17, height: 1.1),
+              ),
+              Text(
+                day[0].toUpperCase() + day.substring(1),
+                style: TextStyle(color: AppColors.muted, fontSize: 11.5),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 /// Pied de page des écrans du back office.
 class AdminFooter extends StatelessWidget {
   const AdminFooter({super.key, this.updatedAt});
@@ -961,10 +1091,13 @@ class StatusBadge extends StatelessWidget {
 }
 
 /// Initiales de la boutique sur fond coloré (stable pour un même nom).
-class ShopAvatar extends StatelessWidget {
-  const ShopAvatar(this.name, {super.key, this.size = 42});
+class ShopAvatar extends ConsumerWidget {
+  const ShopAvatar(this.name, {super.key, this.size = 42, this.logoFileId});
   final String name;
   final double size;
+
+  /// Logo de la boutique ; les initiales restent affichées s'il n'y en a pas ou s'il ne charge pas.
+  final String? logoFileId;
 
   static const _hues = [
     Color(0xFF0F9D6B),
@@ -977,7 +1110,31 @@ class ShopAvatar extends StatelessWidget {
   ];
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final letters = _initials(context);
+    final id = logoFileId;
+    if (id == null || id.isEmpty) return letters;
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(size * 0.32),
+      child: Container(
+        width: size,
+        height: size,
+        color: Colors.white,
+        child: Image.network(
+          ref.read(repoProvider).fileUrl(id),
+          key: Key('shop_logo_$id'),
+          width: size,
+          height: size,
+          fit: BoxFit.cover,
+          cacheWidth: (size * 3).round(),
+          errorBuilder: (_, _, _) => letters,
+          loadingBuilder: (_, child, progress) => progress == null ? child : letters,
+        ),
+      ),
+    );
+  }
+
+  Widget _initials(BuildContext context) {
     final words = name.trim().split(RegExp(r'\s+')).where((w) => w.isNotEmpty).toList();
     final initials = words.isEmpty
         ? '?'

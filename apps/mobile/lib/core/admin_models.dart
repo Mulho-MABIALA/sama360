@@ -718,3 +718,213 @@ class AdminSystem {
   int get eventsBacklog => _n('queues', 'eventsBacklog');
   int get eventsFailed => _n('queues', 'eventsFailed');
 }
+
+// ─────────────────────────────── annonces, commandes, équipe, finances
+
+class AdminAnnouncement {
+  const AdminAnnouncement({
+    required this.id,
+    required this.title,
+    required this.body,
+    required this.country,
+    required this.recipients,
+    required this.author,
+    required this.createdAt,
+  });
+  final String id, title, body;
+  final Country? country;
+  final int recipients;
+  final String? author;
+  final DateTime createdAt;
+
+  factory AdminAnnouncement.fromJson(Map<String, dynamic> j) => AdminAnnouncement(
+    id: j['id'] as String,
+    title: j['title'] as String,
+    body: j['body'] as String,
+    country: j['country'] == null ? null : Country.fromCode(j['country'] as String),
+    recipients: _int(j['recipients']),
+    author: j['author'] as String?,
+    createdAt: DateTime.parse(j['createdAt'] as String),
+  );
+}
+
+enum OrderState {
+  fresh('new', 'Nouvelle'),
+  confirmed('confirmed', 'Confirmée'),
+  ready('ready', 'Prête'),
+  delivering('delivering', 'En livraison'),
+  completed('completed', 'Terminée'),
+  cancelled('cancelled', 'Annulée');
+
+  const OrderState(this.api, this.label);
+  final String api, label;
+  static OrderState of(Object? v) => values.firstWhere((s) => s.api == v, orElse: () => fresh);
+}
+
+class AdminOrder {
+  const AdminOrder({
+    required this.id,
+    required this.number,
+    required this.status,
+    required this.customer,
+    required this.delivery,
+    required this.total,
+    required this.createdAt,
+    required this.businessId,
+    required this.business,
+    this.country,
+  });
+  final String id, number, customer, businessId, business;
+  final Country? country;
+  final OrderState status;
+  final bool delivery;
+  final int total;
+  final DateTime createdAt;
+
+  factory AdminOrder.fromJson(Map<String, dynamic> j) => AdminOrder(
+    id: j['id'] as String,
+    number: j['number'] as String,
+    status: OrderState.of(j['status']),
+    customer: j['customer'] as String,
+    delivery: j['mode'] == 'delivery',
+    total: _int(j['total']),
+    createdAt: DateTime.parse(j['createdAt'] as String),
+    businessId: j['businessId'] as String,
+    business: j['business'] as String,
+    country: j['country'] == null ? null : Country.fromCode(j['country'] as String),
+  );
+}
+
+class AdminOrders {
+  const AdminOrders({required this.items, required this.counts, required this.amount});
+  final List<AdminOrder> items;
+  final Map<OrderState, int> counts;
+  final int amount;
+  int get total => counts.values.fold(0, (a, b) => a + b);
+
+  factory AdminOrders.fromJson(Map<String, dynamic> j) => AdminOrders(
+    items: [for (final o in (j['items'] as List).cast<Map<String, dynamic>>()) AdminOrder.fromJson(o)],
+    counts: {
+      for (final e in ((j['counts'] as Map?) ?? const {}).entries) OrderState.of(e.key): _int(e.value),
+    },
+    amount: _int(j['amount']),
+  );
+}
+
+class TeamMember {
+  const TeamMember({required this.id, required this.phone, required this.name, required this.fixed, this.addedBy, this.addedAt});
+  final String? id;
+  final String phone;
+  final String? name;
+
+  /// Numéro fixé dans ADMIN_PHONES (Render) : ne se retire pas depuis le back office.
+  final bool fixed;
+  final String? addedBy;
+  final DateTime? addedAt;
+
+  factory TeamMember.fromJson(Map<String, dynamic> j) => TeamMember(
+    id: j['id'] as String?,
+    phone: j['phone'] as String,
+    name: j['name'] as String?,
+    fixed: j['fixed'] == true,
+    addedBy: j['addedBy'] as String?,
+    addedAt: j['addedAt'] == null ? null : DateTime.parse(j['addedAt'] as String),
+  );
+}
+
+enum ExpenseCategory {
+  hosting('Hébergement', Icons.dns_rounded),
+  sms('SMS', Icons.sms_rounded),
+  marketing('Marketing', Icons.campaign_rounded),
+  salaries('Salaires', Icons.badge_rounded),
+  tools('Outils', Icons.build_rounded),
+  fees('Frais', Icons.receipt_long_rounded),
+  other('Autre', Icons.more_horiz_rounded);
+
+  const ExpenseCategory(this.label, this.icon);
+  final String label;
+  final IconData icon;
+  static ExpenseCategory of(Object? v) => values.firstWhere((c) => c.name == v, orElse: () => other);
+}
+
+class PlatformExpense {
+  const PlatformExpense({
+    required this.id,
+    required this.label,
+    required this.category,
+    required this.amount,
+    required this.spentOn,
+    this.note,
+    this.author,
+  });
+  final String id, label;
+  final ExpenseCategory category;
+  final int amount;
+  final DateTime spentOn;
+  final String? note, author;
+
+  factory PlatformExpense.fromJson(Map<String, dynamic> j) => PlatformExpense(
+    id: j['id'] as String,
+    label: j['label'] as String,
+    category: ExpenseCategory.of(j['category']),
+    amount: _int(j['amount']),
+    spentOn: DateTime.parse(j['spentOn'] as String),
+    note: j['note'] as String?,
+    author: j['author'] as String?,
+  );
+}
+
+class FinanceMonth {
+  const FinanceMonth(this.month, this.revenue, this.expenses);
+  final DateTime month;
+  final int revenue, expenses;
+  int get profit => revenue - expenses;
+}
+
+class AdminFinances {
+  const AdminFinances({
+    required this.months,
+    required this.allTimeRevenue,
+    required this.allTimeExpenses,
+    required this.mrr,
+    required this.arpu,
+    required this.payingShops,
+    required this.renewalsCount,
+    required this.renewalsAmount,
+    required this.byMethod,
+    required this.byCycle,
+    required this.byCountry,
+    required this.expensesByCategory,
+  });
+  final List<FinanceMonth> months;
+  final int allTimeRevenue, allTimeExpenses, mrr, arpu, payingShops, renewalsCount, renewalsAmount;
+  final List<(String, int)> byMethod, byCycle, byCountry, expensesByCategory;
+
+  FinanceMonth get thisMonth => months.last;
+  int get allTimeProfit => allTimeRevenue - allTimeExpenses;
+
+  factory AdminFinances.fromJson(Map<String, dynamic> j) {
+    List<(String, int)> pairs(String k) => [
+      for (final p in (j[k] as List? ?? []).cast<Map<String, dynamic>>()) (p['key'] as String, _int(p['amount'])),
+    ];
+    final all = (j['allTime'] as Map).cast<String, dynamic>();
+    final ren = (j['renewals30'] as Map).cast<String, dynamic>();
+    return AdminFinances(
+      months: [
+        for (final m in (j['months'] as List).cast<Map<String, dynamic>>())
+          FinanceMonth(DateTime.parse('${m['month']}-01'), _int(m['revenue']), _int(m['expenses'])),
+      ],
+      allTimeRevenue: _int(all['revenue']),
+      allTimeExpenses: _int(all['expenses']),
+      mrr: _int(j['mrr']),
+      arpu: _int(j['arpu']),
+      payingShops: _int(j['payingShops']),
+      renewalsCount: _int(ren['count']),
+      renewalsAmount: _int(ren['amount']),
+      byMethod: pairs('byMethod'),
+      byCycle: pairs('byCycle'),
+      byCountry: pairs('byCountry'),
+      expensesByCategory: pairs('expensesByCategory'),
+    );
+  }
+}

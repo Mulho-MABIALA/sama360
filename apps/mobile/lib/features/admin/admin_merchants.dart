@@ -58,6 +58,7 @@ class _AdminMerchantsScreenState extends ConsumerState<AdminMerchantsScreen> {
       title: 'Commerçants',
       subtitle: data.value == null ? null : '${data.value!.total} boutique${data.value!.total > 1 ? 's' : ''}',
       actions: [
+        const AdminExportButton(kind: 'businesses', name: 'commercants'),
         PopupMenuButton<String>(
           key: const Key('admin_sort'),
           tooltip: 'Trier',
@@ -249,7 +250,7 @@ class _Row extends StatelessWidget {
             flex: (_cols[0] * 10).round(),
             child: Row(
               children: [
-                ShopAvatar(b.name, size: 40),
+                ShopAvatar(b.name, size: 40, logoFileId: b.logoFileId),
                 const SizedBox(width: 12),
                 Expanded(
                   child: Column(
@@ -347,7 +348,7 @@ class _Card extends StatelessWidget {
     padding: const EdgeInsets.all(14),
     child: Row(
       children: [
-        ShopAvatar(b.name),
+        ShopAvatar(b.name, logoFileId: b.logoFileId),
         const SizedBox(width: 12),
         Expanded(
           child: Column(

@@ -152,6 +152,7 @@ export class AdminService {
     sort?: 'recent' | 'name' | 'activity' | 'revenue';
     page?: number;
     pageSize?: number;
+    all?: boolean;
   }) {
     const [rows, stats] = await Promise.all([this.baseRows(), this.allStats()]);
     const needle = q.search?.trim().toLowerCase().replace(/\s+/g, '');
@@ -176,7 +177,8 @@ export class AdminService {
       revenue: (a: (typeof list)[0], b: (typeof list)[0]) => b.stats.revenue30 - a.stats.revenue30,
     }[q.sort ?? 'recent'];
     list.sort(by);
-    const size = Math.min(Math.max(q.pageSize ?? 25, 1), 100);
+    // Exports : `all` lève la limite de 100 par page
+    const size = q.all ? Math.max(list.length, 1) : Math.min(Math.max(q.pageSize ?? 25, 1), 100);
     const page = Math.max(q.page ?? 1, 1);
     return { total: list.length, page, pageSize: size, items: list.slice((page - 1) * size, page * size) };
   }

@@ -176,12 +176,17 @@ export class BillingService {
 
   // ─────────────────────────────── équipe XIM
 
+  /** Équipe XIM : numéros fixes de ADMIN_PHONES, plus les membres ajoutés depuis le back office. */
   async isAdmin(userId: string): Promise<boolean> {
-    const admins = adminPhones();
-    if (!admins.length) return false;
-    const u = (await this.dbs.transaction((tx) => tx.execute(sql`SELECT phone FROM core.users WHERE id = ${userId}`)))
-      .rows[0] as Row | undefined;
-    return !!u && admins.includes(u.phone as string);
+    const u = (
+      await this.dbs.transaction((tx) =>
+        tx.execute(sql`
+          SELECT u.phone, u.status, EXISTS (SELECT 1 FROM core.platform_admins a WHERE a.user_id = u.id) AS added
+          FROM core.users u WHERE u.id = ${userId} AND u.deleted_at IS NULL`),
+      )
+    ).rows[0] as Row | undefined;
+    if (!u || u.status === 'suspended') return false;
+    return u.added === true || adminPhones().includes(u.phone as string);
   }
 
   async assertAdmin(userId: string) {

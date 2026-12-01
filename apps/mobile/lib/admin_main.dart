@@ -16,6 +16,10 @@ import 'core/offline/pending_sales.dart';
 import 'core/providers.dart';
 import 'core/theme.dart';
 import 'features/admin/admin_activity.dart';
+import 'features/admin/admin_announcements.dart';
+import 'features/admin/admin_finances.dart';
+import 'features/admin/admin_orders.dart';
+import 'features/admin/admin_team.dart';
 import 'features/admin/admin_feedback.dart';
 import 'features/admin/admin_system.dart';
 import 'features/admin/admin_users.dart';
@@ -108,6 +112,10 @@ final adminRouterProvider = Provider<GoRouter>((ref) {
       GoRoute(path: '/admin/activity', builder: (_, _) => const AdminActivityScreen()),
       GoRoute(path: '/admin/users', builder: (_, _) => const AdminUsersScreen()),
       GoRoute(path: '/admin/system', builder: (_, _) => const AdminSystemScreen()),
+      GoRoute(path: '/admin/finances', builder: (_, _) => const AdminFinancesScreen()),
+      GoRoute(path: '/admin/orders', builder: (_, _) => const AdminOrdersScreen()),
+      GoRoute(path: '/admin/announcements', builder: (_, _) => const AdminAnnouncementsScreen()),
+      GoRoute(path: '/admin/team', builder: (_, _) => const AdminTeamScreen()),
     ],
   );
 });
