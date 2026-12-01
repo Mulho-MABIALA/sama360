@@ -1,0 +1,56 @@
+# Sauvegarde quotidienne de la base XIM (Neon).
+# L'offre gratuite de Neon ne garde que 6 h d'historique : cette copie chiffrée est gardée 30 jours
+# dans les « Artifacts » de GitHub (onglet Actions → Sauvegarde de la base → une exécution).
+#
+# Secrets à créer dans GitHub (Settings → Secrets and variables → Actions) :
+#   NEON_DATABASE_URL  chaîne DIRECTE de Neon (sans « -pooler »), rôle neondb_owner : lui seul lit
+#                      toutes les lignes malgré la sécurité par boutique (RLS) ; pas sama_app
+#   BACKUP_PASSPHRASE  mot de passe de chiffrement, à garder précieusement hors de GitHub
+name: Sauvegarde de la base
+
+on:
+  schedule:
+    - cron: '17 2 * * *' # chaque nuit à 02:17 UTC (heure creuse à Dakar)
+  workflow_dispatch: {} # bouton « Run workflow » pour une sauvegarde à la demande
+
+permissions:
+  contents: read
+
+jobs:
+  backup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Vérifier les secrets
+        env:
+          NEON_DATABASE_URL: ${{ secrets.NEON_DATABASE_URL }}
+          BACKUP_PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
+        run: |
+          if [ -z "$NEON_DATABASE_URL" ] || [ -z "$BACKUP_PASSPHRASE" ]; then
+            echo "::error::Secrets NEON_DATABASE_URL et BACKUP_PASSPHRASE à créer dans Settings → Secrets → Actions"
+            exit 1
+          fi
+
+      - name: Copier la base (pg_dump) et chiffrer
+        env:
+          NEON_DATABASE_URL: ${{ secrets.NEON_DATABASE_URL }}
+          BACKUP_PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
+        run: |
+          set -euo pipefail
+          FILE="xim-$(date -u +%Y-%m-%d).dump"
+          # pg_dump récent : sait lire les versions plus anciennes de Postgres
+          docker run --rm -e PGURL="$NEON_DATABASE_URL" -v "$PWD:/out" postgres:18 \
+            sh -c 'pg_dump --format=custom --no-owner --no-privileges --dbname="$PGURL" --file=/out/'"$FILE"
+          gpg --batch --yes --symmetric --cipher-algo AES256 --passphrase "$BACKUP_PASSPHRASE" \
+            --output "$FILE.gpg" "$FILE"
+          rm -f "$FILE"
+          ls -lh "$FILE.gpg"
+          echo "FILE=$FILE.gpg" >> "$GITHUB_ENV"
+
+      - name: Garder la sauvegarde 30 jours
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ env.FILE }}
+          path: ${{ env.FILE }}
+          retention-days: 30
+          if-no-files-found: error

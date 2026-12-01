@@ -156,6 +156,23 @@ Facultatif : sans réglage, rien n'est envoyé. Aucune donnée personnelle ne pa
 
 Les erreurs 500 du serveur et les plantages de l'app arrivent alors dans Sentry, avec une alerte par e-mail.
 
+## Sauvegardes quotidiennes de la base
+
+Neon gratuit ne garde que 6 heures d'historique. Une copie chiffrée de toute la base est faite chaque nuit
+par GitHub (`.github/workflows/backup.yml`) et gardée 30 jours.
+
+Mise en place (une seule fois), dans GitHub → le dépôt → **Settings → Secrets and variables → Actions → New repository secret** :
+1. `NEON_DATABASE_URL` : dans Neon → **Connect**, rôle **neondb_owner**, décocher « Connection pooling »,
+   copier la chaîne (sans `-pooler`). Pas le rôle `sama_app` : la sécurité par boutique l'empêcherait de tout lire.
+2. `BACKUP_PASSPHRASE` : un long mot de passe inventé (gardé aussi dans un gestionnaire de mots de passe :
+   sans lui, les sauvegardes sont illisibles).
+3. Onglet **Actions → Sauvegarde de la base → Run workflow** pour faire la première tout de suite.
+
+Restaurer une sauvegarde (sur une base vide, par exemple une nouvelle branche Neon) :
+1. **Actions** → l'exécution du jour voulu → télécharger l'artifact `xim-AAAA-MM-JJ.dump.gpg`.
+2. Déchiffrer : `gpg --decrypt --output xim.dump xim-AAAA-MM-JJ.dump.gpg` (demande le mot de passe).
+3. Restaurer : `pg_restore --no-owner --no-privileges --dbname="<chaîne de la base cible>" xim.dump`
+
 ## Mises à jour
 
 `git push` sur `main` → Render reconstruit et redéploie ; les nouvelles migrations s'appliquent au démarrage
