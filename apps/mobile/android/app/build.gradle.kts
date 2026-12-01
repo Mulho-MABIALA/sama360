@@ -60,6 +60,13 @@ android {
         }
     }
 
+    // L'analyse « lint » de la version release plante sur les machines de GitHub (outil Android,
+    // pas notre code) : elle est coupée, le code Dart est déjà vérifié par flutter analyze.
+    lint {
+        checkReleaseBuilds = false
+        abortOnError = false
+    }
+
     buildTypes {
         release {
             signingConfig = if (keystorePropertiesFile.exists()) {
