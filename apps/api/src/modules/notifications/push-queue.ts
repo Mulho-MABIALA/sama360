@@ -1,3 +1,4 @@
+import { wake } from '../../shared/events/adaptive-poller';
 import { sql } from 'drizzle-orm';
 import { env } from '../../shared/config/env';
 import type { Tx } from '../../shared/db/db.service';
@@ -33,4 +34,5 @@ export async function enqueuePush(tx: Tx, businessId: string, notificationId: st
   await tx.execute(sql`
     INSERT INTO core.push_queue (notification_id, business_id) VALUES (${notificationId}, ${businessId})
     ON CONFLICT DO NOTHING`);
+  wake('push');
 }

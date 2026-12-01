@@ -20,7 +20,8 @@ export class DbService implements OnModuleDestroy {
     const e = env();
     // Neon : utiliser la chaîne "pooled" (PgBouncer en mode transaction).
     // SET LOCAL reste valable car il est limité à la transaction.
-    this.pool = new Pool({ connectionString: e.DATABASE_URL, max: e.DATABASE_POOL_MAX });
+    // Connexions inactives fermées après 1 min : rien ne retient la base Neon éveillée
+    this.pool = new Pool({ connectionString: e.DATABASE_URL, max: e.DATABASE_POOL_MAX, idleTimeoutMillis: 60_000 });
     this.db = drizzle(this.pool, { schema });
   }
 

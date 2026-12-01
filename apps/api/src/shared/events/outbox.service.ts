@@ -1,3 +1,4 @@
+import { wake } from './adaptive-poller';
 import { Injectable } from '@nestjs/common';
 import type { EventType, PayloadOf } from '@sama360/contracts';
 import type { Tx } from '../db/db.service';
@@ -31,6 +32,7 @@ export class OutboxService {
       actorId: input.actorId ?? null,
       payload: input.payload as unknown as Record<string, unknown>,
     });
+    wake('outbox');
     return id;
   }
 }

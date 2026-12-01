@@ -1,3 +1,4 @@
+import { AdaptivePoller } from '../../shared/events/adaptive-poller';
 import { Injectable, Logger, OnApplicationShutdown } from '@nestjs/common';
 import { hasPermission, PERMISSIONS } from '@sama360/contracts';
 import { sql } from 'drizzle-orm';
@@ -22,7 +23,7 @@ export class PushService implements OnApplicationShutdown {
   private readonly log = new Logger('Push');
   private sender?: PushSender | null;
   private timers: NodeJS.Timeout[] = [];
-  private running = false;
+  private poller?: AdaptivePoller;
 
   constructor(
     private readonly dbs: DbService,
@@ -202,39 +203,31 @@ export class PushService implements OnApplicationShutdown {
     return shops.length;
   }
 
-  /** Worker : file toutes les 10 s ; rappels à chaque heure entre 8 h et 20 h (heure de Dakar). */
+  /** Worker : file toutes les 10 s quand elle se remplit (jusqu'à 10 min au calme) ; rappels à chaque heure entre 8 h et 20 h (heure de Dakar). */
   start() {
     if (!this.enabled) {
       this.log.log('Notifications push désactivées (FCM_SERVICE_ACCOUNT absent)');
       return;
     }
-    const tick = async () => {
-      if (this.running) return;
-      this.running = true;
-      try {
-        await this.dispatch();
-      } catch (e) {
-        this.log.warn(`Envoi : ${(e as Error).message}`);
-      } finally {
-        this.running = false;
-      }
-    };
     const hourly = async () => {
       const h = new Date().getUTCHours();
       if (h < 8 || h > 20) return;
       await this.dailyReminders().catch((e) => this.log.warn(`Rappels : ${(e as Error).message}`));
-      await tick();
+      await this.poller?.tick();
     };
-    this.timers.push(
-      setInterval(() => void tick(), 10_000),
-      setInterval(() => void hourly(), 3_600_000),
+    // File d'envoi : toutes les 10 s quand il y a des notifications, jusqu'à 10 min sinon
+    this.poller = new AdaptivePoller('push', () => this.dispatch(), 10_000, env().OUTBOX_IDLE_MAX_MS, (e) =>
+      this.log.warn(`Envoi : ${e.message}`),
     );
+    this.poller.start();
+    this.timers.push(setInterval(() => void hourly(), 3_600_000));
     setTimeout(() => void hourly(), 60_000).unref();
     for (const t of this.timers) t.unref();
     this.log.log('Notifications push actives');
   }
 
   onApplicationShutdown() {
+    this.poller?.stop();
     for (const t of this.timers) clearInterval(t);
   }
 }

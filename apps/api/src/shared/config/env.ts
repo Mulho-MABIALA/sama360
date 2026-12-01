@@ -60,6 +60,8 @@ const BaseSchema = z.object({
   /** Codes envoyés au plus par numéro sur 24 h. */
   OTP_DAILY_LIMIT: z.coerce.number().int().positive().default(10),
   OUTBOX_POLL_MS: z.coerce.number().int().positive().default(1000),
+  /** Écart maximal entre deux vérifications quand il n'y a rien à faire (laisse la base s'endormir). */
+  OUTBOX_IDLE_MAX_MS: z.coerce.number().int().positive().default(600_000),
   // Fichiers : disque local en développement / sur VPS (S3 ou R2 à brancher plus tard)
   // Fichiers : local (disque) ou s3 (Cloudflare R2, AWS S3, Backblaze… tout service compatible S3)
   STORAGE_DRIVER: z.enum(['local', 's3']).default('local'),

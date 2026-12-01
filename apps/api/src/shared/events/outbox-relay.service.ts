@@ -5,6 +5,7 @@ import type IORedis from 'ioredis';
 import { env } from '../config/env';
 import { DbService } from '../db/db.service';
 import { EventRegistry } from './event-registry';
+import { AdaptivePoller } from './adaptive-poller';
 import { createRedis, DispatchJob, DOMAIN_EVENTS_QUEUE } from './queue';
 
 const BATCH_SIZE = 100;
@@ -27,6 +28,7 @@ export class OutboxRelayService implements OnApplicationShutdown {
   private redis?: IORedis;
   private queue?: Queue<DispatchJob>;
   private timer?: NodeJS.Timeout;
+  private poller?: AdaptivePoller;
   private running = false;
   private stopped = false;
 
@@ -45,16 +47,15 @@ export class OutboxRelayService implements OnApplicationShutdown {
 
   start(): void {
     this.ensureQueue();
-    const tick = async () => {
-      if (this.stopped) return;
-      try {
-        await this.relayOnce();
-      } catch (err) {
-        this.logger.error(`Relais : ${(err as Error).message}`);
-      }
-      if (!this.stopped) this.timer = setTimeout(tick, env().OUTBOX_POLL_MS);
-    };
-    void tick();
+    // Rapide quand il y a des événements, jusqu'à 10 min d'écart sinon (la base peut dormir)
+    this.poller = new AdaptivePoller(
+      'outbox',
+      () => this.relayOnce(),
+      env().OUTBOX_POLL_MS,
+      env().OUTBOX_IDLE_MAX_MS,
+      (e) => this.logger.error(`Relais : ${e.message}`),
+    );
+    this.poller.start();
     this.logger.log('Relais outbox démarré');
   }
 
@@ -114,6 +115,7 @@ export class OutboxRelayService implements OnApplicationShutdown {
   async onApplicationShutdown(): Promise<void> {
     this.stopped = true;
     if (this.timer) clearTimeout(this.timer);
+    this.poller?.stop();
     await this.queue?.close();
     this.redis?.disconnect();
   }
