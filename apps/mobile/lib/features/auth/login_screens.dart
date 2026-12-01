@@ -227,8 +227,14 @@ class OtpScreen extends ConsumerStatefulWidget {
 }
 
 /// Renvoi par le même moyen : 1 minute ; changer de moyen (WhatsApp → SMS…) : 15 secondes.
-const _resendAfter = 60;
-const _switchAfter = 15;
+/// Renvoi par le même moyen : 3 minutes (comme le serveur ; le code reste valable 5 minutes).
+const _resendAfter = 180;
+
+/// Autre moyen (WhatsApp → SMS, appel) : 1 minute.
+const _switchAfter = 60;
+
+/// « 2:45 » ou « 45 s »
+String _clock(int s) => s >= 60 ? '${s ~/ 60}:${(s % 60).toString().padLeft(2, '0')}' : '$s s';
 
 class _OtpScreenState extends ConsumerState<OtpScreen> {
   final _code = TextEditingController();
@@ -394,7 +400,7 @@ class _OtpScreenState extends ConsumerState<OtpScreen> {
                           key: const Key('otp_resend'),
                           onPressed: _wait == 0 && _sending == null ? () => _resend() : null,
                           icon: const Icon(Icons.refresh_rounded, size: 18),
-                          label: Text(_wait == 0 ? 'Renvoyer le code' : 'Renvoyer le code dans $_wait s'),
+                          label: Text(_wait == 0 ? 'Renvoyer le code' : 'Renvoyer le code dans ${_clock(_wait)}'),
                         ),
                       ],
                     ),
@@ -402,8 +408,8 @@ class _OtpScreenState extends ConsumerState<OtpScreen> {
                 ),
               ),
               if (others.isNotEmpty)
-                Transform.translate(
-                  offset: const Offset(0, -20),
+                Padding(
+                  padding: const EdgeInsets.only(top: 22, bottom: 24),
                   child: Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 18),
                     child: Column(
@@ -414,7 +420,15 @@ class _OtpScreenState extends ConsumerState<OtpScreen> {
                           textAlign: TextAlign.center,
                           style: TextStyle(fontWeight: FontWeight.w800, color: AppColors.ink),
                         ),
-                        const SizedBox(height: 10),
+                        const SizedBox(height: 4),
+                        Text(
+                          _elapsed >= _switchAfter
+                              ? 'Recevez le code par un autre moyen.'
+                              : 'Possible dans ${_clock(_switchAfter - _elapsed)}, le temps que le code arrive.',
+                          textAlign: TextAlign.center,
+                          style: TextStyle(color: AppColors.muted, fontSize: 12.5),
+                        ),
+                        const SizedBox(height: 12),
                         Row(
                           children: [
                             for (final (i, c) in others.indexed) ...[
@@ -437,11 +451,7 @@ class _OtpScreenState extends ConsumerState<OtpScreen> {
                                       : Icon(_icon(c), size: 19),
                                   label: FittedBox(
                                     fit: BoxFit.scaleDown,
-                                    child: Text(
-                                      _elapsed >= _switchAfter
-                                          ? c.action
-                                          : '${c.action} (${_switchAfter - _elapsed} s)',
-                                    ),
+                                    child: Text(c.action),
                                   ),
                                 ),
                               ),

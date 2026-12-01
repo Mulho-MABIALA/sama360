@@ -98,6 +98,7 @@ class _RemindersScreenState extends ConsumerState<RemindersScreen> {
     if (!mounted) return;
     final sent = await showModalBottomSheet<bool>(
       context: context,
+      useRootNavigator: true,
       isScrollControlled: true,
       showDragHandle: true,
       builder: (_) => ReminderComposer(item: i, business: business, channel: channel),

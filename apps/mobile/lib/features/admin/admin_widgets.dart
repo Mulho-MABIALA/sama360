@@ -85,6 +85,7 @@ class AdminShell extends ConsumerWidget {
   /// Téléphone : les rubriques qui ne tiennent pas dans la barre du bas.
   Future<void> _more(BuildContext context, int Function(AdminSection) badgeOf) => showModalBottomSheet<void>(
     context: context,
+    useRootNavigator: true,
     showDragHandle: true,
     isScrollControlled: true,
     builder: (ctx) => SafeArea(

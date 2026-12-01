@@ -132,10 +132,10 @@ void main() {
     expect(auth.channels, [OtpChannel.sms]);
     expect(find.textContaining('Envoyé par SMS au +221 78 730 87 06'), findsOneWidget);
 
-    // « Pas reçu ? » : WhatsApp ou appel, après 15 secondes
+    // « Pas reçu ? » : WhatsApp ou appel, après 1 minute
     final callBtn = find.byKey(const Key('otp_switch_call'));
     expect(tester.widget<ButtonStyleButton>(callBtn).onPressed, isNull);
-    await tester.pump(const Duration(seconds: 16));
+    await tester.pump(const Duration(seconds: 61));
     await tester.ensureVisible(callBtn);
     await tester.tap(callBtn);
     await tester.pumpAndSettle();
@@ -144,7 +144,7 @@ void main() {
     expect(find.text('Décrochez : une voix vous dicte le code.'), findsOneWidget);
     // Le SMS reste retenu pour la prochaine fois (l'appel n'est qu'un recours)
     expect(c.read(preferredOtpChannelProvider), OtpChannel.sms);
-    await tester.pump(const Duration(seconds: 61));
+    await tester.pump(const Duration(seconds: 181));
   });
 
   testWidgets('serveur de test : adresse vérifiée puis gardée', (tester) async {

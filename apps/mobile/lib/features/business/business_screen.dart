@@ -108,31 +108,30 @@ class _BusinessScreenState extends ConsumerState<BusinessScreen> {
           padding: const EdgeInsets.fromLTRB(20, 4, 20, 24),
           children: [
             if (!showForm) ...[
-              for (final b in list)
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 10),
-                  child: Card(
-                    child: ListTile(
-                      contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
-                      leading: Avatar(name: b.name, bg: AppColors.greenSoft, fg: AppColors.green),
-                      title: Text(b.name, style: const TextStyle(fontWeight: FontWeight.w800)),
-                      subtitle: Text(b.roleName),
-                      trailing: b.id == auth?.businessId
-                          ? Icon(Icons.check_circle, color: AppColors.green)
-                          : const Icon(Icons.chevron_right),
+              _MultiBusinessIntro(count: list.length),
+              const SizedBox(height: 18),
+              for (final group in [
+                (label: 'Vous travaillez dans', items: list.where((b) => b.id == auth?.businessId)),
+                (
+                  label: list.length > 2 ? 'Vos autres entreprises' : 'Votre autre entreprise',
+                  items: list.where((b) => b.id != auth?.businessId),
+                ),
+              ])
+                if (group.items.isNotEmpty) ...[
+                  _GroupLabel(group.label),
+                  for (final b in group.items)
+                    _BusinessTile(
+                      business: b,
+                      current: b.id == auth?.businessId,
                       onTap: () async {
                         await ref.read(authProvider.notifier).selectBusiness(b.id);
                         if (context.mounted) context.go('/');
                       },
                     ),
-                  ),
-                ),
-              const SizedBox(height: 8),
-              OutlinedButton.icon(
-                onPressed: () => setState(() => _creating = true),
-                icon: const Icon(Icons.add),
-                label: const Text('Créer une entreprise'),
-              ),
+                  const SizedBox(height: 8),
+                ],
+              const SizedBox(height: 6),
+              _AddBusinessCard(onCreate: () => setState(() => _creating = true)),
               const DeletedBusinessesList(),
             ] else ...[
               Text(
@@ -289,4 +288,161 @@ class _BusinessScreenState extends ConsumerState<BusinessScreen> {
       ),
     );
   }
+}
+
+/// En haut de « Mes entreprises » : ce qu'est une entreprise dans XIM et comment passer de l'une à l'autre.
+class _MultiBusinessIntro extends StatelessWidget {
+  const _MultiBusinessIntro({required this.count});
+  final int count;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    padding: const EdgeInsets.all(14),
+    decoration: BoxDecoration(color: AppColors.greenSoft, borderRadius: BorderRadius.circular(16)),
+    child: Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Icon(Icons.storefront_rounded, color: AppColors.green),
+        const SizedBox(width: 12),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                count == 1 ? 'Vous avez 1 entreprise' : 'Vous avez $count entreprises',
+                style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15),
+              ),
+              const SizedBox(height: 4),
+              Text(
+                'Chaque entreprise a sa propre caisse, son stock, ses clients, son équipe et sa boutique en ligne. '
+                'Touchez une entreprise pour travailler dessus : vous pouvez changer à tout moment.',
+                style: TextStyle(color: AppColors.muted, fontSize: 13, height: 1.35),
+              ),
+            ],
+          ),
+        ),
+      ],
+    ),
+  );
+}
+
+class _GroupLabel extends StatelessWidget {
+  const _GroupLabel(this.text);
+  final String text;
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(left: 4, bottom: 8),
+    child: Text(
+      text.toUpperCase(),
+      style: TextStyle(color: AppColors.muted, fontSize: 11.5, fontWeight: FontWeight.w800, letterSpacing: .6),
+    ),
+  );
+}
+
+class _BusinessTile extends StatelessWidget {
+  const _BusinessTile({required this.business, required this.current, required this.onTap});
+  final BusinessLink business;
+  final bool current;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final b = business;
+    final trade = tradeLabels[b.category];
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: Card(
+        shape: current
+            ? RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(16),
+                side: BorderSide(color: AppColors.green, width: 1.6),
+              )
+            : null,
+        child: ListTile(
+          contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+          leading: Avatar(name: b.name, bg: AppColors.greenSoft, fg: AppColors.green),
+          title: Text(b.name, style: const TextStyle(fontWeight: FontWeight.w800)),
+          subtitle: Text(trade == null ? b.roleName : '$trade · ${b.roleName}'),
+          trailing: current
+              ? Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                  decoration: BoxDecoration(color: AppColors.green, borderRadius: BorderRadius.circular(20)),
+                  child: const Text(
+                    'Ouverte',
+                    style: TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 12),
+                  ),
+                )
+              : Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text('Ouvrir', style: TextStyle(color: AppColors.green, fontWeight: FontWeight.w800)),
+                    Icon(Icons.chevron_right, color: AppColors.green),
+                  ],
+                ),
+          onTap: onTap,
+        ),
+      ),
+    );
+  }
+}
+
+/// Créer une autre entreprise, avec ce que ça veut dire (et quand préférer un point de vente).
+class _AddBusinessCard extends StatelessWidget {
+  const _AddBusinessCard({required this.onCreate});
+  final VoidCallback onCreate;
+
+  @override
+  Widget build(BuildContext context) => Card(
+    child: Padding(
+      padding: const EdgeInsets.all(16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(Icons.add_business_rounded, color: AppColors.green),
+              const SizedBox(width: 10),
+              const Expanded(
+                child: Text(
+                  'Vous avez une autre activité ?',
+                  style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          Text(
+            'Une deuxième boutique, un restaurant, un salon… Créez une nouvelle entreprise : '
+            'elle démarre vide, avec ses propres produits, ventes et vendeurs. '
+            'Vos entreprises restent séparées, et vous les retrouvez toutes ici.',
+            style: TextStyle(color: AppColors.muted, fontSize: 13, height: 1.35),
+          ),
+          const SizedBox(height: 12),
+          SizedBox(
+            width: double.infinity,
+            child: FilledButton.icon(
+              onPressed: onCreate,
+              icon: const Icon(Icons.add),
+              label: const Text('Créer une entreprise'),
+            ),
+          ),
+          const SizedBox(height: 10),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Icon(Icons.lightbulb_outline_rounded, size: 16, color: AppColors.muted),
+              const SizedBox(width: 6),
+              Expanded(
+                child: Text(
+                  'Même boutique dans un autre quartier, avec le même stock et les mêmes produits ? '
+                  'Ajoutez plutôt un point de vente dans « Ma boutique ».',
+                  style: TextStyle(color: AppColors.muted, fontSize: 12, height: 1.3),
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    ),
+  );
 }

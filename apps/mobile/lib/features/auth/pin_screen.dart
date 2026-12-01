@@ -645,6 +645,7 @@ Future<bool> confirmSensitive(BuildContext context, WidgetRef ref, {required Str
   if (!context.mounted) return false;
   final ok = await showModalBottomSheet<bool>(
     context: context,
+    useRootNavigator: true,
     isScrollControlled: true,
     useSafeArea: true,
     backgroundColor: Colors.transparent,

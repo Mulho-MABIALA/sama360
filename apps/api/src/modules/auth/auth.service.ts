@@ -10,9 +10,10 @@ import { normalizePhone } from '../../shared/phone';
 import { generateOtp, generateRefreshToken, hmac, safeEqualHex } from './crypto';
 import { OTP_SENDER, OtpChannel, OtpSender } from './otp-sender';
 
-const RESEND_DELAY_MS = 60_000;
+/** Renvoyer un code par le même moyen : 3 minutes (le code reste valable 5 minutes). */
+const RESEND_DELAY_MS = 180_000;
 /** Changer de moyen (WhatsApp → SMS…) : possible plus vite qu'un simple renvoi. */
-const SWITCH_DELAY_MS = 15_000;
+const SWITCH_DELAY_MS = 60_000;
 
 const CHANNEL_LABEL: Record<OtpChannel, string> = { sms: 'le SMS', whatsapp: 'le message WhatsApp', call: 'l’appel' };
 
@@ -68,8 +69,8 @@ export class AuthService {
       throw new AppError(
         'OTP_TOO_SOON',
         wait === RESEND_DELAY_MS
-          ? 'Patientez une minute avant de redemander un code'
-          : 'Patientez quelques secondes avant de changer de moyen',
+          ? 'Patientez 3 minutes avant de redemander un code'
+          : 'Patientez une minute avant de changer de moyen',
         429,
       );
     }

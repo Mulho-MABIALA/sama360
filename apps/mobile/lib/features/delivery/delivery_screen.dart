@@ -59,6 +59,7 @@ Future<Courier?> pickCourier(BuildContext context, WidgetRef ref) async {
   if (!context.mounted) return null;
   return showModalBottomSheet<Courier>(
     context: context,
+    useRootNavigator: true,
     showDragHandle: true,
     builder: (ctx) => SafeArea(
       child: Column(
@@ -262,6 +263,7 @@ class _DeliveriesScreenState extends ConsumerState<DeliveriesScreen> {
         d.status == DeliveryStatus.pending || d.status == DeliveryStatus.failed || d.status == DeliveryStatus.assigned;
     final choice = await showModalBottomSheet<String>(
       context: context,
+      useRootNavigator: true,
       isScrollControlled: true,
       showDragHandle: true,
       builder: (ctx) => SafeArea(

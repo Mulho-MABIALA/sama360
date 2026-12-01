@@ -224,9 +224,18 @@ void main() {
   testWidgets('78_code_connexion', (tester) async {
     phoneSize(tester);
     final (c, _) = await pumpSama(tester, auth: _SignedOut.new, location: '/login');
-    c.read(routerProvider).push('/otp', extra: '+221787308706');
+    c.read(routerProvider).push(
+      '/otp',
+      extra: const OtpTarget(
+        '+221787308706',
+        channel: OtpChannel.whatsapp,
+        channels: [OtpChannel.whatsapp, OtpChannel.sms, OtpChannel.call],
+      ),
+    );
     await tester.pump(const Duration(seconds: 1));
+    await tester.pump(const Duration(seconds: 15));
     await _shot(tester, '78_code_connexion');
+    await tester.pump(const Duration(seconds: 181)); // fin du compte à rebours
   });
   testWidgets('79_demarrage', (tester) async {
     phoneSize(tester);

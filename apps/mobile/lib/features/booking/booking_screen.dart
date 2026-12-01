@@ -218,6 +218,7 @@ class _BookingScreenState extends ConsumerState<BookingScreen> {
     final canBook = ref.can('sales:create');
     final choice = await showModalBottomSheet<String>(
       context: context,
+      useRootNavigator: true,
       showDragHandle: true,
       builder: (ctx) => SafeArea(
         child: Column(

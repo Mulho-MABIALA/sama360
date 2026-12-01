@@ -109,6 +109,7 @@ class _DocumentsScreenState extends ConsumerState<DocumentsScreen> {
   Future<void> _add() async {
     final source = await showModalBottomSheet<DocSource>(
       context: context,
+      useRootNavigator: true,
       showDragHandle: true,
       builder: (ctx) => SafeArea(
         child: Column(

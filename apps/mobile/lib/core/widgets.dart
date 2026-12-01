@@ -80,6 +80,7 @@ class ProLockPanel extends StatelessWidget {
 Future<void> showProOffer(BuildContext context, {required String message, String? feature}) =>
     showModalBottomSheet<void>(
       context: context,
+      useRootNavigator: true,
       showDragHandle: true,
       builder: (sheet) => SafeArea(
         child: Padding(

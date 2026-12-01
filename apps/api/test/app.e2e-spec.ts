@@ -168,19 +168,19 @@ describe('Socle XIM (e2e)', () => {
       const phone = '+221760001234';
       expect((await http.post('/v1/auth/otp/request').send({ phone }).expect(200)).body.channel).toBe('whatsapp');
       await http.post('/v1/auth/otp/request').send({ phone, channel: 'fax' }).expect(422);
-      // Pas reçu sur WhatsApp : SMS après 15 s (pas une minute)
+      // Pas reçu sur WhatsApp : SMS après 1 minute (pas 3)
       const tooSoon = await http.post('/v1/auth/otp/request').send({ phone, channel: 'sms' }).expect(429);
       expect(tooSoon.body.error.message).toContain('changer de moyen');
       await dbs.db.execute(
-        sql`UPDATE core.otp_codes SET created_at = now() - interval '16 seconds' WHERE phone = ${phone}`,
+        sql`UPDATE core.otp_codes SET created_at = now() - interval '61 seconds' WHERE phone = ${phone}`,
       );
       expect((await http.post('/v1/auth/otp/request').send({ phone, channel: 'sms' }).expect(200)).body.channel).toBe(
         'sms',
       );
       expect(otp.channelOf.get(phone)).toBe('sms');
-      // Même moyen : toujours une minute
+      // Même moyen : toujours 3 minutes
       await dbs.db.execute(
-        sql`UPDATE core.otp_codes SET created_at = now() - interval '16 seconds' WHERE phone = ${phone}`,
+        sql`UPDATE core.otp_codes SET created_at = now() - interval '61 seconds' WHERE phone = ${phone}`,
       );
       await http.post('/v1/auth/otp/request').send({ phone, channel: 'sms' }).expect(429);
       await http.post('/v1/auth/otp/request').send({ phone, channel: 'call' }).expect(200);
@@ -4376,7 +4376,7 @@ describe('Socle XIM (e2e)', () => {
 
       // Reconnexion dans les 30 jours : compte et boutique reviennent
       await dbs.db.execute(
-        sql`UPDATE core.otp_codes SET created_at = now() - interval '2 minutes' WHERE phone = ${phone}`,
+        sql`UPDATE core.otp_codes SET created_at = now() - interval '4 minutes' WHERE phone = ${phone}`,
       );
       await http.post('/v1/auth/otp/request').send({ phone }).expect(200);
       const back = (
@@ -4402,7 +4402,7 @@ describe('Socle XIM (e2e)', () => {
       ).rows[0];
       expect(anon).toMatchObject({ phone: `deleted:${back.user.id}`, full_name: null, status: 'deleted' });
       await dbs.db.execute(
-        sql`UPDATE core.otp_codes SET created_at = now() - interval '2 minutes' WHERE phone = ${phone}`,
+        sql`UPDATE core.otp_codes SET created_at = now() - interval '4 minutes' WHERE phone = ${phone}`,
       );
       const fresh = await login(phone);
       expect(fresh.isNewUser).toBe(true);
@@ -4879,7 +4879,7 @@ describe('Socle XIM (e2e)', () => {
       ).body.business.id;
       // Nouveau code (le renvoi est limité à un par minute : on vieillit le précédent)
       await dbs.db.execute(
-        sql`UPDATE core.otp_codes SET created_at = now() - interval '2 minutes' WHERE phone = '+221770070001'`,
+        sql`UPDATE core.otp_codes SET created_at = now() - interval '4 minutes' WHERE phone = '+221770070001'`,
       );
       await http.post('/v1/auth/otp/request').send({ phone: '+221770070001' }).expect(200);
       const code = otp.sent.get('+221770070001')!;

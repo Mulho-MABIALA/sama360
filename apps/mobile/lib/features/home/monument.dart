@@ -129,9 +129,11 @@ class MonumentChip extends ConsumerWidget {
 
 Future<void> showMonumentCredits(BuildContext context, Monument m, {String? greeting}) => showModalBottomSheet<void>(
   context: context,
+  useRootNavigator: true, // au-dessus de la barre de navigation flottante
+  isScrollControlled: true,
   showDragHandle: true,
   builder: (context) => SafeArea(
-    child: Padding(
+    child: SingleChildScrollView(
       padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
       child: Column(
         mainAxisSize: MainAxisSize.min,
