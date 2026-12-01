@@ -356,7 +356,7 @@ class _LinkCard extends ConsumerWidget {
                     padding: const EdgeInsets.symmetric(horizontal: 12),
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                     elevation: 3,
-                    textStyle: const TextStyle(fontWeight: FontWeight.w800, fontSize: 13),
+                    textStyle: const TextStyle(fontFamily: 'Roboto', fontWeight: FontWeight.w800, fontSize: 13),
                   ),
                   onPressed: () => context.push('/shop/settings'),
                   icon: const Icon(Icons.edit_rounded, size: 17),

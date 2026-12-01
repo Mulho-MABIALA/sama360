@@ -924,7 +924,7 @@ class ShareAction extends StatelessWidget {
           minimumSize: const Size(0, 38),
           padding: const EdgeInsets.symmetric(horizontal: 12),
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-          textStyle: const TextStyle(fontWeight: FontWeight.w800, fontSize: 13.5),
+          textStyle: const TextStyle(fontFamily: 'Roboto', fontWeight: FontWeight.w800, fontSize: 13.5),
         ),
         onPressed: busy ? null : onPressed,
         icon: busy

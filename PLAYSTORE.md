@@ -1,54 +1,76 @@
-# Publier Sama360 sur le Play Store
+# Publier XIM sur le Play Store
 
-Tout ce qu'il faut, dans l'ordre : la clé de signature, le fichier à envoyer, la fiche
-et les questionnaires de la Play Console. Les visuels (icône, bannière, captures) sont
-prêts dans `apps/mobile/store/playstore/` (refaits avec
-`apps/mobile/test/store_screenshots_test.dart`).
+Tout ce qu'il faut, dans l'ordre : le compte Play Console, la clé de signature, le fichier à
+envoyer, la fiche et les questionnaires. Les visuels (icône, bannière, 8 captures) sont prêts dans
+`apps/mobile/store/playstore/` ; pour les refaire après un changement d'écran :
+
+```bash
+cd apps/mobile
+SAMA_SCREENSHOTS=1 flutter test test/store_screenshots_test.dart --update-goldens
+python3 store/compose_store.py
+```
 
 ---
+
+## 0. Le compte développeur (une seule fois)
+
+play.google.com/console → créer un compte **personnel** : **25 $ une seule fois**, pièce
+d'identité et numéro de téléphone vérifiés par Google (quelques jours).
+
+Pour un compte personnel récent, Google exige avant la mise en ligne publique un **test fermé
+avec au moins 12 testeurs inscrits pendant 14 jours d'affilée** (voir l'étape 6). Le compte
+« organisation » n'a pas cette obligation mais demande un numéro D-U-N-S pour Zolaa Tech
+(jusqu'à 30 jours d'attente) : le compte personnel est le plus simple pour commencer.
 
 ## 1. La clé de signature (une seule fois, sur le PC)
 
 La clé « upload » signe chaque version envoyée à Google. **Si elle est perdue, on ne peut
 plus mettre l'app à jour** (sauf démarche auprès de Google) : la garder en lieu sûr,
-avec ses mots de passe, hors du dépôt git (sauvegarde sur clé USB et dans un coffre de mots de passe).
+avec son mot de passe, hors du dépôt git (copie sur clé USB + mot de passe dans un coffre).
 
-Dans PowerShell (le `keytool` d'Android Studio) :
+Dans PowerShell (le `keytool` d'Android Studio, peu gourmand en mémoire) :
 
 ```powershell
 & "C:\Program Files\Android\Android Studio\jbr\bin\keytool.exe" -genkeypair -v `
-  -keystore "$env:USERPROFILE\sama360-upload.jks" -storetype JKS `
+  -keystore "$env:USERPROFILE\xim-upload.jks" -storetype JKS `
   -keyalg RSA -keysize 2048 -validity 10000 -alias upload
 ```
 
 Il demande un mot de passe (deux fois), puis nom, organisation (Zolaa Tech), ville, pays (SN).
+Utiliser **le même mot de passe** pour la clé si on le redemande.
 
-Créer ensuite `apps/mobile/android/key.properties` (déjà ignoré par git) :
+## 2. Construire le fichier à envoyer (.aab) — sur GitHub
 
-```properties
-storePassword=LE_MOT_DE_PASSE
-keyPassword=LE_MOT_DE_PASSE
-keyAlias=upload
-storeFile=C:/Users/HP/sama360-upload.jks
-```
+Le PC n'a pas assez de mémoire pour construire la version Play Store : GitHub le fait
+(workflow `.github/workflows/android-release.yml`).
 
-(barres obliques `/` dans le chemin, même sous Windows).
-
-## 2. Construire le fichier à envoyer (.aab)
-
-À chaque nouvelle version, augmenter d'abord la version dans `apps/mobile/pubspec.yaml` :
-`version: 1.0.0+1` → `1.0.1+2` (le nombre après `+` doit toujours augmenter).
+**Une seule fois**, transformer la clé en texte pour GitHub (PowerShell) :
 
 ```powershell
-cd C:\sama360\apps\mobile
-$env:SAMA_STORE = "true"     # version Play Store : HTTPS seulement
-flutter build appbundle --release
+[Convert]::ToBase64String([IO.File]::ReadAllBytes("$env:USERPROFILE\xim-upload.jks")) | Set-Clipboard
 ```
 
-Le fichier : `apps/mobile/build/app/outputs/bundle/release/app-release.aab`.
-Pour les notifications push, `apps/mobile/android/app/google-services.json` doit être présent
-(téléchargé depuis Firebase, jamais dans git). Identifiant de l'app : **`tech.zolaa.xim`** (définitif
-une fois publiée) ; l'app Android déclarée dans Firebase doit porter ce même identifiant.
+(le texte est copié dans le presse-papiers), puis dans GitHub → **Settings → Secrets and
+variables → Actions → New repository secret** :
+
+| Secret | Valeur |
+|---|---|
+| `ANDROID_KEYSTORE_BASE64` | coller le texte copié |
+| `ANDROID_KEYSTORE_PASSWORD` | le mot de passe de la clé |
+| `ANDROID_KEY_ALIAS` | `upload` (facultatif, c'est la valeur par défaut) |
+| `GOOGLE_SERVICES_JSON` | tout le contenu de `apps/mobile/android/app/google-services.json` (notifications push) |
+| `SENTRY_DSN_APP` | le DSN du projet Sentry `xim-app` (rapports de plantage) |
+
+**À chaque version** : changer la version dans `apps/mobile/pubspec.yaml` si on veut
+(`version: 1.0.0+1` → `1.0.1+1` ; le nombre après `+` est ignoré, GitHub le calcule et
+l'augmente à chaque construction), pousser, puis **Actions → « Version Play Store » → Run
+workflow**. Après 10 minutes environ, télécharger `xim-play-store-N` en bas de la page du
+lancement : il contient `app-release.aab`.
+
+Identifiant de l'app : **`tech.zolaa.xim`** (définitif une fois publiée).
+
+> Construire sur le PC reste possible (avec `apps/mobile/android/key.properties`, ignoré par
+> git) : `$env:SAMA_STORE="true"; flutter build appbundle --release --dart-define=STORE=true`.
 
 ## 3. Créer l'app dans la Play Console
 
@@ -56,7 +78,7 @@ play.google.com/console → **Créer une application** :
 
 | Champ | Valeur |
 |---|---|
-| Nom | Sama360 |
+| Nom | XIM |
 | Langue par défaut | Français (France) – fr-FR |
 | Application ou jeu | Application |
 | Gratuite ou payante | Gratuite (l'abonnement Pro se paie hors de l'app, sur le web) |
@@ -67,14 +89,14 @@ la clé de diffusion, nous gardons seulement la clé upload.
 ## 4. Fiche du Play Store
 
 **Nom** (30 caractères max) :
-> Sama360 : caisse et boutique
+> XIM : caisse, stock et boutique
 
 **Description courte** (80 caractères max) :
 > Caisse, stock, crédits clients et boutique en ligne pour les commerçants.
 
 **Description complète** :
 
-> Sama360, c'est votre boutique dans la poche : vendez, suivez votre stock et vos crédits,
+> XIM, c'est votre boutique dans la poche : vendez, suivez votre stock et vos crédits,
 > et vendez en ligne, depuis votre téléphone.
 >
 > 💰 UNE CAISSE RAPIDE
@@ -114,7 +136,7 @@ la clé de diffusion, nous gardons seulement la clé upload.
 > • Invitez vos vendeurs avec leur rôle : chacun voit ce qu'il doit voir.
 > • Code PIN et empreinte pour les actions sensibles.
 >
-> Gratuit pour commencer. Sama360 Pro débloque la boutique en ligne, les vendeurs,
+> Gratuit pour commencer. XIM Pro débloque la boutique en ligne, les vendeurs,
 > les livraisons et l'assistant.
 > Pour le Sénégal, la Côte d'Ivoire et le Congo.
 
@@ -168,9 +190,10 @@ Catégorie « Utilitaires, productivité, communication… » : répondre non à
 | Infos financières | Historique des ventes, achats, dépenses de la boutique | Fonctionnement de l'app | Oui |
 | Contacts | Noms et téléphones des clients saisis par le commerçant | Fonctionnement (crédits, reçus) | Non |
 | Identifiants de l'appareil | Jeton de notifications | Notifications | Non |
+| Infos et performances de l'app | Rapports de plantage (Sentry), sans numéros de téléphone | Corriger les bugs | Non |
 
 Partage : aux prestataires techniques seulement (hébergement Render et Neon, stockage des
-fichiers, envoi des SMS, Firebase pour les notifications), pour faire fonctionner le service.
+fichiers, envoi des SMS, Firebase pour les notifications, Sentry pour les plantages), pour faire fonctionner le service.
 
 ### Autorisations demandées par l'app
 - **Appareil photo** : scanner les codes-barres, photographier les produits et les factures.
@@ -179,9 +202,16 @@ fichiers, envoi des SMS, Firebase pour les notifications), pour faire fonctionne
 
 ## 6. Envoyer la première version
 
-1. **Tests > Test interne** : créer une version, envoyer `app-release.aab`, ajouter sa propre
-   adresse Gmail comme testeur, installer depuis le lien.
-2. Pour un compte développeur personnel créé récemment, Google exige un **test fermé** avec au
-   moins 12 testeurs pendant 14 jours avant la production : inviter des commerçants de confiance.
-3. **Production** : créer la version, notes de version (« Première version de Sama360 »),
-   pays : Sénégal, Côte d'Ivoire, Congo (et autres au choix), envoyer pour examen.
+1. **Tester et publier → Tests → Test interne** : créer une version, envoyer `app-release.aab`,
+   s'ajouter comme testeur (son adresse Gmail), installer depuis le lien d'inscription.
+   Pas d'examen Google ici : c'est pour vérifier que tout marche.
+2. **Test fermé** (obligatoire pour un compte personnel récent) : créer une liste d'au moins
+   **12 testeurs** (adresses Gmail, en prévoir 15 à 20 car certains se désinscrivent), envoyer la
+   même version, partager le lien. Chaque testeur clique « Devenir testeur » puis installe l'app.
+   Ils doivent **rester inscrits 14 jours d'affilée** : si on tombe sous 12, le compteur repart.
+   Bons testeurs : commerçants de confiance, amis, famille, camarades de l'ISI. Leur demander
+   d'ouvrir l'app de temps en temps et de laisser un avis dans le Play Store (privé pendant le test).
+3. Après 14 jours : **Tableau de bord → Demander l'accès à la production**, répondre aux questions
+   (comment le test s'est passé, ce qui a été corrigé, à qui s'adresse l'app).
+4. **Production** : créer la version, notes de version (« Première version de XIM »),
+   pays : Sénégal, Côte d'Ivoire, Congo (et autres au choix), envoyer pour examen (1 à 7 jours).
