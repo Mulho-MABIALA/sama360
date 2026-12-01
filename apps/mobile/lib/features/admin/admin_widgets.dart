@@ -200,6 +200,8 @@ class AdminShell extends ConsumerWidget {
               child: body,
             ),
           ),
+          // Pied de page fixé en bas (bureau ; sur téléphone, la barre d'onglets occupe le bas)
+          if (wide) const AdminFooter(),
         ],
       ),
     );
@@ -819,42 +821,38 @@ class _AdminClockState extends ConsumerState<AdminClock> {
   }
 }
 
-/// Pied de page des écrans du back office.
+/// Pied de page du back office, fixé en bas de l'écran (bureau).
 class AdminFooter extends StatelessWidget {
-  const AdminFooter({super.key, this.updatedAt});
-  final DateTime? updatedAt;
+  const AdminFooter({super.key});
 
   @override
   Widget build(BuildContext context) {
     final style = TextStyle(color: AppColors.muted, fontSize: 12);
-    final dot = Text('  ·  ', style: style);
-    return Padding(
+    return Container(
       key: const Key('admin_footer'),
-      padding: const EdgeInsets.only(top: 28),
-      child: Column(
+      height: 40,
+      padding: const EdgeInsets.symmetric(horizontal: 28),
+      decoration: BoxDecoration(
+        color: Colors.white.withValues(alpha: 0.55),
+        border: Border(top: BorderSide(color: AppColors.muted.withValues(alpha: 0.16))),
+      ),
+      child: Row(
         children: [
-          Divider(color: AppColors.muted.withValues(alpha: 0.18), height: 1),
-          const SizedBox(height: 14),
-          Wrap(
-            alignment: WrapAlignment.center,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            runSpacing: 4,
-            children: [
-              const SamaLogo(size: 13),
-              const SizedBox(width: 6),
-              Text('Back office · v$adminAppVersion', style: style),
-              dot,
-              Icon(Icons.verified_user_rounded, size: 13, color: AppColors.muted),
-              const SizedBox(width: 4),
-              Text('Actions de l’équipe enregistrées', style: style),
-              if (updatedAt != null) ...[
-                dot,
-                Text('Mis à jour à ${DateFormat('HH:mm', 'fr').format(updatedAt!.toLocal())}', style: style),
-              ],
-            ],
+          const SamaLogo(size: 13),
+          const SizedBox(width: 6),
+          Text('Back office · v$adminAppVersion', style: style),
+          const SizedBox(width: 14),
+          Icon(Icons.verified_user_rounded, size: 13, color: AppColors.muted),
+          const SizedBox(width: 4),
+          Expanded(
+            child: Text(
+              'Actions de l’équipe enregistrées',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: style,
+            ),
           ),
-          const SizedBox(height: 6),
-          Text('© ${DateTime.now().year} XIM · Zolaa Tech, Dakar', style: style.copyWith(fontSize: 11.5)),
+          Text('© ${DateTime.now().year} XIM · Zolaa Tech, Dakar', style: style),
         ],
       ),
     );

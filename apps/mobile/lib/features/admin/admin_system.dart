@@ -137,7 +137,6 @@ class AdminSystemScreen extends ConsumerWidget {
                   style: TextStyle(color: AppColors.muted, fontSize: 12),
                 ),
               ),
-              const AdminFooter(),
             ],
           );
         },

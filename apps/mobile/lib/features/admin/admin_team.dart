@@ -173,7 +173,6 @@ class _AdminTeamScreenState extends ConsumerState<AdminTeamScreen> {
               ),
             ),
           ),
-          const AdminFooter(),
         ],
       ),
     );

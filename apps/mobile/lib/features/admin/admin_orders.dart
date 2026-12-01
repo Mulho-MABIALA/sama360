@@ -157,7 +157,6 @@ class _AdminOrdersScreenState extends ConsumerState<AdminOrdersScreen> {
                         ),
                       ),
                     ),
-                  const AdminFooter(),
                 ],
               ),
             ),

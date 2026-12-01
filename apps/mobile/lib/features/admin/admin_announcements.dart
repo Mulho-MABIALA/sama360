@@ -179,7 +179,6 @@ class _AdminAnnouncementsScreenState extends ConsumerState<AdminAnnouncementsScr
             const SizedBox(height: 14),
             list,
           ],
-          const AdminFooter(),
         ],
       ),
     );

@@ -223,7 +223,6 @@ class _AdminActivityScreenState extends ConsumerState<AdminActivityScreen> {
                             padding: const EdgeInsets.all(40),
                             child: Center(child: Text('Rien pour l’instant', style: TextStyle(color: AppColors.muted))),
                           ),
-                        const AdminFooter(),
                       ],
                     ),
                   ),

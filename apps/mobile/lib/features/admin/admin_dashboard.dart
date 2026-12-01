@@ -188,7 +188,6 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
                   _Latest(o: o),
                 ],
               ),
-              const AdminFooter(),
             ],
           ),
         ),

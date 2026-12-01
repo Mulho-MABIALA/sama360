@@ -256,7 +256,6 @@ class AdminFinancesScreen extends ConsumerWidget {
                 )
               else
                 for (final c in cards) Padding(padding: const EdgeInsets.only(bottom: 14), child: c),
-              const AdminFooter(),
             ],
           );
         },
