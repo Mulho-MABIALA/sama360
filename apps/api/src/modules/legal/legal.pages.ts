@@ -177,6 +177,7 @@ export function privacyPage(): string {
 <tr><td>Cloudflare</td><td>Stockage des logos, photos et documents</td></tr>
 <tr><td>Twilio</td><td>Envoi des codes de connexion par SMS, appel ou WhatsApp</td></tr>
 <tr><td>Google Firebase</td><td>Envoi des notifications sur votre téléphone</td></tr>
+<tr><td>Sentry</td><td>Rapports de plantage pour corriger les bugs, numéros de téléphone masqués (Europe)</td></tr>
 <tr><td>Chariow</td><td>Paiement en ligne de XIM Pro</td></tr>
 <tr><td>Anthropic</td><td>Assistant et lecture des factures photographiées, seulement quand vous les utilisez</td></tr>
 </table>
