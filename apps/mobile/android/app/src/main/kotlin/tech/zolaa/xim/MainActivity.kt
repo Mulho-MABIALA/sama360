@@ -1,4 +1,4 @@
-package tech.zolaa.sama360
+package tech.zolaa.xim
 
 import io.flutter.embedding.android.FlutterFragmentActivity
 

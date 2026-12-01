@@ -22,7 +22,7 @@ if (keystorePropertiesFile.exists()) {
 }
 
 android {
-    namespace = "tech.zolaa.sama360"
+    namespace = "tech.zolaa.xim"
     compileSdk = flutter.compileSdkVersion
     ndkVersion = flutter.ndkVersion
 
@@ -33,7 +33,7 @@ android {
 
     defaultConfig {
         // Identifiant Play Store : ne change plus jamais après la première publication.
-        applicationId = "tech.zolaa.sama360"
+        applicationId = "tech.zolaa.xim"
         // You can update the following values to match your application needs.
         // For more information, see: https://flutter.dev/to/review-gradle-config.
         minSdk = flutter.minSdkVersion

@@ -47,7 +47,8 @@ flutter build appbundle --release
 
 Le fichier : `apps/mobile/build/app/outputs/bundle/release/app-release.aab`.
 Pour les notifications push, `apps/mobile/android/app/google-services.json` doit être présent
-(téléchargé depuis Firebase, jamais dans git).
+(téléchargé depuis Firebase, jamais dans git). Identifiant de l'app : **`tech.zolaa.xim`** (définitif
+une fois publiée) ; l'app Android déclarée dans Firebase doit porter ce même identifiant.
 
 ## 3. Créer l'app dans la Play Console
 
