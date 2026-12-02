@@ -750,51 +750,132 @@ class _ProfileSetupScreenState extends ConsumerState<ProfileSetupScreen> {
                   ),
                 ),
               ),
-              // Ce qui attend le commerçant : remplit le bas de l'écran avec du concret
-              Padding(
-                padding: const EdgeInsets.fromLTRB(26, 0, 26, 32),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'Ensuite, en 1 minute',
-                      style: TextStyle(color: AppColors.muted, fontWeight: FontWeight.w800, fontSize: 13),
-                    ),
-                    const SizedBox(height: 10),
-                    for (final (icon, text) in const [
-                      (Icons.storefront_rounded, 'Vous créez votre boutique et choisissez votre métier'),
-                      (Icons.point_of_sale_rounded, 'Vous ajoutez vos produits et faites votre première vente'),
-                      (Icons.workspace_premium_rounded, 'XIM Pro offert pendant 15 jours'),
-                    ])
-                      Padding(
-                        padding: const EdgeInsets.only(bottom: 10),
-                        child: Row(
-                          children: [
-                            Container(
-                              width: 34,
-                              height: 34,
-                              decoration: BoxDecoration(
-                                color: AppColors.green.withValues(alpha: 0.12),
-                                borderRadius: BorderRadius.circular(11),
-                              ),
-                              child: Icon(icon, size: 19, color: AppColors.green),
-                            ),
-                            const SizedBox(width: 12),
-                            Expanded(
-                              child: Text(text, style: const TextStyle(fontWeight: FontWeight.w600)),
-                            ),
-                          ],
-                        ),
-                      ),
-                  ],
-                ),
-              ),
+              // Ce qui attend le commerçant : les 3 étapes, numérotées, dans une carte comme celle du dessus.
+              // (La carte du nom est décalée de 16 vers le bas : on laisse cet espace en plus.)
+              const Padding(padding: EdgeInsets.fromLTRB(18, 16 + 20, 18, 32), child: _NextSteps()),
             ],
           ),
         ),
       ),
     );
   }
+}
+
+/// « En 1 minute » : l'étape en cours (le nom) puis les suivantes, reliées par un trait.
+class _NextSteps extends StatelessWidget {
+  const _NextSteps();
+
+  static const _steps = [
+    ('Votre nom', 'Maintenant, sur cet écran'),
+    ('Votre boutique', 'Son nom et votre métier'),
+    ('Vos produits', 'Ajoutez-les, puis faites votre première vente'),
+  ];
+
+  @override
+  Widget build(BuildContext context) => Glass(
+    radius: 24,
+    padding: const EdgeInsets.fromLTRB(18, 16, 18, 18),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            Icon(Icons.timer_outlined, size: 18, color: AppColors.green),
+            const SizedBox(width: 8),
+            const Text(
+              'Votre boutique prête en 1 minute',
+              style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15.5),
+            ),
+          ],
+        ),
+        const SizedBox(height: 14),
+        for (final (i, (title, line)) in _steps.indexed)
+          IntrinsicHeight(
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                // Numéro dans un rond, et le trait qui le relie à l'étape suivante
+                SizedBox(
+                  width: 30,
+                  child: Column(
+                    children: [
+                      Container(
+                        width: 30,
+                        height: 30,
+                        alignment: Alignment.center,
+                        // L'étape en cours (le nom) : rond plein ; les suivantes : rond clair
+                        decoration: BoxDecoration(
+                          color: i == 0 ? AppColors.green : AppColors.green.withValues(alpha: 0.14),
+                          shape: BoxShape.circle,
+                        ),
+                        child: Text(
+                          '${i + 1}',
+                          style: TextStyle(
+                            color: i == 0 ? AppColors.onGreen : AppColors.green,
+                            fontWeight: FontWeight.w900,
+                            fontSize: 14,
+                          ),
+                        ),
+                      ),
+                      if (i < _steps.length - 1)
+                        Expanded(
+                          child: Container(
+                            width: 2,
+                            margin: const EdgeInsets.symmetric(vertical: 4),
+                            color: AppColors.green.withValues(alpha: 0.25),
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Padding(
+                    padding: const EdgeInsets.only(top: 4, bottom: 16),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(title, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15)),
+                        const SizedBox(height: 2),
+                        Text(line, style: TextStyle(color: AppColors.muted, fontSize: 13)),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        // Le cadeau à l'arrivée
+        Container(
+          padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
+          decoration: BoxDecoration(
+            color: AppColors.orange.withValues(alpha: 0.12),
+            borderRadius: BorderRadius.circular(16),
+          ),
+          child: Row(
+            children: [
+              Icon(Icons.card_giftcard_rounded, size: 22, color: AppColors.orange),
+              const SizedBox(width: 10),
+              const Expanded(
+                child: Text.rich(
+                  TextSpan(
+                    children: [
+                      TextSpan(
+                        text: 'XIM Pro offert ',
+                        style: TextStyle(fontWeight: FontWeight.w800),
+                      ),
+                      TextSpan(text: 'pendant 15 jours pour tout essayer'),
+                    ],
+                  ),
+                  style: TextStyle(fontSize: 13.5),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
+    ),
+  );
 }
 
 /// Réglage du serveur visible tant que l'app n'est pas publiée sur les stores

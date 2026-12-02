@@ -5,9 +5,16 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'package:sama360/core/models.dart';
 import 'package:sama360/features/auth/auth_controller.dart';
 
 import 'helpers.dart';
+
+class _NoName extends AuthController {
+  @override
+  Future<AuthState> build() async =>
+      const AuthState(me: Me(id: 'u1', phone: '+221771234567', fullName: null, createdAt: null, businesses: []));
+}
 
 class _SignedOut extends AuthController {
   @override
@@ -58,6 +65,17 @@ void main() {
       });
       await tester.pumpAndSettle();
       await expectLater(find.byType(MaterialApp), matchesGoldenFile('screenshots/responsive/connexion_${z.key}.png'));
+    });
+  }
+  for (final z in sizes.entries) {
+    if (only != null && !only.split(',').contains('nom')) break;
+    testWidgets('nom_${z.key}', (tester) async {
+      tester.view.physicalSize = z.value;
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await pumpSama(tester, auth: _NoName.new, location: '/profile');
+      await tester.pumpAndSettle();
+      await expectLater(find.byType(MaterialApp), matchesGoldenFile('screenshots/responsive/nom_${z.key}.png'));
     });
   }
   for (final s in screens.entries) {
