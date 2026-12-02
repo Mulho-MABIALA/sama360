@@ -327,6 +327,47 @@ abstract final class AppTheme {
         extendedTextStyle: text.labelLarge?.copyWith(fontWeight: FontWeight.w800),
       ),
       snackBarTheme: const SnackBarThemeData(behavior: SnackBarBehavior.floating),
+      // Passage d'un écran à l'autre : fondu et léger glissement, le même partout (iPhone : geste retour gardé)
+      pageTransitionsTheme: const PageTransitionsTheme(
+        builders: {
+          TargetPlatform.android: SmoothPageTransitionsBuilder(),
+          TargetPlatform.fuchsia: SmoothPageTransitionsBuilder(),
+          TargetPlatform.windows: SmoothPageTransitionsBuilder(),
+          TargetPlatform.linux: SmoothPageTransitionsBuilder(),
+          TargetPlatform.macOS: SmoothPageTransitionsBuilder(),
+          // iPhone : transition d'Apple par défaut (geste de retour)
+        },
+      ),
+    );
+  }
+}
+
+/// Transition des écrans : fondu et léger glissement venant de la droite, sans zoom ni ombre.
+/// Peu coûteuse (l'écran du dessous ne bouge pas) : elle reste fluide même avec les fonds en verre.
+class SmoothPageTransitionsBuilder extends PageTransitionsBuilder {
+  const SmoothPageTransitionsBuilder();
+
+  @override
+  Duration get transitionDuration => const Duration(milliseconds: 260);
+
+  @override
+  Duration get reverseTransitionDuration => const Duration(milliseconds: 200);
+
+  @override
+  Widget buildTransitions<T>(
+    PageRoute<T> route,
+    BuildContext context,
+    Animation<double> animation,
+    Animation<double> secondaryAnimation,
+    Widget child,
+  ) {
+    final curved = CurvedAnimation(parent: animation, curve: Curves.easeOutCubic, reverseCurve: Curves.easeInCubic);
+    return FadeTransition(
+      opacity: curved,
+      child: SlideTransition(
+        position: Tween(begin: const Offset(0.05, 0), end: Offset.zero).animate(curved),
+        child: RepaintBoundary(child: child),
+      ),
     );
   }
 }

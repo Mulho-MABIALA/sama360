@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -461,6 +462,63 @@ class SellButton extends ConsumerWidget {
 /// Démarrage : chargement de la session, ou erreur réseau avec « Réessayer ».
 /// Démarrage : logo et nom XIM sur fond vert, au moins [splashMinimum] (voir splashRedirect).
 /// Si le serveur ne répond pas, on propose de réessayer.
+/// Barre de l'écran de démarrage : elle avance pendant la durée minimale de l'écran, puis attend
+/// le serveur (« Connexion… ») s'il n'a pas encore répondu.
+class SplashProgress extends StatefulWidget {
+  const SplashProgress({super.key, required this.waiting});
+
+  /// L'écran minimum est passé mais la session n'est pas encore prête.
+  final bool waiting;
+
+  @override
+  State<SplashProgress> createState() => _SplashProgressState();
+}
+
+class _SplashProgressState extends State<SplashProgress> with SingleTickerProviderStateMixin {
+  // Sur le web, la page a déjà rempli la barre jusqu'à 60 % (téléchargement de l'app)
+  static const _start = kIsWeb ? 0.6 : 0.08;
+  late final _c = AnimationController(vsync: this, duration: splashMinimum)..forward();
+  late final _value = Tween(begin: _start, end: 0.94).chain(CurveTween(curve: Curves.easeOutCubic)).animate(_c);
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(bottom: 24),
+    child: Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        SizedBox(
+          width: 180,
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(3),
+            child: AnimatedBuilder(
+              animation: _value,
+              builder: (_, _) => LinearProgressIndicator(
+                key: const Key('splash_progress'),
+                // Toujours en attente du serveur après la durée minimale : la barre continue de bouger
+                value: widget.waiting && _c.isCompleted ? null : _value.value,
+                minHeight: 5,
+                color: const Color(0xFF7DF0B5),
+                backgroundColor: Colors.white.withValues(alpha: 0.18),
+              ),
+            ),
+          ),
+        ),
+        const SizedBox(height: 10),
+        Text(
+          widget.waiting && _c.isCompleted ? 'Connexion au serveur…' : 'Chargement…',
+          style: const TextStyle(color: Color(0xFFCDE9DD), fontSize: 12.5, fontWeight: FontWeight.w600),
+        ),
+      ],
+    ),
+  );
+}
+
 class SplashScreen extends ConsumerWidget {
   const SplashScreen({super.key});
 
@@ -496,16 +554,9 @@ class SplashScreen extends ConsumerWidget {
                     ),
                   ),
                 )
-              // Petit indicateur seulement si, après l'écran de démarrage, le serveur n'a pas encore répondu
-              else if (!ref.watch(splashHoldProvider))
-                const Padding(
-                  padding: EdgeInsets.only(bottom: 28),
-                  child: SizedBox(
-                    width: 22,
-                    height: 22,
-                    child: CircularProgressIndicator(strokeWidth: 2.4, color: AppColors.glow),
-                  ),
-                ),
+              // Barre de chargement : sur le web, elle reprend là où s'est arrêtée celle de la page
+              else
+                SplashProgress(waiting: !ref.watch(splashHoldProvider)),
             ],
           ),
         ),

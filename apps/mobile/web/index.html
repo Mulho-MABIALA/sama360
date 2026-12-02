@@ -61,11 +61,21 @@
       letter-spacing: 2.6px; color: #fff; text-shadow: 0 3px 6px rgba(0,0,0,.35); }
     #xim-splash .name b { color: #7DF0B5; font-weight: normal; }
     #xim-splash .tag { margin-top: 8px; color: #CDE9DD; font-size: 15px; font-weight: 600; }
+    /* Barre de chargement : au même endroit que celle de l'écran de démarrage de l'app */
+    #xim-splash .track { position: absolute; left: 50%; bottom: 56px; width: 180px; height: 5px; margin-left: -90px;
+      border-radius: 3px; background: rgba(255,255,255,.18); overflow: hidden; }
+    #xim-bar { height: 100%; width: 0; border-radius: 3px; background: #7DF0B5; transition: width .2s ease-out; }
+    #xim-splash .loading { position: absolute; left: 0; right: 0; bottom: 30px; text-align: center;
+      color: #CDE9DD; font-size: 12.5px; font-weight: 600; }
   </style>
+  <!-- L'app commence à se télécharger tout de suite, en même temps que le reste de la page -->
+  <link rel="preload" href="main.dart.js" as="script">
   <div id="xim-splash">
     <img src="icons/logo-256.png" alt="XIM">
     <div class="name"><b>X</b>IM</div>
     <div class="tag">Un seul compte. Plusieurs services.</div>
+    <div class="track"><div id="xim-bar"></div></div>
+    <div class="loading">Chargement…</div>
   </div>
   <script>
     window.addEventListener('flutter-first-frame', function () {
