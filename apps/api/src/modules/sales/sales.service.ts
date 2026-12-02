@@ -57,7 +57,7 @@ export class SalesService {
    * puis émet sale.completed (le stock est décrémenté par le module inventory).
    * Renvoie { created: false } si une vente avec le même id existe déjà.
    */
-  async create(businessId: string, cashierId: string, input: CreateSaleInput) {
+  async create(businessId: string, cashierId: string, input: CreateSaleInput, opts: { skipStockCheck?: boolean } = {}) {
     return this.dbs.withTenant(businessId, async (tx) => {
       if (input.id) {
         const existing = await this.findFull(tx, input.id);
@@ -177,6 +177,9 @@ export class SalesService {
       const id = input.id ?? newId();
       const soldAt = saleDate(input.soldAt);
       const warehouseId = await this.inventory.location(tx, businessId, input.locationId);
+      // Pas de vente d'un article en rupture. Contrôlé pour les ventes en direct : une vente hors ligne
+      // (soldAt fourni) a déjà eu lieu en boutique, et une commande en ligne a été vérifiée à la commande.
+      if (!input.soldAt && !opts.skipStockCheck) await this.assertInStock(tx, warehouseId, lines);
       const number = await this.nextNumber(tx, businessId, 'sale', 'VEN', soldAt.getUTCFullYear());
 
       await tx.insert(sales).values({
@@ -497,6 +500,61 @@ export class SalesService {
     ).rows[0] as { required: boolean; open: boolean } | undefined;
     if (r?.required && !r.open) {
       throw new AppError('CASH_CLOSED', 'Ouvrez la caisse pour vendre', 409);
+    }
+  }
+
+  /**
+   * Refuse la vente si un article suivi en stock n'a pas assez de quantité au point de vente.
+   * Disponible = stock du point de vente, moins les ventes déjà enregistrées mais pas encore sorties
+   * du stock (le stock baisse juste après, via l'événement sale.completed). Les niveaux de stock sont
+   * verrouillés : deux ventes simultanées du même article passent l'une après l'autre.
+   */
+  async assertInStock(tx: Tx, warehouseId: string, lines: LineInput[]) {
+    const need = new Map<string, { name: string; quantity: number }>();
+    for (const l of lines) {
+      if (!l.productId || !l.trackStock) continue;
+      const prev = need.get(l.productId);
+      need.set(l.productId, {
+        name: prev?.name ?? l.name.split(' + ')[0]!,
+        quantity: Math.round(((prev?.quantity ?? 0) + l.quantity) * 1000) / 1000,
+      });
+    }
+    if (!need.size) return;
+    const ids = sql.join(
+      [...need.keys()].map((id) => sql`${id}`),
+      sql`, `,
+    );
+    await tx.execute(sql`
+      SELECT 1 FROM inventory.stock_levels
+      WHERE warehouse_id = ${warehouseId} AND product_id IN (${ids}) FOR UPDATE`);
+    const rows = (
+      await tx.execute(sql`
+        SELECT p.id,
+          coalesce((SELECT sl.on_hand FROM inventory.stock_levels sl
+                    WHERE sl.product_id = p.id AND sl.warehouse_id = ${warehouseId}), 0)
+          - coalesce((SELECT sum(si.quantity) FROM sales.sale_items si
+                      JOIN sales.sales s ON s.id = si.sale_id
+                      WHERE si.product_id = p.id AND s.warehouse_id = ${warehouseId}
+                        AND s.status = 'completed' AND s.created_at > now() - interval '1 hour'
+                        AND NOT EXISTS (SELECT 1 FROM inventory.stock_movements m
+                                        WHERE m.ref_type = 'sale' AND m.ref_id = s.id AND m.product_id = p.id)), 0)
+          AS available
+        FROM catalog.products p WHERE p.id IN (${ids})`)
+    ).rows as { id: string; available: string }[];
+    for (const r of rows) {
+      const want = need.get(r.id)!;
+      const available = Math.max(0, Number(r.available));
+      if (want.quantity > available) {
+        const left = Math.floor(available * 1000) / 1000;
+        throw new AppError(
+          'INSUFFICIENT_STOCK',
+          left === 0
+            ? `« ${want.name} » n’est plus en stock`
+            : `« ${want.name} » : ${left.toLocaleString('fr-FR')} disponible(s) seulement`,
+          422,
+          { productId: r.id, available: left },
+        );
+      }
     }
   }
 

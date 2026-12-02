@@ -66,6 +66,8 @@ void main() {
     expect(find.textContaining('Bénéfice : 1'), findsOneWidget); // 3 500 − 2 000
 
     await tester.enterText(find.byKey(const Key('pPrice')), '4000');
+    // Stock obligatoire pour un nouvel article (0 si aucun)
+    if (find.byKey(const Key('pQty')).evaluate().isNotEmpty) await tester.enterText(find.byKey(const Key('pQty')), '0');
 
     await tester.tap(find.byKey(const Key('pCat_c1'))); // catégorie obligatoire
     await tester.enterText(find.byKey(const Key('pCost')), '500'); // prix d'achat obligatoire
@@ -105,6 +107,8 @@ void main() {
     await pumpSama(tester, location: '/products/new?barcode=0000000000000');
     await tester.enterText(find.byKey(const Key('pName')), 'Savon doublon');
     await tester.enterText(find.byKey(const Key('pPrice')), '1000');
+    // Stock obligatoire pour un nouvel article (0 si aucun)
+    if (find.byKey(const Key('pQty')).evaluate().isNotEmpty) await tester.enterText(find.byKey(const Key('pQty')), '0');
     await tester.tap(find.byKey(const Key('pCat_c1'))); // catégorie obligatoire
     await tester.enterText(find.byKey(const Key('pCost')), '500'); // prix d'achat obligatoire
     await tester.pump();
@@ -115,6 +119,26 @@ void main() {
       200,
       scrollable: find.byType(Scrollable).first,
     );
+  });
+
+  testWidgets('nouveau produit : la quantité en stock est obligatoire (0 accepté)', (tester) async {
+    phoneSize(tester);
+    final (_, repo) = await pumpSama(tester, location: '/products/new');
+    await tester.enterText(find.byKey(const Key('pName')), 'Savon au miel');
+    await tester.enterText(find.byKey(const Key('pPrice')), '1000');
+    await tester.tap(find.byKey(const Key('pCat_c1')));
+    await tester.enterText(find.byKey(const Key('pCost')), '500');
+    await tester.pump();
+    await tester.tap(find.text('Ajouter le produit'));
+    await tester.pumpAndSettle();
+    expect(find.text('Obligatoire (0 si aucun)'), findsOneWidget);
+    expect(repo.createdProducts, isEmpty);
+
+    await tester.enterText(find.byKey(const Key('pQty')), '0');
+    await tester.pump();
+    await tester.tap(find.text('Ajouter le produit'));
+    await tester.pumpAndSettle();
+    expect(repo.createdProducts, ['Savon au miel']);
   });
 
   testWidgets('supprimer un produit', (tester) async {
@@ -243,6 +267,8 @@ void main() {
     final (_, repo) = await pumpSama(tester, location: '/products/new');
     await tester.enterText(find.byKey(const Key('pName')), 'Eau de parfum Oud');
     await tester.enterText(find.byKey(const Key('pPrice')), '25000');
+    // Stock obligatoire pour un nouvel article (0 si aucun)
+    if (find.byKey(const Key('pQty')).evaluate().isNotEmpty) await tester.enterText(find.byKey(const Key('pQty')), '0');
     await tester.tap(find.text('Ajouter le produit'));
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('pCat_error')), findsOneWidget);
@@ -269,6 +295,8 @@ void main() {
     expect(find.text('Plus d’options'), findsOneWidget);
     await tester.enterText(find.byKey(const Key('pName')), 'Riz parfumé 5 kg');
     await tester.enterText(find.byKey(const Key('pPrice')), '4500');
+    // Stock obligatoire pour un nouvel article (0 si aucun)
+    if (find.byKey(const Key('pQty')).evaluate().isNotEmpty) await tester.enterText(find.byKey(const Key('pQty')), '0');
     await tester.tap(find.byKey(const Key('pCat_c1'))); // catégorie obligatoire
     await tester.enterText(find.byKey(const Key('pCost')), '500'); // prix d'achat obligatoire
     await tester.pump();

@@ -535,13 +535,19 @@ export class ShopService {
       }
       const items = before.lines.map((l) => ({ productId: l.productId, quantity: l.quantity, unitPrice: l.unitPrice }));
       const extra = before.deliveryFee > 0 ? [{ name: 'Livraison', quantity: 1, unitPrice: before.deliveryFee }] : [];
-      const { sale } = await this.sales.create(businessId, userId, {
-        id,
-        customerId: before.contactId,
-        items: [...items, ...extra],
-        payments: paid > 0 ? [{ method: input.payment?.method ?? 'cash', amount: paid }] : [],
-        note: `Commande en ligne ${before.number}`,
-      });
+      const { sale } = await this.sales.create(
+        businessId,
+        userId,
+        {
+          id,
+          customerId: before.contactId,
+          items: [...items, ...extra],
+          payments: paid > 0 ? [{ method: input.payment?.method ?? 'cash', amount: paid }] : [],
+          note: `Commande en ligne ${before.number}`,
+        },
+        // Le stock a été vérifié quand le client a commandé : la livraison ne doit pas être bloquée
+        { skipStockCheck: true },
+      );
       saleId = sale.id;
     }
 

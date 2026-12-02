@@ -137,7 +137,7 @@ class _VariantPickerState extends ConsumerState<_VariantPicker> {
               child: FilledButton.icon(
                 key: const Key('variant_add'),
                 style: accentButtonStyle(),
-                onPressed: m == null ? null : () => Navigator.pop(context, m),
+                onPressed: m == null || (stock != null && stock <= 0) ? null : () => Navigator.pop(context, m),
                 icon: const Icon(Icons.add_shopping_cart_rounded),
                 label: Text(
                   m == null

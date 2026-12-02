@@ -45,7 +45,7 @@ void main() {
 
     await tester.tap(find.textContaining('Encaisser 11'));
     await tester.pumpAndSettle();
-    expect(find.text('Vente enregistrée'), findsOneWidget);
+    expect(find.text('Vente encaissée'), findsOneWidget);
     expect(find.text('VEN-2026-0001'), findsOneWidget);
     expect(find.text('Voir le reçu'), findsOneWidget);
 
@@ -79,7 +79,7 @@ void main() {
     expect(find.descendant(of: line, matching: find.textContaining(RegExp(r'^1 × 3.500 F$'))), findsOneWidget);
     await tester.tap(find.textContaining('Encaisser 3'));
     await tester.pumpAndSettle();
-    expect(find.text('Vente enregistrée'), findsOneWidget);
+    expect(find.text('Vente encaissée'), findsOneWidget);
     expect(repo.sales, hasLength(1));
   });
 
@@ -126,6 +126,11 @@ void main() {
     expect(repo.sales.single['payments'], [
       {'method': 'wave', 'amount': 500},
     ]);
+    // Le message de fin dit tout de suite que c'est une dette, avec l'avance encaissée
+    expect(find.text('Vente à crédit, avec avance'), findsOneWidget);
+    final split = find.byKey(const Key('sale_success_credit'));
+    expect(find.descendant(of: split, matching: find.text('Encaissé maintenant')), findsOneWidget);
+    expect(find.descendant(of: split, matching: find.text('Dette de Aminata Ba')), findsOneWidget);
   });
 
   testWidgets('stock : stock bas mis en avant et filtre', (tester) async {
@@ -192,6 +197,8 @@ void main() {
 
     await tester.enterText(find.byKey(const Key('pName')), 'Beurre de karité 500 g');
     await tester.enterText(find.byKey(const Key('pPrice')), '6000');
+    // Stock obligatoire pour un nouvel article (0 si aucun)
+    if (find.byKey(const Key('pQty')).evaluate().isNotEmpty) await tester.enterText(find.byKey(const Key('pQty')), '0');
     await tester.tap(find.byKey(const Key('pCat_c1'))); // catégorie obligatoire
     await tester.enterText(find.byKey(const Key('pCost')), '500'); // prix d'achat obligatoire
     await tester.pump();

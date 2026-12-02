@@ -1202,6 +1202,12 @@ describe('Socle XIM (e2e)', () => {
           })
           .expect(201)
       ).body.id;
+      // En stock : la caisse refuse un article en rupture
+      await http
+        .post('/v1/inventory/movements')
+        .set(A())
+        .send({ productId: riz, type: 'purchase', quantity: 500 })
+        .expect(201);
 
       const renamed = await http
         .patch(`/v1/catalog/categories/${cat}`)
@@ -1238,6 +1244,53 @@ describe('Socle XIM (e2e)', () => {
         .set(A())
         .send({ barcode: '6111234567890', price: 5200 })
         .expect(200);
+    });
+
+    it('rupture : un article à 0 ne se vend pas, la quantité est limitée au stock ; services et ventes hors ligne passent', async () => {
+      const savon = (
+        await http.post('/v1/catalog/products').set(A()).send({ name: 'Savon de Marseille', price: 500 }).expect(201)
+      ).body.id;
+      const sell = (quantity: number, extra: Record<string, unknown> = {}) =>
+        http
+          .post('/v1/sales')
+          .set(A())
+          .send({
+            items: [{ productId: savon, quantity }],
+            payments: [{ method: 'cash', amount: 500 * quantity }],
+            ...extra,
+          });
+
+      const none = await sell(1).expect(422);
+      expect(none.body.error).toMatchObject({
+        code: 'INSUFFICIENT_STOCK',
+        message: '« Savon de Marseille » n’est plus en stock',
+      });
+      await http
+        .post('/v1/inventory/movements')
+        .set(A())
+        .send({ productId: savon, type: 'purchase', quantity: 2 })
+        .expect(201);
+      const tooMany = await sell(3).expect(422);
+      expect(tooMany.body.error.message).toBe('« Savon de Marseille » : 2 disponible(s) seulement');
+      expect(tooMany.body.error.details).toMatchObject({ available: 2 });
+      await sell(2).expect(201);
+      // Les 2 viennent d'être vendus (même si le stock n'est pas encore descendu) : plus rien à vendre
+      await sell(1).expect(422);
+      // Vente hors ligne : elle a déjà eu lieu en boutique, on l'enregistre
+      await sell(1, { soldAt: new Date(Date.now() - 60_000).toISOString() }).expect(201);
+      // Prestation (sans stock) : toujours vendable
+      const coupe = (
+        await http
+          .post('/v1/catalog/products')
+          .set(A())
+          .send({ name: 'Coupe', price: 2000, trackStock: false })
+          .expect(201)
+      ).body.id;
+      await http
+        .post('/v1/sales')
+        .set(A())
+        .send({ items: [{ productId: coupe, quantity: 3 }], payments: [{ method: 'cash', amount: 6000 }] })
+        .expect(201);
     });
 
     it('prix de gros : appliqué en caisse dès la quantité minimale', async () => {
@@ -1307,6 +1360,11 @@ describe('Socle XIM (e2e)', () => {
       cashier = (await login('+221770009988')).accessToken;
       product = (await http.post('/v1/catalog/products').set(A()).send({ name: 'Pagne wax', price: 10000 }).expect(201))
         .body.id;
+      await http
+        .post('/v1/inventory/movements')
+        .set(A())
+        .send({ productId: product, type: 'purchase', quantity: 1000 })
+        .expect(201);
     });
 
     it('plafond de crédit : fixé par le gérant, refusé au caissier, appliqué en caisse sauf hors ligne', async () => {
@@ -4913,6 +4971,11 @@ describe('Socle XIM (e2e)', () => {
       const p = (await http.post('/v1/catalog/products').set(O()).send({ name: 'Boubou', price: 15000 }).expect(201))
         .body;
       await http
+        .post('/v1/inventory/movements')
+        .set(O())
+        .send({ productId: p.id, type: 'purchase', quantity: 10 })
+        .expect(201);
+      await http
         .post('/v1/sales')
         .set(O())
         .send({ items: [{ productId: p.id, quantity: 2 }], payments: [{ method: 'cash', amount: 30000 }] })
@@ -4959,7 +5022,9 @@ describe('Socle XIM (e2e)', () => {
       const quiet = (
         await http.post('/v1/businesses').set(auth(sleepy.accessToken)).send({ name: 'Boutique Endormie' }).expect(201)
       ).body.business.id as string;
-      await app.get(DbService).db.execute(sql`UPDATE core.businesses SET created_at = now() - interval '3 days' WHERE id = ${quiet}`);
+      await app
+        .get(DbService)
+        .db.execute(sql`UPDATE core.businesses SET created_at = now() - interval '3 days' WHERE id = ${quiet}`);
       (app.get(AdminService) as unknown as { cache?: unknown }).cache = undefined;
       const ov2 = (await http.get('/v1/admin/overview?days=30').set(A()).expect(200)).body;
       expect(ov2.toReach.items).toContainEqual(
@@ -4973,21 +5038,40 @@ describe('Socle XIM (e2e)', () => {
       expect(act.items.every((i: { kind: string }) => i.kind === 'shop')).toBe(true);
       expect(act.next).toBeTruthy();
       const all = (await http.get('/v1/admin/activity?limit=100').set(A()).expect(200)).body;
-      expect(all.items).toContainEqual(expect.objectContaining({ kind: 'shop', businessId: quiet, title: 'Nouvelle boutique' }));
-      const older = (await http.get(`/v1/admin/activity?kind=shop&limit=2&before=${encodeURIComponent(act.next)}`).set(A()).expect(200)).body;
+      expect(all.items).toContainEqual(
+        expect.objectContaining({ kind: 'shop', businessId: quiet, title: 'Nouvelle boutique' }),
+      );
+      const older = (
+        await http
+          .get(`/v1/admin/activity?kind=shop&limit=2&before=${encodeURIComponent(act.next)}`)
+          .set(A())
+          .expect(200)
+      ).body;
       expect(older.items[0].at < act.items[0].at).toBe(true);
 
       // Comptes : recherche par numéro, suspension (sessions coupées, connexion refusée), réactivation
       const users = (await http.get('/v1/admin/users?q=770050009').set(A()).expect(200)).body;
       expect(users.items).toHaveLength(1);
       expect(users.items[0]).toEqual(
-        expect.objectContaining({ phone: '+221770050009', status: 'active', businesses: [expect.objectContaining({ id: quiet, role: 'owner' })] }),
+        expect.objectContaining({
+          phone: '+221770050009',
+          status: 'active',
+          businesses: [expect.objectContaining({ id: quiet, role: 'owner' })],
+        }),
       );
       const uid = users.items[0].id as string;
-      await http.post(`/v1/admin/users/${uid}/suspend`).set(auth(sleepy.accessToken)).send({ reason: 'abus' }).expect(403);
+      await http
+        .post(`/v1/admin/users/${uid}/suspend`)
+        .set(auth(sleepy.accessToken))
+        .send({ reason: 'abus' })
+        .expect(403);
       await http.post(`/v1/admin/users/${uid}/suspend`).set(A()).send({ reason: 'Fraude signalée' }).expect(200);
       await http.post('/v1/auth/refresh').send({ refreshToken: sleepy.refreshToken }).expect(401);
-      expect((await http.get('/v1/admin/users?status=suspended').set(A()).expect(200)).body.items.map((u: { id: string }) => u.id)).toContain(uid);
+      expect(
+        (await http.get('/v1/admin/users?status=suspended').set(A()).expect(200)).body.items.map(
+          (u: { id: string }) => u.id,
+        ),
+      ).toContain(uid);
       const team = (await http.get('/v1/admin/activity?kind=team').set(A()).expect(200)).body;
       expect(team.items[0]).toEqual(expect.objectContaining({ title: 'Compte suspendu', detail: 'Fraude signalée' }));
       await http.post(`/v1/admin/users/${uid}/unsuspend`).set(A()).expect(200);
@@ -5001,15 +5085,25 @@ describe('Socle XIM (e2e)', () => {
 
       // Annonce : envoyée dans les notifications de chaque boutique du pays visé
       const ann = (
-        await http.post('/v1/admin/announcements').set(A()).send({ title: 'Nouveauté', body: 'Les reçus ont un QR code', country: 'SN' }).expect(201)
+        await http
+          .post('/v1/admin/announcements')
+          .set(A())
+          .send({ title: 'Nouveauté', body: 'Les reçus ont un QR code', country: 'SN' })
+          .expect(201)
       ).body;
       expect(ann.recipients).toBeGreaterThan(0);
-      const inbox = (await http.get('/v1/notifications').set(auth(sleepy.accessToken)).set('x-business-id', quiet).expect(200)).body;
+      const inbox = (
+        await http.get('/v1/notifications').set(auth(sleepy.accessToken)).set('x-business-id', quiet).expect(200)
+      ).body;
       expect(JSON.stringify(inbox)).toContain('Les reçus ont un QR code');
       expect((await http.get('/v1/admin/announcements').set(A()).expect(200)).body[0]).toEqual(
         expect.objectContaining({ title: 'Nouveauté', country: 'SN', recipients: ann.recipients }),
       );
-      await http.post('/v1/admin/announcements').set(auth(sleepy.accessToken)).send({ title: 'x', body: 'pirate' }).expect(403);
+      await http
+        .post('/v1/admin/announcements')
+        .set(auth(sleepy.accessToken))
+        .send({ title: 'x', body: 'pirate' })
+        .expect(403);
 
       // Commandes en ligne de toutes les boutiques
       const orders = (await http.get('/v1/admin/orders?days=30').set(A()).expect(200)).body;
@@ -5036,8 +5130,11 @@ describe('Socle XIM (e2e)', () => {
       // Finances : dépenses, bénéfice du mois
       const month = new Date().toISOString().slice(0, 7);
       const exp = (
-        await http.post('/v1/admin/expenses').set(A())
-          .send({ label: 'Render', category: 'hosting', amount: 4500, spentOn: `${month}-01` }).expect(201)
+        await http
+          .post('/v1/admin/expenses')
+          .set(A())
+          .send({ label: 'Render', category: 'hosting', amount: 4500, spentOn: `${month}-01` })
+          .expect(201)
       ).body;
       const fin = (await http.get('/v1/admin/finances').set(A()).expect(200)).body;
       expect(fin.months).toHaveLength(12);

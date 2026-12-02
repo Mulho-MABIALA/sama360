@@ -195,6 +195,16 @@ class _ProductEditorScreenState extends ConsumerState<ProductEditorScreen> {
       }
       if (_name.text.trim().isEmpty) _errors['name'] = 'Donnez un nom';
       if (price == null) _errors['price'] = 'Indiquez le prix de vente';
+      // Nouvel article suivi en stock : la quantité est obligatoire (0 si on n'en a pas encore)
+      if (!_editing && !_isService && _trackStock) {
+        final raw = _qty.text.replaceAll(',', '.').replaceAll(' ', '');
+        final q = double.tryParse(raw);
+        if (raw.isEmpty) {
+          _errors['qty'] = 'Obligatoire (0 si aucun)';
+        } else if (q == null || q < 0) {
+          _errors['qty'] = 'Quantité invalide';
+        }
+      }
       if (_pack && !_isService && (packSize == null || packSize <= 1)) {
         _errors['packSize'] = 'Plus de 1';
       }
@@ -596,10 +606,14 @@ class _ProductEditorScreenState extends ConsumerState<ProductEditorScreen> {
                                     key: const Key('pQty'),
                                     controller: _qty,
                                     keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                                    onChanged: (_) =>
+                                        _errors.containsKey('qty') ? setState(() => _errors.remove('qty')) : null,
                                     decoration: InputDecoration(
-                                      labelText: 'Quantité',
+                                      labelText: 'En stock *',
                                       suffixText: _unit,
-                                      hintText: '0',
+                                      hintText: 'Ex. 10',
+                                      errorText: _errors['qty'],
+                                      errorMaxLines: 2,
                                     ),
                                   ),
                                 ),

@@ -28,6 +28,7 @@ import '../customers/customer_picker.dart';
 import '../offline/offline_ui.dart';
 import '../catalog/barcode_scanner.dart';
 import 'cart.dart';
+import 'stock_guard.dart';
 import 'discount_sheet.dart';
 import 'pay_qr_sheet.dart';
 import 'printer_sheet.dart';
@@ -51,11 +52,13 @@ class _PosScreenState extends ConsumerState<PosScreen> {
     if (p.trackSerial) {
       final existing = ref.read(cartProvider).lines[p.id];
       final serials = await pickSerials(context, p, current: existing?.serials ?? const []);
-      if (serials == null) return;
+      if (serials == null || !mounted) return;
+      if (!canSell(context, ref, p, serials.length - (existing?.quantity ?? 0))) return;
       cart.setLineQuantity(p.id, 0);
       if (serials.isNotEmpty) cart.addLine(CartLine(p, serials.length.toDouble(), serials: serials));
       return;
     }
+    if (!canSell(context, ref, p, 1)) return;
     if (p.extras.isNotEmpty) {
       final line = await pickExtras(context, p);
       if (line != null) cart.addLine(line);
@@ -68,7 +71,9 @@ class _PosScreenState extends ConsumerState<PosScreen> {
         current: ref.read(cartProvider).quantityOf(p.id),
         onHand: onHand,
       );
-      if (q != null) cart.setQuantity(p, q);
+      if (q == null || !mounted) return;
+      if (!canSell(context, ref, p, q - ref.read(cartProvider).quantityOf(p.id))) return;
+      cart.setQuantity(p, q);
       return;
     }
     HapticFeedback.selectionClick();
@@ -151,6 +156,15 @@ class _PosScreenState extends ConsumerState<PosScreen> {
         if (!unknown.contains(code)) unknown.add(code);
         return ScanFeedback('Code inconnu : $code', ok: false);
       }
+      final left = leftToSell(ref, product);
+      if (left != null && left < 1) {
+        return ScanFeedback(
+          left <= 0 && ref.read(cartProvider).quantityOf(product.id) == 0
+              ? '« ${product.name} » n’est plus en stock'
+              : 'Tout le stock de « ${product.name} » est au panier',
+          ok: false,
+        );
+      }
       cart.add(product);
       final q = ref.read(cartProvider).lines[product.id]?.quantity ?? 1;
       return ScanFeedback('${product.name} ajouté${q > 1 ? ' · ${qty(q)} au panier' : ''}');
@@ -203,6 +217,7 @@ class _PosScreenState extends ConsumerState<PosScreen> {
 
   Future<void> _showSuccess(SaleResult sale, Contact? customer) {
     final milestone = saleMilestone(sale.number);
+    final credit = sale.due > 0;
     return showDialog<void>(
       context: context,
       builder: (ctx) => Stack(
@@ -221,13 +236,42 @@ class _PosScreenState extends ConsumerState<PosScreen> {
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     // Taille fixe, centrée : sur le web, l'emplacement d'icône d'AlertDialog l'étirait.
-                    const Center(child: SuccessCheck(size: 76)),
+                    // Vente à crédit : on le voit tout de suite (icône orange, titre), avant même le reçu.
+                    if (credit)
+                      Center(
+                        child: Container(
+                          width: 76,
+                          height: 76,
+                          decoration: BoxDecoration(
+                            color: AppColors.warn.withValues(alpha: 0.15),
+                            shape: BoxShape.circle,
+                          ),
+                          child: Icon(Icons.menu_book_rounded, size: 38, color: AppColors.warn),
+                        ),
+                      )
+                    else
+                      const Center(child: SuccessCheck(size: 76)),
                     const SizedBox(height: 14),
-                    const Text(
-                      'Vente enregistrée',
+                    Text(
+                      !credit
+                          ? 'Vente encaissée'
+                          : sale.paid > 0
+                          ? 'Vente à crédit, avec avance'
+                          : 'Vente à crédit',
+                      key: const Key('sale_success_title'),
                       textAlign: TextAlign.center,
-                      style: TextStyle(fontSize: 21, fontWeight: FontWeight.w800),
+                      style: const TextStyle(fontSize: 21, fontWeight: FontWeight.w800),
                     ),
+                    if (credit) ...[
+                      const SizedBox(height: 4),
+                      Text(
+                        sale.paid > 0
+                            ? '${customer?.name ?? 'Le client'} a payé une partie : le reste est une dette'
+                            : 'Rien n’a été payé : tout le montant est une dette de ${customer?.name ?? 'ce client'}',
+                        textAlign: TextAlign.center,
+                        style: TextStyle(color: AppColors.muted, fontSize: 13.5),
+                      ),
+                    ],
                     if (milestone != null) ...[
                       const SizedBox(height: 8),
                       Center(
@@ -270,12 +314,32 @@ class _PosScreenState extends ConsumerState<PosScreen> {
                         ],
                       ),
                     ),
-                    if (sale.due > 0) ...[
+                    if (credit) ...[
                       const SizedBox(height: 10),
-                      Text(
-                        '${money(sale.due)} ajoutés au crédit de ${customer?.name ?? 'ce client'}',
-                        textAlign: TextAlign.center,
-                        style: TextStyle(color: AppColors.warnText, fontWeight: FontWeight.w700),
+                      // Ce qui est entré en caisse et ce qui reste dû
+                      Container(
+                        key: const Key('sale_success_credit'),
+                        padding: const EdgeInsets.fromLTRB(14, 10, 14, 10),
+                        decoration: BoxDecoration(
+                          color: AppColors.warn.withValues(alpha: 0.12),
+                          borderRadius: BorderRadius.circular(16),
+                        ),
+                        child: Column(
+                          children: [
+                            _SplitRow(
+                              label: 'Encaissé maintenant',
+                              value: sale.paid > 0 ? money(sale.paid) : '0 F',
+                              color: AppColors.ink,
+                            ),
+                            const SizedBox(height: 6),
+                            _SplitRow(
+                              label: 'Dette de ${customer?.name ?? 'ce client'}',
+                              value: money(sale.due),
+                              color: AppColors.warnText,
+                              strong: true,
+                            ),
+                          ],
+                        ),
                       ),
                     ],
                     const SizedBox(height: 18),
@@ -637,7 +701,9 @@ class _CartLines extends ConsumerWidget {
                                       return;
                                     }
                                     final q = await pickQuantity(context, product: l.product, current: l.quantity);
-                                    if (q != null) ctrl.setLineQuantity(l.key, q, product: l.product);
+                                    if (q == null || !context.mounted) return;
+                                    if (!canSell(context, ref, l.product, q - l.quantity)) return;
+                                    ctrl.setLineQuantity(l.key, q, product: l.product);
                                   },
                                   child: Column(
                                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -715,6 +781,7 @@ class _CartLines extends ConsumerWidget {
                                     }
                                     return;
                                   }
+                                  if (!canSell(context, ref, l.product, 1)) return;
                                   ctrl.addLine(CartLine(l.product, 1, extras: l.extras));
                                 },
                                 icon: Icon(Icons.add_circle_rounded, color: AppColors.green),
@@ -836,6 +903,33 @@ class _EmptyCatalog extends ConsumerWidget {
   );
 }
 
+/// Une ligne « libellé … montant » du récapitulatif de fin de vente.
+class _SplitRow extends StatelessWidget {
+  const _SplitRow({required this.label, required this.value, required this.color, this.strong = false});
+  final String label;
+  final String value;
+  final Color color;
+  final bool strong;
+
+  @override
+  Widget build(BuildContext context) => Row(
+    children: [
+      Expanded(
+        child: Text(
+          label,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: TextStyle(color: color, fontWeight: strong ? FontWeight.w800 : FontWeight.w600),
+        ),
+      ),
+      Text(
+        value,
+        style: TextStyle(color: color, fontWeight: FontWeight.w900, fontSize: strong ? 16 : 14.5),
+      ),
+    ],
+  );
+}
+
 class _ProductCard extends StatelessWidget {
   const _ProductCard({
     required this.product,
@@ -862,6 +956,27 @@ class _ProductCard extends StatelessWidget {
     final low = stock?.low ?? false;
     final out = stock != null && stock!.onHand <= 0;
     final wholesale = product.unitPriceFor(quantity) != product.price;
+    // Rupture : carte grisée ; la toucher explique qu'on ne peut pas vendre l'article
+    final card = _card(inCart, low, out, wholesale);
+    if (!out || inCart) return card;
+    return Semantics(
+      label: '${product.name}, en rupture de stock',
+      child: Opacity(
+        opacity: 0.55,
+        child: ColorFiltered(
+          colorFilter: const ColorFilter.matrix([
+            0.33, 0.59, 0.11, 0, 0, //
+            0.33, 0.59, 0.11, 0, 0,
+            0.33, 0.59, 0.11, 0, 0,
+            0, 0, 0, 1, 0,
+          ]),
+          child: card,
+        ),
+      ),
+    );
+  }
+
+  Widget _card(bool inCart, bool low, bool out, bool wholesale) {
     return AnimatedScale(
       scale: inCart ? 1.0 : 0.985,
       duration: const Duration(milliseconds: 160),

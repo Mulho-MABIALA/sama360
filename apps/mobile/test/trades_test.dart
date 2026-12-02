@@ -116,6 +116,8 @@ void main() {
     final (_, repo) = await pumpSama(tester, location: '/products/new');
     await tester.enterText(find.byKey(const Key('pName')), 'Yassa poulet');
     await tester.enterText(find.byKey(const Key('pPrice')), '2000');
+    // Stock obligatoire pour un nouvel article (0 si aucun)
+    if (find.byKey(const Key('pQty')).evaluate().isNotEmpty) await tester.enterText(find.byKey(const Key('pQty')), '0');
     await tester.tap(find.byKey(const Key('pCat_c1'))); // catégorie obligatoire
     await tester.enterText(find.byKey(const Key('pCost')), '500'); // prix d'achat obligatoire
     await tester.pump();

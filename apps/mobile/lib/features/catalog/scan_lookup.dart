@@ -8,6 +8,7 @@ import '../../core/providers.dart';
 import '../../core/theme.dart';
 import '../../core/widgets.dart';
 import '../sales/cart.dart';
+import '../sales/stock_guard.dart';
 import 'barcode_scanner.dart';
 
 /// Scanne un code et renvoie le produit correspondant.
@@ -112,6 +113,7 @@ class ProductQuickSheet extends ConsumerWidget {
                     child: ConfirmButton(
                       label: 'Vendre',
                       onPressed: () {
+                        if (!canSell(context, ref, p, 1)) return;
                         ref.read(cartProvider.notifier).add(p);
                         Navigator.pop(context);
                         context.go('/pos');

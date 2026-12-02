@@ -15,6 +15,7 @@ import '../catalog/product_photo.dart';
 import '../home/home_screen.dart' show addExpense;
 import '../notifications/notifications_screen.dart' show tabRoutes;
 import '../sales/cart.dart';
+import '../sales/stock_guard.dart';
 import '../sales/sales_history_screen.dart' show saleSearchProvider;
 
 /// Clients dont le nom ou le téléphone correspond (à partir de 2 lettres).
@@ -153,10 +154,13 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
                 trailing: ref.can('sales:create') && p.variantAxes.isEmpty
                     ? TextButton(
                         key: Key('search_sell_${p.id}'),
-                        onPressed: () => _close(() {
-                          ref.read(cartProvider.notifier).add(p);
-                          context.go('/pos');
-                        }),
+                        onPressed: () {
+                          if (!canSell(context, ref, p, 1)) return;
+                          _close(() {
+                            ref.read(cartProvider.notifier).add(p);
+                            context.go('/pos');
+                          });
+                        },
                         child: const Text('Vendre'),
                       )
                     : null,
