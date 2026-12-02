@@ -6,6 +6,7 @@ import 'package:flutter/foundation.dart' show kIsWeb, defaultTargetPlatform;
 
 import 'package:material_ui/material_ui.dart';
 
+import 'responsive.dart';
 import 'theme.dart';
 
 /// Animations d'ambiance (fond aurora, reflets). Coupées si le téléphone demande
@@ -157,8 +158,13 @@ class AuroraScaffold extends StatelessWidget {
     this.tone = AuroraTone.light,
     this.extendBody = false,
     this.padBottom = true,
+    this.maxContentWidth = kContentMaxWidth,
   });
   final PreferredSizeWidget? appBar;
+
+  /// Sur grand écran (tablette, ordinateur, télé), le contenu est centré dans cette largeur ;
+  /// `double.infinity` pour un écran qui gère lui-même la place (caisse, accueil).
+  final double maxContentWidth;
   final Widget? body;
   final Widget? bottomNavigationBar;
   final Widget? floatingActionButton;
@@ -173,24 +179,26 @@ class AuroraScaffold extends StatelessWidget {
   Widget build(BuildContext context) {
     // Hauteur de la barre de navigation flottante (+ zone système), lue avant le Scaffold.
     final bottomInset = MediaQuery.paddingOf(context).bottom;
+    final framed = body == null ? null : ContentFrame(maxWidth: maxContentWidth, child: body!);
     return AuroraBackground(
       tone: tone,
       child: Scaffold(
         backgroundColor: Colors.transparent,
         extendBody: extendBody,
-        appBar: appBar,
-        body: body == null || !padBottom
-            ? body
+        appBar: appBar == null ? null : FramedAppBar(maxWidth: maxContentWidth, appBar: appBar!),
+        body: framed == null || !padBottom
+            ? framed
             : Builder(
                 builder: (context) {
                   final bottom = MediaQuery.paddingOf(context).bottom;
                   return Padding(
                     padding: EdgeInsets.only(bottom: bottom),
-                    child: MediaQuery.removePadding(context: context, removeBottom: true, child: body!),
+                    child: MediaQuery.removePadding(context: context, removeBottom: true, child: framed),
                   );
                 },
               ),
         bottomNavigationBar: bottomNavigationBar,
+        floatingActionButtonLocation: maxContentWidth == double.infinity ? null : FramedFabLocation(maxContentWidth),
         floatingActionButton: floatingActionButton == null || !padBottom
             ? floatingActionButton
             : Padding(

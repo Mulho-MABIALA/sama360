@@ -234,6 +234,7 @@ class _PurchaseEditorScreenState extends ConsumerState<PurchaseEditorScreen> {
   @override
   Widget build(BuildContext context) {
     return AuroraScaffold(
+      maxContentWidth: 760, // formulaire : largeur confortable sur grand écran
       appBar: AppBar(
         title: Text(_editing ? 'Modifier le bon' : 'Nouvel achat', style: const TextStyle(fontWeight: FontWeight.w800)),
       ),

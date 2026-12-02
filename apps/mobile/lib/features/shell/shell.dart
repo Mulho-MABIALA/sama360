@@ -7,7 +7,9 @@ import '../../core/glass.dart';
 import '../offline/offline_ui.dart';
 import '../../core/providers.dart';
 import '../../core/theme.dart';
+import '../../core/responsive.dart';
 import '../../core/widgets.dart';
+import '../profile/profile_screen.dart' show MeAvatar;
 import '../auth/auth_controller.dart';
 import '../sales/cart.dart';
 
@@ -20,7 +22,25 @@ class AppShell extends StatelessWidget {
   void _go(int branch) => shell.goBranch(branch, initialLocation: branch == shell.currentIndex);
 
   @override
-  Widget build(BuildContext context) => AuroraScaffold(
+  Widget build(BuildContext context) {
+    final width = MediaQuery.sizeOf(context).width;
+    // Tablette, ordinateur, télé : menu sur le côté au lieu de la barre du bas.
+    if (width >= Breakpoints.rail) {
+      return AuroraScaffold(
+        padBottom: false,
+        maxContentWidth: double.infinity,
+        body: Row(
+          children: [
+            SideNav(extended: width >= Breakpoints.extended, current: shell.currentIndex, onGo: _go),
+            Expanded(child: SyncScheduler(child: shell)),
+          ],
+        ),
+      );
+    }
+    return _phone(context);
+  }
+
+  Widget _phone(BuildContext context) => AuroraScaffold(
     // Les pages passent sous la barre : le verre floute leur fond.
     extendBody: true,
     padBottom: false,
@@ -84,6 +104,224 @@ class AppShell extends StatelessWidget {
       ),
     ),
   );
+}
+
+/// Menu de côté (tablette, ordinateur, télé) : Vendre en tête, puis les mêmes onglets que la barre
+/// du bas, et le compte en pied. Replié (icônes) sur tablette, avec les noms sur grand écran.
+class SideNav extends ConsumerWidget {
+  const SideNav({super.key, required this.extended, required this.current, required this.onGo});
+  final bool extended;
+  final int current;
+  final void Function(int branch) onGo;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final items = <(String, IconData, IconData, bool, VoidCallback)>[
+      ('Accueil', Icons.home_outlined, Icons.home_rounded, current == 0, () => onGo(0)),
+      ('Stock', Icons.inventory_2_outlined, Icons.inventory_2, current == 2, () => onGo(2)),
+      ('Clients', Icons.people_alt_outlined, Icons.people_alt, current == 3, () => onGo(3)),
+      ('Ventes', Icons.receipt_long_outlined, Icons.receipt_long, false, () => context.push('/sales')),
+    ];
+    return SafeArea(
+      right: false,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(12, 12, 4, 12),
+        child: Glass(
+          radius: 28,
+          blur: 24,
+          child: SizedBox(
+            width: extended ? 232 : 96,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                const SizedBox(height: 18),
+                if (extended)
+                  const Padding(
+                    padding: EdgeInsets.symmetric(horizontal: 18),
+                    child: Row(children: [BrandMark(size: 34), SizedBox(width: 10), SamaLogo(size: 24)]),
+                  )
+                else
+                  const Center(child: BrandMark(size: 38)),
+                const SizedBox(height: 22),
+                if (extended)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 14),
+                    child: _WideSellButton(selected: current == 1, onTap: () => onGo(1)),
+                  )
+                else
+                  Center(
+                    child: SellButton(selected: current == 1, onTap: () => onGo(1)),
+                  ),
+                const SizedBox(height: 18),
+                for (final (label, icon, selectedIcon, selected, onTap) in items)
+                  _SideItem(
+                    label: label,
+                    icon: icon,
+                    selectedIcon: selectedIcon,
+                    selected: selected,
+                    extended: extended,
+                    onTap: onTap,
+                  ),
+                const Spacer(),
+                _SideItem(
+                  label: 'Mon compte',
+                  icon: Icons.person_outline_rounded,
+                  selectedIcon: Icons.person_rounded,
+                  selected: false,
+                  extended: extended,
+                  leading: const MeAvatar(size: 30),
+                  onTap: () => context.push('/account'),
+                ),
+                const SizedBox(height: 12),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _SideItem extends StatelessWidget {
+  const _SideItem({
+    required this.label,
+    required this.icon,
+    required this.selectedIcon,
+    required this.selected,
+    required this.extended,
+    required this.onTap,
+    this.leading,
+  });
+  final String label;
+  final IconData icon;
+  final IconData selectedIcon;
+  final bool selected;
+  final bool extended;
+  final VoidCallback onTap;
+  final Widget? leading;
+
+  @override
+  Widget build(BuildContext context) {
+    final color = selected ? AppColors.green : AppColors.muted;
+    final glyph = leading ?? Icon(selected ? selectedIcon : icon, color: color, size: 24);
+    final bg = selected ? AppColors.green.withValues(alpha: 0.13) : Colors.transparent;
+    return Padding(
+      padding: EdgeInsets.symmetric(horizontal: extended ? 12 : 10, vertical: 3),
+      child: Semantics(
+        button: true,
+        selected: selected,
+        label: label,
+        excludeSemantics: true,
+        child: Material(
+          color: bg,
+          borderRadius: BorderRadius.circular(16),
+          child: InkWell(
+            borderRadius: BorderRadius.circular(16),
+            onTap: onTap,
+            child: Padding(
+              padding: EdgeInsets.symmetric(horizontal: extended ? 14 : 4, vertical: extended ? 12 : 10),
+              child: extended
+                  ? Row(
+                      children: [
+                        glyph,
+                        const SizedBox(width: 14),
+                        Expanded(
+                          child: Text(
+                            label,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 15,
+                              fontWeight: selected ? FontWeight.w800 : FontWeight.w600,
+                              color: selected ? AppColors.green : AppColors.ink,
+                            ),
+                          ),
+                        ),
+                      ],
+                    )
+                  : Column(
+                      children: [
+                        glyph,
+                        const SizedBox(height: 4),
+                        Text(
+                          label,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 11.5,
+                            fontWeight: selected ? FontWeight.w800 : FontWeight.w600,
+                            color: color,
+                          ),
+                        ),
+                      ],
+                    ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// « Vendre » en grand bouton du menu de côté déplié, avec le nombre d'articles du panier.
+class _WideSellButton extends ConsumerWidget {
+  const _WideSellButton({required this.selected, required this.onTap});
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final n = ref.watch(cartProvider).itemCount.ceil();
+    return Semantics(
+      button: true,
+      selected: selected,
+      label: n > 0 ? 'Vendre, $n article${n > 1 ? 's' : ''} au panier' : 'Vendre',
+      excludeSemantics: true,
+      child: Material(
+        borderRadius: BorderRadius.circular(18),
+        clipBehavior: Clip.antiAlias,
+        elevation: selected ? 6 : 3,
+        shadowColor: AppColors.green.withValues(alpha: 0.5),
+        child: Ink(
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: [AppColors.leaf, AppColors.green],
+            ),
+          ),
+          child: InkWell(
+            onTap: onTap,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+              child: Row(
+                children: [
+                  Icon(Icons.point_of_sale_rounded, color: AppColors.onGreen, size: 24),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Text(
+                      'Vendre',
+                      style: TextStyle(color: AppColors.onGreen, fontWeight: FontWeight.w900, fontSize: 16),
+                    ),
+                  ),
+                  if (n > 0)
+                    Container(
+                      key: const Key('cart_badge'),
+                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                      decoration: BoxDecoration(color: AppColors.orange, borderRadius: BorderRadius.circular(11)),
+                      child: Text(
+                        n > 99 ? '99+' : '$n',
+                        style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w900),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 }
 
 class _Tab extends StatelessWidget {

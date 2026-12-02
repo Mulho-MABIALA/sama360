@@ -191,6 +191,7 @@ class _CustomerEditorScreenState extends ConsumerState<CustomerEditorScreen> {
     final canDelete = ref.watch(canProvider('contacts:write'));
     final who = _supplier ? 'fournisseur' : 'client';
     return AuroraScaffold(
+      maxContentWidth: 760, // formulaire : largeur confortable sur grand écran
       appBar: AppBar(
         title: Text(
           _editing ? 'Modifier le $who' : 'Nouveau $who',

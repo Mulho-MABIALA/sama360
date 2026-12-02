@@ -14,6 +14,7 @@ import 'core/keyboard_shortcuts.dart';
 import 'core/offline/kv_store.dart';
 import 'core/offline/pending_sales.dart';
 import 'core/providers.dart';
+import 'core/responsive.dart';
 import 'core/push.dart';
 import 'core/theme.dart';
 import 'features/auth/auth_controller.dart';
@@ -88,11 +89,14 @@ class SamaApp extends ConsumerWidget {
         final gated = _Precache(
           child: KeyboardShortcuts(child: PinGate(child: child!)),
         );
-        if (!display.largeText) return gated;
+        // Télé et grands écrans : toute l'interface agrandie (voir UiScale)
+        if (!display.largeText) return UiScale(child: gated);
         final mq = MediaQuery.of(context);
-        return MediaQuery(
-          data: mq.copyWith(textScaler: TextScaler.linear((mq.textScaler.scale(1) * largeTextScale).clamp(1.0, 2.0))),
-          child: gated,
+        return UiScale(
+          child: MediaQuery(
+            data: mq.copyWith(textScaler: TextScaler.linear((mq.textScaler.scale(1) * largeTextScale).clamp(1.0, 2.0))),
+            child: gated,
+          ),
         );
       },
     );

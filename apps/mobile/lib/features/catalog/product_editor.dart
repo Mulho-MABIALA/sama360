@@ -520,6 +520,7 @@ class _ProductEditorScreenState extends ConsumerState<ProductEditorScreen> {
     final margin = price - cost;
     final digits = [FilteringTextInputFormatter.digitsOnly];
     return AuroraScaffold(
+      maxContentWidth: 760, // formulaire : largeur confortable sur grand écran
       appBar: AppBar(
         title: Text(
           _editing ? 'Fiche produit' : 'Nouveau produit',

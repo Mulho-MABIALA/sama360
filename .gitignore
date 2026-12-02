@@ -18,3 +18,4 @@ dump.rdb
 builds/
 apps/mobile/android/build/
 apps/mobile/test/screenshots/tour/
+apps/mobile/test/screenshots/responsive/

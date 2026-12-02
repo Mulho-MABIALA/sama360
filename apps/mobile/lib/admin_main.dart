@@ -145,6 +145,7 @@ class _AdminSplash extends StatelessWidget {
   const _AdminSplash();
   @override
   Widget build(BuildContext context) => const AuroraScaffold(
+    maxContentWidth: double.infinity,
     body: Center(
       child: Column(
         mainAxisSize: MainAxisSize.min,
@@ -163,6 +164,7 @@ class _AdminDenied extends ConsumerWidget {
   const _AdminDenied();
   @override
   Widget build(BuildContext context, WidgetRef ref) => AuroraScaffold(
+    maxContentWidth: double.infinity, // le back office gère sa propre mise en page
     body: Center(
       child: Padding(
         padding: const EdgeInsets.all(24),

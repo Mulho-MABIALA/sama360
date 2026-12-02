@@ -8,6 +8,7 @@ import '../../core/format.dart';
 import '../../core/glass.dart';
 import '../../core/models.dart';
 import '../../core/providers.dart';
+import '../../core/responsive.dart';
 import '../../core/theme.dart';
 import '../../core/trades.dart';
 import '../../core/widgets.dart';
@@ -279,87 +280,97 @@ class HomeScreen extends ConsumerWidget {
     }
 
     return AuroraScaffold(
-      body: RefreshIndicator(
-        onRefresh: () async {
-          refreshBusinessData(ref);
-          ref.invalidate(currentBusinessProvider);
-        },
-        child: ListView(
-          padding: EdgeInsets.zero,
-          children: [
-            _Hero(
-              name: auth?.me?.fullName,
-              business: auth?.business?.name,
-              card: _CashCard(showFigures: canReports, onExpense: () => _addExpense(context, ref)),
-            ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 40, 16, 24),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  const SyncBanner(padding: EdgeInsets.only(bottom: 14)),
-                  if (newShopOrders > 0) ...[_ShopOrdersBanner(count: newShopOrders), const SizedBox(height: 12)],
-                  if (lowStock > 0) ...[_LowStockBanner(count: lowStock), const SizedBox(height: 18)],
-                  const OnboardingCard(),
-                  if (simple) ...[
-                    _SimpleHome(onMore: () => _showMore(context, ref, open)),
-                  ] else ...[
-                    Row(
-                      children: [
-                        const Expanded(child: _SectionTitle('Vos raccourcis')),
-                        TextButton.icon(
-                          key: const Key('edit_pins'),
-                          style: TextButton.styleFrom(visualDensity: VisualDensity.compact),
-                          onPressed: () => _editPins(context, ref, shown, visible),
-                          icon: const Icon(Icons.edit_rounded, size: 17),
-                          label: const Text('Modifier'),
+      // La photo du jour reste en pleine largeur ; le contenu est centré par [gutter].
+      maxContentWidth: double.infinity,
+      body: LayoutBuilder(
+        builder: (context, box) {
+          final gutter = sideGutter(box.maxWidth);
+          // Raccourcis : 4 par ligne sur téléphone, jusqu'à 8 sur grand écran
+          final perRow = ((box.maxWidth - 2 * gutter) / 116).floor().clamp(4, 8);
+          return RefreshIndicator(
+            onRefresh: () async {
+              refreshBusinessData(ref);
+              ref.invalidate(currentBusinessProvider);
+            },
+            child: ListView(
+              padding: EdgeInsets.zero,
+              children: [
+                _Hero(
+                  gutter: gutter,
+                  name: auth?.me?.fullName,
+                  business: auth?.business?.name,
+                  card: _CashCard(showFigures: canReports, onExpense: () => _addExpense(context, ref)),
+                ),
+                Padding(
+                  padding: EdgeInsets.fromLTRB(gutter, 40, gutter, 24),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      const SyncBanner(padding: EdgeInsets.only(bottom: 14)),
+                      if (newShopOrders > 0) ...[_ShopOrdersBanner(count: newShopOrders), const SizedBox(height: 12)],
+                      if (lowStock > 0) ...[_LowStockBanner(count: lowStock), const SizedBox(height: 18)],
+                      const OnboardingCard(),
+                      if (simple) ...[
+                        _SimpleHome(onMore: () => _showMore(context, ref, open)),
+                      ] else ...[
+                        Row(
+                          children: [
+                            const Expanded(child: _SectionTitle('Vos raccourcis')),
+                            TextButton.icon(
+                              key: const Key('edit_pins'),
+                              style: TextButton.styleFrom(visualDensity: VisualDensity.compact),
+                              onPressed: () => _editPins(context, ref, shown, visible),
+                              icon: const Icon(Icons.edit_rounded, size: 17),
+                              label: const Text('Modifier'),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 4),
+                        // Comme Wave : une seule carte, des icônes dans des carrés doux, sans tuile autour.
+                        Glass(
+                          radius: 24,
+                          blur: 14,
+                          padding: const EdgeInsets.fromLTRB(6, 14, 6, 6),
+                          child: GridView.count(
+                            crossAxisCount: perRow,
+                            shrinkWrap: true,
+                            padding: EdgeInsets.zero,
+                            physics: const NeverScrollableScrollPhysics(),
+                            mainAxisSpacing: 6,
+                            crossAxisSpacing: 4,
+                            childAspectRatio: 1.0,
+                            children: [
+                              for (final s in shown) _ServiceTile(service: s, onTap: () => open(s)),
+                              _ServiceTile(
+                                service: const _Service('Plus', Icons.apps_rounded, Color(0xFF5E6E66)),
+                                onTap: () => _showMore(context, ref, open),
+                              ),
+                            ],
+                          ),
+                        ),
+                        if (canReports) const LocationsOfDay(),
+                        if (canReports) const _SellersOfDay(),
+                        const SizedBox(height: 22),
+                        const _SectionTitle('À la une'),
+                        const SizedBox(height: 10),
+                        const PromoCarousel(),
+                        const SizedBox(height: 10),
+                        Center(
+                          child: TextButton.icon(
+                            key: const Key('simple_mode_on'),
+                            onPressed: () => ref.read(displaySettingsProvider.notifier).setSimple(true),
+                            icon: const Icon(Icons.touch_app_rounded, size: 18),
+                            label: const Text('Trop de choses ? Passer en mode simple'),
+                          ),
                         ),
                       ],
-                    ),
-                    const SizedBox(height: 4),
-                    // Comme Wave : une seule carte, des icônes dans des carrés doux, sans tuile autour.
-                    Glass(
-                      radius: 24,
-                      blur: 14,
-                      padding: const EdgeInsets.fromLTRB(6, 14, 6, 6),
-                      child: GridView.count(
-                        crossAxisCount: 4,
-                        shrinkWrap: true,
-                        padding: EdgeInsets.zero,
-                        physics: const NeverScrollableScrollPhysics(),
-                        mainAxisSpacing: 6,
-                        crossAxisSpacing: 4,
-                        childAspectRatio: 1.0,
-                        children: [
-                          for (final s in shown) _ServiceTile(service: s, onTap: () => open(s)),
-                          _ServiceTile(
-                            service: const _Service('Plus', Icons.apps_rounded, Color(0xFF5E6E66)),
-                            onTap: () => _showMore(context, ref, open),
-                          ),
-                        ],
-                      ),
-                    ),
-                    if (canReports) const LocationsOfDay(),
-                    if (canReports) const _SellersOfDay(),
-                    const SizedBox(height: 22),
-                    const _SectionTitle('À la une'),
-                    const SizedBox(height: 10),
-                    const PromoCarousel(),
-                    const SizedBox(height: 10),
-                    Center(
-                      child: TextButton.icon(
-                        key: const Key('simple_mode_on'),
-                        onPressed: () => ref.read(displaySettingsProvider.notifier).setSimple(true),
-                        icon: const Icon(Icons.touch_app_rounded, size: 18),
-                        label: const Text('Trop de choses ? Passer en mode simple'),
-                      ),
-                    ),
-                  ],
-                ],
-              ),
+                    ],
+                  ),
+                ),
+              ],
             ),
-          ],
-        ),
+          );
+        },
       ),
     );
   }
@@ -620,8 +631,11 @@ class _SectionTitle extends StatelessWidget {
 /// En-tête : photo du monument du jour (repli : aurora émeraude), salutation,
 /// caisse du jour en verre et barre de recherche qui chevauche le bas.
 class _Hero extends StatelessWidget {
-  const _Hero({this.name, this.business, required this.card});
+  const _Hero({this.name, this.business, required this.card, this.gutter = 16});
   final String? name;
+
+  /// Marge de côté : 16 sur téléphone, plus sur grand écran pour centrer le contenu.
+  final double gutter;
   final String? business;
   final Widget card;
 
@@ -640,7 +654,7 @@ class _Hero extends StatelessWidget {
               children: [
                 const Positioned.fill(child: MonumentBackdrop()),
                 Padding(
-                  padding: EdgeInsets.fromLTRB(16, top + 12, 16, 60),
+                  padding: EdgeInsets.fromLTRB(gutter, top + 12, gutter, 60),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
@@ -736,8 +750,8 @@ class _Hero extends StatelessWidget {
           ),
         ),
         Positioned(
-          left: 16,
-          right: 16,
+          left: gutter,
+          right: gutter,
           bottom: -27,
           // Fond plein (pas de verre) : la photo et la carte du dessus ne transparaissent pas,
           // même sur iPhone où le flou est coupé.

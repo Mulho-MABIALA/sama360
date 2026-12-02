@@ -11,6 +11,7 @@ import '../../core/format.dart';
 import '../../core/glass.dart';
 import '../../core/models.dart';
 import '../../core/providers.dart';
+import '../../core/responsive.dart';
 import '../../core/theme.dart';
 import '../../core/widgets.dart';
 import '../home/monument.dart' show MonumentBackdrop;
@@ -101,8 +102,7 @@ class _PhoneScreenState extends ConsumerState<PhoneScreen> {
         alignment: Alignment.topCenter,
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 560),
-          child: ListView(
-            padding: EdgeInsets.zero,
+          child: CenteredScroll(
             children: [
               // En-tête émeraude : logo brillant et nom XIM juste dessous.
               MonumentHeader(
@@ -333,8 +333,7 @@ class _OtpScreenState extends ConsumerState<OtpScreen> {
         alignment: Alignment.topCenter,
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 560),
-          child: ListView(
-            padding: EdgeInsets.zero,
+          child: CenteredScroll(
             children: [
               // En-tête émeraude, comme l'écran du numéro : le moyen d'envoi et le numéro.
               MonumentHeader(
@@ -449,10 +448,7 @@ class _OtpScreenState extends ConsumerState<OtpScreen> {
                                           child: CircularProgressIndicator(strokeWidth: 2),
                                         )
                                       : Icon(_icon(c), size: 19),
-                                  label: FittedBox(
-                                    fit: BoxFit.scaleDown,
-                                    child: Text(c.action),
-                                  ),
+                                  label: FittedBox(fit: BoxFit.scaleDown, child: Text(c.action)),
                                 ),
                               ),
                             ],
@@ -592,7 +588,10 @@ class MonumentHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => ClipRRect(
-    borderRadius: const BorderRadius.vertical(bottom: Radius.circular(40)),
+    // Grand écran : l'en-tête flotte au milieu, arrondi de partout
+    borderRadius: isWideScreen(context)
+        ? BorderRadius.circular(32)
+        : const BorderRadius.vertical(bottom: Radius.circular(40)),
     child: Stack(
       children: [
         const Positioned.fill(
@@ -665,8 +664,7 @@ class _ProfileSetupScreenState extends ConsumerState<ProfileSetupScreen> {
         alignment: Alignment.topCenter,
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 560),
-          child: ListView(
-            padding: EdgeInsets.zero,
+          child: CenteredScroll(
             children: [
               MonumentHeader(
                 child: Padding(

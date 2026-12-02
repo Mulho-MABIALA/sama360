@@ -152,6 +152,7 @@ class _DocumentEditorScreenState extends ConsumerState<DocumentEditorScreen> {
     final title = widget.editId != null ? 'Modifier le devis' : (_isQuote ? 'Nouveau devis' : 'Nouvelle facture');
     final terms = _isQuote ? _quoteValidity : _invoiceTerms;
     return AuroraScaffold(
+      maxContentWidth: 760, // formulaire : largeur confortable sur grand écran
       appBar: AppBar(
         title: Text(title, style: const TextStyle(fontWeight: FontWeight.w800)),
       ),

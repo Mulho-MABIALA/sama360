@@ -91,23 +91,26 @@ class AdminShell extends ConsumerWidget {
     builder: (ctx) => SafeArea(
       child: SingleChildScrollView(
         child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          for (final s in AdminSection.values)
-            if (!AdminSection.phoneTabs.contains(s))
-              ListTile(
-                key: Key('admin_more_${s.name}'),
-                leading: _Badged(count: badgeOf(s), child: Icon(s.icon, color: AppColors.green)),
-                title: Text(s.label, style: TextStyle(fontWeight: s == section ? FontWeight.w900 : FontWeight.w600)),
-                selected: s == section,
-                onTap: () {
-                  Navigator.pop(ctx);
-                  _open(context, s);
-                },
-              ),
-          const SizedBox(height: 8),
-        ],
-      ),
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            for (final s in AdminSection.values)
+              if (!AdminSection.phoneTabs.contains(s))
+                ListTile(
+                  key: Key('admin_more_${s.name}'),
+                  leading: _Badged(
+                    count: badgeOf(s),
+                    child: Icon(s.icon, color: AppColors.green),
+                  ),
+                  title: Text(s.label, style: TextStyle(fontWeight: s == section ? FontWeight.w900 : FontWeight.w600)),
+                  selected: s == section,
+                  onTap: () {
+                    Navigator.pop(ctx);
+                    _open(context, s);
+                  },
+                ),
+            const SizedBox(height: 8),
+          ],
+        ),
       ),
     ),
   );
@@ -158,10 +161,10 @@ class AdminShell extends ConsumerWidget {
                       if (country != null) ...[CountryFlag(country!, width: 18), const SizedBox(width: 6)],
                       Expanded(
                         child: Text(
-                    subtitle!,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(color: AppColors.muted, fontSize: 13),
+                          subtitle!,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(color: AppColors.muted, fontSize: 13),
                         ),
                       ),
                     ],
@@ -209,6 +212,7 @@ class AdminShell extends ConsumerWidget {
 
     if (wide) {
       return AuroraScaffold(
+        maxContentWidth: double.infinity, // le back office gère sa propre mise en page
         body: Row(
           children: [
             _Sidebar(current: section, badgeOf: badgeOf, onOpen: (s) => _open(context, s)),
@@ -218,6 +222,7 @@ class AdminShell extends ConsumerWidget {
       );
     }
     return AuroraScaffold(
+      maxContentWidth: double.infinity, // le back office gère sa propre mise en page
       extendBody: true,
       body: content,
       bottomNavigationBar: back
@@ -304,7 +309,11 @@ class _NavTab extends StatelessWidget {
           children: [
             _Badged(
               count: badge,
-              child: Icon(section?.icon ?? Icons.menu_rounded, color: selected ? AppColors.green : AppColors.muted, size: 22),
+              child: Icon(
+                section?.icon ?? Icons.menu_rounded,
+                color: selected ? AppColors.green : AppColors.muted,
+                size: 22,
+              ),
             ),
             const SizedBox(height: 2),
             Text(
@@ -379,7 +388,11 @@ class _Sidebar extends ConsumerWidget {
       tooltip: small ? 'Agrandir le menu' : 'Réduire le menu',
       visualDensity: VisualDensity.compact,
       onPressed: () => ref.read(adminSidebarCollapsedProvider.notifier).toggle(),
-      icon: Icon(small ? Icons.keyboard_double_arrow_right_rounded : Icons.keyboard_double_arrow_left_rounded, color: muted, size: 20),
+      icon: Icon(
+        small ? Icons.keyboard_double_arrow_right_rounded : Icons.keyboard_double_arrow_left_rounded,
+        color: muted,
+        size: 20,
+      ),
     );
     final logo = Container(
       width: 44,
@@ -439,7 +452,12 @@ class _Sidebar extends ConsumerWidget {
                                   child: const Text(
                                     'BACK OFFICE',
                                     maxLines: 1,
-                                    style: TextStyle(color: muted, fontSize: 9.5, fontWeight: FontWeight.w800, letterSpacing: 1.2),
+                                    style: TextStyle(
+                                      color: muted,
+                                      fontSize: 9.5,
+                                      fontWeight: FontWeight.w800,
+                                      letterSpacing: 1.2,
+                                    ),
                                   ),
                                 ),
                               ],
@@ -536,7 +554,11 @@ class _Sidebar extends ConsumerWidget {
                                     me?.fullName?.trim().isNotEmpty == true ? me!.fullName! : 'Équipe XIM',
                                     maxLines: 1,
                                     overflow: TextOverflow.ellipsis,
-                                    style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 13),
+                                    style: const TextStyle(
+                                      color: Colors.white,
+                                      fontWeight: FontWeight.w800,
+                                      fontSize: 13,
+                                    ),
                                   ),
                                   Text(
                                     me == null ? 'Administrateur' : intlPhone(me.phone),
@@ -668,7 +690,9 @@ class _SideItem extends StatelessWidget {
             child: Padding(
               padding: EdgeInsets.fromLTRB(0, 7, compact ? 0 : 12, 7),
               child: compact
-                  ? Center(child: _Badged(count: badge, child: icon))
+                  ? Center(
+                      child: _Badged(count: badge, child: icon),
+                    )
                   : Row(
                       children: [
                         // Repère de la page ouverte
@@ -702,7 +726,11 @@ class _SideItem extends StatelessWidget {
                             decoration: BoxDecoration(color: AppColors.orange, borderRadius: BorderRadius.circular(20)),
                             child: Text(
                               '$badge',
-                              style: const TextStyle(color: Color(0xFF3A1700), fontWeight: FontWeight.w900, fontSize: 12),
+                              style: const TextStyle(
+                                color: Color(0xFF3A1700),
+                                fontWeight: FontWeight.w900,
+                                fontSize: 12,
+                              ),
                             ),
                           ),
                       ],
@@ -717,9 +745,13 @@ class _SideItem extends StatelessWidget {
 
 /// Enregistrement d'un fichier exporté (remplacé dans les tests).
 final adminSaveFileProvider = Provider<Future<void> Function(List<int> bytes, String name)>(
-  (ref) => (bytes, name) => SharePlus.instance.share(
-    ShareParams(files: [XFile.fromData(Uint8List.fromList(bytes), mimeType: 'text/csv', name: name)], fileNameOverrides: [name]),
-  ),
+  (ref) =>
+      (bytes, name) => SharePlus.instance.share(
+        ShareParams(
+          files: [XFile.fromData(Uint8List.fromList(bytes), mimeType: 'text/csv', name: name)],
+          fileNameOverrides: [name],
+        ),
+      ),
 );
 
 /// Bouton « Exporter » : télécharge la liste au format Excel (CSV « ; »).
@@ -810,10 +842,7 @@ class _AdminClockState extends ConsumerState<AdminClock> {
                 DateFormat('HH:mm', 'fr').format(now),
                 style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 17, height: 1.1),
               ),
-              Text(
-                day[0].toUpperCase() + day.substring(1),
-                style: TextStyle(color: AppColors.muted, fontSize: 11.5),
-              ),
+              Text(day[0].toUpperCase() + day.substring(1), style: TextStyle(color: AppColors.muted, fontSize: 11.5)),
             ],
           ),
         ],
@@ -846,12 +875,7 @@ class AdminFooter extends StatelessWidget {
           Icon(Icons.verified_user_rounded, size: 13, color: AppColors.muted),
           const SizedBox(width: 4),
           Expanded(
-            child: Text(
-              'Actions de l’équipe enregistrées',
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: style,
-            ),
+            child: Text('Actions de l’équipe enregistrées', maxLines: 1, overflow: TextOverflow.ellipsis, style: style),
           ),
           Text('© ${DateTime.now().year} XIM · Zolaa Tech, Dakar', style: style),
         ],
