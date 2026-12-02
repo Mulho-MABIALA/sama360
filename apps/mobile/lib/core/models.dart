@@ -855,9 +855,26 @@ class DaySummary {
     this.last7Days = const [],
     this.previous7DaysRevenue = 0,
     this.byLocation = const [],
+    this.cashNet,
+    this.cashRepayments = 0,
+    this.cashExpenses = 0,
   });
   final int salesCount;
   final int revenue;
+
+  /// Argent réellement encaissé aujourd'hui, moins ce qui est sorti : ventes payées et avances,
+  /// dettes remboursées, factures encaissées − dépenses, fournisseurs, sorties de caisse.
+  /// Une vente à crédit n'y compte que pour son avance. `null` sur un serveur plus ancien.
+  final int? cashNet;
+
+  /// Dettes remboursées par les clients sur la période (comptées dans [cashNet]).
+  final int cashRepayments;
+
+  /// Dépenses de la période (sorties de [cashNet]).
+  final int cashExpenses;
+
+  /// Le chiffre « en caisse » de l'accueil : l'encaissé net, à défaut ce que les ventes ont rapporté.
+  int get cashToday => cashNet ?? collected;
   final int grossProfit;
   final int netProfit;
   final int expenses;
@@ -885,6 +902,9 @@ class DaySummary {
     bySeller: [for (final v in (j['bySeller'] as List?) ?? const []) SellerStat.fromJson(v as Map<String, dynamic>)],
     last7Days: [for (final d in (j['last7Days'] as List?) ?? const []) _int((d as Map)['revenue'])],
     previous7DaysRevenue: _int(j['previous7DaysRevenue']),
+    cashNet: j['cash'] is Map ? _int((j['cash'] as Map)['net']) : null,
+    cashRepayments: j['cash'] is Map ? _int((j['cash'] as Map)['repayments']) : 0,
+    cashExpenses: j['cash'] is Map ? _int((j['cash'] as Map)['expenses']) : 0,
     byLocation: [
       for (final l in (j['byLocation'] as List?) ?? const [])
         LocationStat(
@@ -2693,7 +2713,11 @@ class CashSession {
     this.difference,
     this.lines,
     this.movements = const [],
+    this.autoClosed = false,
   });
+
+  /// Oubliée : fermée d'elle-même à minuit, sans comptage.
+  final bool autoClosed;
   final String id;
   final String number;
   final bool open;
@@ -2728,6 +2752,7 @@ class CashSession {
     difference: j['difference'] == null ? null : _int(j['difference']),
     lines: (j['lines'] as List?)?.map((e) => CashCountLine.fromJson(e as Map<String, dynamic>)).toList(),
     movements: ((j['movements'] as List?) ?? []).map((e) => CashMovement.fromJson(e as Map<String, dynamic>)).toList(),
+    autoClosed: j['autoClosed'] == true,
   );
 }
 
@@ -2744,7 +2769,9 @@ class CashSessionSummary {
     this.salesCount,
     this.countedTotal,
     this.difference,
+    this.autoClosed = false,
   });
+  final bool autoClosed;
   final String id;
   final String number;
   final bool open;
@@ -2768,6 +2795,7 @@ class CashSessionSummary {
     salesTotal: j['salesTotal'] == null ? null : _int(j['salesTotal']),
     salesCount: j['salesCount'] == null ? null : _int(j['salesCount']),
     countedTotal: j['countedTotal'] == null ? null : _int(j['countedTotal']),
+    autoClosed: j['autoClosed'] == true,
     difference: j['difference'] == null ? null : _int(j['difference']),
   );
 }
@@ -3989,4 +4017,34 @@ class SalesPage {
   final int count;
   final int amount;
   final int due;
+}
+
+/// Un client qui rembourse (tout ou partie de) sa dette.
+class Repayment {
+  const Repayment({
+    required this.id,
+    required this.customerId,
+    required this.customerName,
+    required this.amount,
+    required this.method,
+    required this.occurredAt,
+    this.cashierName,
+  });
+  final String id;
+  final String customerId;
+  final String customerName;
+  final int amount;
+  final String method;
+  final DateTime occurredAt;
+  final String? cashierName;
+
+  factory Repayment.fromJson(Map<String, dynamic> j) => Repayment(
+    id: j['id'] as String,
+    customerId: j['customerId'] as String,
+    customerName: j['customerName'] as String? ?? '',
+    amount: _int(j['amount']),
+    method: j['method'] as String? ?? 'cash',
+    occurredAt: DateTime.parse(j['occurredAt'] as String),
+    cashierName: j['cashierName'] as String?,
+  );
 }

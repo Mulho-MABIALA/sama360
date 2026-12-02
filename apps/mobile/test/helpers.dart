@@ -467,22 +467,82 @@ class FakeRepo extends SamaRepository {
 
   // ───── supervision (back office)
   final adminEvents = <AdminEvent>[
-    AdminEvent(kind: ActivityKind.shop, at: DateTime(2026, 11, 30, 18, 42), title: 'Nouvelle boutique', detail: 'Dakar', who: 'Fatou Sow', businessId: 'b6', business: 'Chez Fatou'),
-    AdminEvent(kind: ActivityKind.feedback, at: DateTime(2026, 11, 30, 15, 5), title: 'Suggestion', detail: 'Pouvoir imprimer les factures en A5', who: 'Modou', businessId: 'b7', business: 'Boulangerie Touba'),
-    AdminEvent(kind: ActivityKind.payment, at: DateTime(2026, 11, 30, 11, 20), title: 'Paiement par transfert à vérifier', detail: 'Mois · 5000 F · wave', businessId: 'b5', business: 'Diop Cosmétiques'),
-    AdminEvent(kind: ActivityKind.team, at: DateTime(2026, 11, 29, 17, 0), title: 'Mois offert', detail: 'Geste commercial', who: 'Awa Diallo', businessId: 'b1', business: 'XIM'),
+    AdminEvent(
+      kind: ActivityKind.shop,
+      at: DateTime(2026, 11, 30, 18, 42),
+      title: 'Nouvelle boutique',
+      detail: 'Dakar',
+      who: 'Fatou Sow',
+      businessId: 'b6',
+      business: 'Chez Fatou',
+    ),
+    AdminEvent(
+      kind: ActivityKind.feedback,
+      at: DateTime(2026, 11, 30, 15, 5),
+      title: 'Suggestion',
+      detail: 'Pouvoir imprimer les factures en A5',
+      who: 'Modou',
+      businessId: 'b7',
+      business: 'Boulangerie Touba',
+    ),
+    AdminEvent(
+      kind: ActivityKind.payment,
+      at: DateTime(2026, 11, 30, 11, 20),
+      title: 'Paiement par transfert à vérifier',
+      detail: 'Mois · 5000 F · wave',
+      businessId: 'b5',
+      business: 'Diop Cosmétiques',
+    ),
+    AdminEvent(
+      kind: ActivityKind.team,
+      at: DateTime(2026, 11, 29, 17, 0),
+      title: 'Mois offert',
+      detail: 'Geste commercial',
+      who: 'Awa Diallo',
+      businessId: 'b1',
+      business: 'XIM',
+    ),
     AdminEvent(kind: ActivityKind.user, at: DateTime(2026, 11, 29, 9, 12), title: 'Nouveau compte', who: 'Awa Koné'),
   ];
   final adminUserList = <AdminUser>[
-    AdminUser(id: 'u1', phone: '+221772223344', name: 'Fatou Sow', suspended: false, createdAt: DateTime(2026, 11, 27), lastSeenAt: DateTime.now(), businesses: const [(id: 'b6', name: 'Chez Fatou', role: 'owner')]),
-    AdminUser(id: 'u2', phone: '+221773334455', name: 'Modou Fall', suspended: false, createdAt: DateTime(2026, 11, 24), lastSeenAt: DateTime.now().subtract(const Duration(days: 3)), businesses: const [(id: 'b7', name: 'Boulangerie Touba', role: 'owner')]),
-    AdminUser(id: 'u3', phone: '+2250707123456', name: 'Awa Koné', suspended: true, createdAt: DateTime(2026, 11, 21), lastSeenAt: null, businesses: const [(id: 'b8', name: 'Mode Abidjan', role: 'cashier')]),
+    AdminUser(
+      id: 'u1',
+      phone: '+221772223344',
+      name: 'Fatou Sow',
+      suspended: false,
+      createdAt: DateTime(2026, 11, 27),
+      lastSeenAt: DateTime.now(),
+      businesses: const [(id: 'b6', name: 'Chez Fatou', role: 'owner')],
+    ),
+    AdminUser(
+      id: 'u2',
+      phone: '+221773334455',
+      name: 'Modou Fall',
+      suspended: false,
+      createdAt: DateTime(2026, 11, 24),
+      lastSeenAt: DateTime.now().subtract(const Duration(days: 3)),
+      businesses: const [(id: 'b7', name: 'Boulangerie Touba', role: 'owner')],
+    ),
+    AdminUser(
+      id: 'u3',
+      phone: '+2250707123456',
+      name: 'Awa Koné',
+      suspended: true,
+      createdAt: DateTime(2026, 11, 21),
+      lastSeenAt: null,
+      businesses: const [(id: 'b8', name: 'Mode Abidjan', role: 'cashier')],
+    ),
   ];
   final suspendedUsers = <String, String>{};
 
   @override
-  Future<({List<AdminEvent> items, DateTime? next})> adminActivity({ActivityKind? kind, DateTime? before}) async =>
-      (items: [for (final e in adminEvents) if (kind == null || e.kind == kind) e], next: null);
+  Future<({List<AdminEvent> items, DateTime? next})> adminActivity({ActivityKind? kind, DateTime? before}) async => (
+    items: [
+      for (final e in adminEvents)
+        if (kind == null || e.kind == kind) e,
+    ],
+    next: null,
+  );
 
   @override
   Future<AdminPage<AdminUser>> adminUsers({String? q, bool? suspended, int page = 1}) async {
@@ -500,14 +560,30 @@ class FakeRepo extends SamaRepository {
     suspendedUsers[id] = reason;
     final i = adminUserList.indexWhere((u) => u.id == id);
     final u = adminUserList[i];
-    adminUserList[i] = AdminUser(id: u.id, phone: u.phone, name: u.name, suspended: true, createdAt: u.createdAt, lastSeenAt: u.lastSeenAt, businesses: u.businesses);
+    adminUserList[i] = AdminUser(
+      id: u.id,
+      phone: u.phone,
+      name: u.name,
+      suspended: true,
+      createdAt: u.createdAt,
+      lastSeenAt: u.lastSeenAt,
+      businesses: u.businesses,
+    );
   }
 
   @override
   Future<void> adminUnsuspendUser(String id) async => suspendedUsers.remove(id);
 
   final announcements = <AdminAnnouncement>[
-    AdminAnnouncement(id: 'a1', title: 'Maintenance dimanche', body: 'XIM sera indisponible de 2 h à 3 h.', country: null, recipients: 8, author: 'Awa Diallo', createdAt: DateTime(2026, 11, 28, 10)),
+    AdminAnnouncement(
+      id: 'a1',
+      title: 'Maintenance dimanche',
+      body: 'XIM sera indisponible de 2 h à 3 h.',
+      country: null,
+      recipients: 8,
+      author: 'Awa Diallo',
+      createdAt: DateTime(2026, 11, 28, 10),
+    ),
   ];
   final announced = <(String, String, String?)>[];
   @override
@@ -521,12 +597,45 @@ class FakeRepo extends SamaRepository {
   @override
   Future<AdminOrders> adminOrders({OrderState? status, int days = 30}) async {
     final all = [
-      AdminOrder(id: 'o1', number: 'CMD-0012', status: OrderState.fresh, customer: 'Aminata', delivery: true, total: 12500, createdAt: DateTime(2026, 11, 30, 19, 4), businessId: 'b1', business: 'XIM'),
-      AdminOrder(id: 'o2', number: 'CMD-0011', status: OrderState.completed, customer: 'Ibou', delivery: false, total: 7000, createdAt: DateTime(2026, 11, 29, 12, 30), businessId: 'b5', business: 'Diop Cosmétiques'),
-      AdminOrder(id: 'o3', number: 'CMD-0010', status: OrderState.cancelled, customer: 'Khady', delivery: true, total: 3500, createdAt: DateTime(2026, 11, 27, 9, 0), businessId: 'b1', business: 'XIM'),
+      AdminOrder(
+        id: 'o1',
+        number: 'CMD-0012',
+        status: OrderState.fresh,
+        customer: 'Aminata',
+        delivery: true,
+        total: 12500,
+        createdAt: DateTime(2026, 11, 30, 19, 4),
+        businessId: 'b1',
+        business: 'XIM',
+      ),
+      AdminOrder(
+        id: 'o2',
+        number: 'CMD-0011',
+        status: OrderState.completed,
+        customer: 'Ibou',
+        delivery: false,
+        total: 7000,
+        createdAt: DateTime(2026, 11, 29, 12, 30),
+        businessId: 'b5',
+        business: 'Diop Cosmétiques',
+      ),
+      AdminOrder(
+        id: 'o3',
+        number: 'CMD-0010',
+        status: OrderState.cancelled,
+        customer: 'Khady',
+        delivery: true,
+        total: 3500,
+        createdAt: DateTime(2026, 11, 27, 9, 0),
+        businessId: 'b1',
+        business: 'XIM',
+      ),
     ];
     return AdminOrders(
-      items: [for (final o in all) if (status == null || o.status == status) o],
+      items: [
+        for (final o in all)
+          if (status == null || o.status == status) o,
+      ],
       counts: {OrderState.fresh: 1, OrderState.completed: 1, OrderState.cancelled: 1},
       amount: 19500,
     );
@@ -534,13 +643,28 @@ class FakeRepo extends SamaRepository {
 
   final xteam = <TeamMember>[
     const TeamMember(id: 'u-me', phone: '+221771234567', name: 'Awa Diallo', fixed: true),
-    TeamMember(id: 'u9', phone: '+221776665544', name: 'Moussa Ndiaye', fixed: false, addedBy: 'Awa Diallo', addedAt: DateTime(2026, 11, 20)),
+    TeamMember(
+      id: 'u9',
+      phone: '+221776665544',
+      name: 'Moussa Ndiaye',
+      fixed: false,
+      addedBy: 'Awa Diallo',
+      addedAt: DateTime(2026, 11, 20),
+    ),
   ];
   @override
   Future<List<TeamMember>> adminTeam() async => xteam;
   @override
-  Future<void> adminAddTeam(String phone) async =>
-      xteam.add(TeamMember(id: 'u-new', phone: phone, name: 'Nouveau', fixed: false, addedBy: 'Awa Diallo', addedAt: DateTime(2026, 11, 30)));
+  Future<void> adminAddTeam(String phone) async => xteam.add(
+    TeamMember(
+      id: 'u-new',
+      phone: phone,
+      name: 'Nouveau',
+      fixed: false,
+      addedBy: 'Awa Diallo',
+      addedAt: DateTime(2026, 11, 30),
+    ),
+  );
   @override
   Future<void> adminRemoveTeam(String userId) async => xteam.removeWhere((m) => m.id == userId);
 
@@ -552,14 +676,42 @@ class FakeRepo extends SamaRepository {
   }
 
   final expensesList = <PlatformExpense>[
-    PlatformExpense(id: 'e1', label: 'Render (serveur)', category: ExpenseCategory.hosting, amount: 4500, spentOn: DateTime(2026, 11, 2)),
-    PlatformExpense(id: 'e2', label: 'Pub Facebook', category: ExpenseCategory.marketing, amount: 10000, spentOn: DateTime(2026, 11, 15), note: 'Lancement'),
+    PlatformExpense(
+      id: 'e1',
+      label: 'Render (serveur)',
+      category: ExpenseCategory.hosting,
+      amount: 4500,
+      spentOn: DateTime(2026, 11, 2),
+    ),
+    PlatformExpense(
+      id: 'e2',
+      label: 'Pub Facebook',
+      category: ExpenseCategory.marketing,
+      amount: 10000,
+      spentOn: DateTime(2026, 11, 15),
+      note: 'Lancement',
+    ),
   ];
   @override
   Future<List<PlatformExpense>> adminExpenses({String? month}) async => expensesList;
   @override
-  Future<void> adminAddExpense({required String label, required ExpenseCategory category, required int amount, required DateTime spentOn, String? note}) async =>
-      expensesList.insert(0, PlatformExpense(id: 'e${expensesList.length + 1}', label: label, category: category, amount: amount, spentOn: spentOn, note: note));
+  Future<void> adminAddExpense({
+    required String label,
+    required ExpenseCategory category,
+    required int amount,
+    required DateTime spentOn,
+    String? note,
+  }) async => expensesList.insert(
+    0,
+    PlatformExpense(
+      id: 'e${expensesList.length + 1}',
+      label: label,
+      category: category,
+      amount: amount,
+      spentOn: spentOn,
+      note: note,
+    ),
+  );
   @override
   Future<void> adminDeleteExpense(String id) async => expensesList.removeWhere((e) => e.id == id);
 
@@ -569,7 +721,11 @@ class FakeRepo extends SamaRepository {
     return AdminFinances(
       months: [
         for (var i = 11; i >= 0; i--)
-          FinanceMonth(DateTime(2026, 11 - i, 1), i == 0 ? 15000 : (i == 1 ? 5000 : 0), i == 0 ? spent : (i == 1 ? 4500 : 0)),
+          FinanceMonth(
+            DateTime(2026, 11 - i, 1),
+            i == 0 ? 15000 : (i == 1 ? 5000 : 0),
+            i == 0 ? spent : (i == 1 ? 4500 : 0),
+          ),
       ],
       allTimeRevenue: 20000,
       allTimeExpenses: spent + 4500,
@@ -590,7 +746,13 @@ class FakeRepo extends SamaRepository {
     'checkedAt': '2026-11-30T23:30:00Z',
     'database': {'ok': true, 'ms': 12},
     'redis': {'ok': true, 'ms': 3},
-    'server': {'version': '909257e', 'environment': 'production', 'uptimeMinutes': 184, 'node': 'v22', 'crashReports': true},
+    'server': {
+      'version': '909257e',
+      'environment': 'production',
+      'uptimeMinutes': 184,
+      'node': 'v22',
+      'crashReports': true,
+    },
     'otp': {'last24h': 14, 'last7d': 61, 'used24h': 5, 'whatsapp24h': 2},
     'sessions': {'active24h': 6, 'active7d': 9, 'suspendedAccounts': 1},
     'queues': {'pushDevices': 7, 'pushBacklog': 0, 'eventsBacklog': 2, 'eventsFailed': 0},
@@ -1808,10 +1970,35 @@ class FakeRepo extends SamaRepository {
       countedTotal: 45500,
       difference: -500,
     ),
+    CashSessionSummary(
+      id: 'cs9',
+      number: 'Z-2026-0005',
+      open: false,
+      userName: 'Fatou Ndiaye',
+      openedAt: DateTime(2026, 11, 14, 9, 0),
+      closedAt: DateTime(2026, 11, 15),
+      salesTotal: 12000,
+      salesCount: 3,
+      autoClosed: true,
+    ),
   ];
 
   @override
-  Future<CashSession> cashSession(String id) async => id == 'cs0' ? demoClosedSession : demoCashSession;
+  Future<CashSession> cashSession(String id) async => switch (id) {
+    'cs0' => demoClosedSession,
+    'cs9' => CashSession(
+      id: 'cs9',
+      number: 'Z-2026-0005',
+      open: false,
+      userId: 'u3',
+      userName: 'Fatou Ndiaye',
+      openedAt: DateTime(2026, 11, 14, 9, 0),
+      closedAt: DateTime(2026, 11, 15),
+      closingNote: 'Fermée automatiquement à minuit (non comptée)',
+      autoClosed: true,
+    ),
+    _ => demoCashSession,
+  };
 
   /// Vrai : simule une coupure réseau (toutes les ventes échouent sans réponse).
   bool offline = false;
@@ -2787,7 +2974,12 @@ class FakeRepo extends SamaRepository {
     ];
   }
 
+  /// Dettes remboursées renvoyées par l'historique (vide par défaut).
+  List<Repayment> repaymentsList = [];
+
   @override
+  Future<List<Repayment>> repaymentsBetween(DateTime from, DateTime to) async => repaymentsList;
+
   /// Historique : aujourd'hui = les ventes du jour ; hier = rien ; plus long = deux pages.
   @override
   Future<SalesPage> salesBetween(DateTime from, DateTime to, {bool mine = false, String? cursor}) async {
@@ -3020,9 +3212,33 @@ AdminOverview fakeOverview({int days = 30}) {
     'toReach': {
       'total': 11,
       'items': [
-        {'id': 'b2', 'name': 'Chez Maman Mav', 'ownerName': 'Mav Okemba', 'ownerPhone': '+242061234567', 'plan': 'trial', 'reason': 'no_product', 'days': 3},
-        {'id': 'b4', 'name': 'Quincaillerie Touba', 'ownerName': 'Modou', 'ownerPhone': '+221770000004', 'plan': 'trial', 'reason': 'no_sale', 'days': 5},
-        {'id': 'b3', 'name': 'Koné Market', 'ownerName': 'Awa Koné', 'ownerPhone': '+2250707123456', 'plan': 'expired', 'reason': 'idle', 'days': 12},
+        {
+          'id': 'b2',
+          'name': 'Chez Maman Mav',
+          'ownerName': 'Mav Okemba',
+          'ownerPhone': '+242061234567',
+          'plan': 'trial',
+          'reason': 'no_product',
+          'days': 3,
+        },
+        {
+          'id': 'b4',
+          'name': 'Quincaillerie Touba',
+          'ownerName': 'Modou',
+          'ownerPhone': '+221770000004',
+          'plan': 'trial',
+          'reason': 'no_sale',
+          'days': 5,
+        },
+        {
+          'id': 'b3',
+          'name': 'Koné Market',
+          'ownerName': 'Awa Koné',
+          'ownerPhone': '+2250707123456',
+          'plan': 'expired',
+          'reason': 'idle',
+          'days': 12,
+        },
       ],
     },
     'weeks': [

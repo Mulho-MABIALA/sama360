@@ -222,6 +222,7 @@ class _SalesHistoryScreenState extends ConsumerState<SalesHistoryScreen> {
                         onRefresh: () async {
                           _select(_period);
                           ref.invalidate(salesHistoryProvider(key));
+                          ref.invalidate(_repaymentsProvider);
                         },
                         child: ListView(
                           padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
@@ -253,6 +254,8 @@ class _SalesHistoryScreenState extends ConsumerState<SalesHistoryScreen> {
                             const SizedBox(height: 12),
                             const _PendingVoids(),
                             if (isToday) const PendingSalesSection(),
+                            // Les dettes remboursées sur la période : de l'argent encaissé, même sans vente
+                            _RepaymentsSection(from: range.start, to: range.end),
                             if (list.isEmpty && (!isToday || ref.watch(pendingForBusinessProvider).isEmpty))
                               Padding(
                                 padding: const EdgeInsets.all(32),
@@ -300,6 +303,76 @@ class _SalesHistoryScreenState extends ConsumerState<SalesHistoryScreen> {
 }
 
 /// Une vente de la liste (aujourd'hui ou résultat de recherche).
+typedef _Range = (DateTime, DateTime);
+
+final _repaymentsProvider = FutureProvider.autoDispose.family<List<Repayment>, _Range>(
+  (ref, r) => ref.watch(repoProvider).repaymentsBetween(r.$1, r.$2),
+);
+
+/// « Dettes remboursées » : les clients qui ont payé ce qu'ils devaient sur la période.
+class _RepaymentsSection extends ConsumerWidget {
+  const _RepaymentsSection({required this.from, required this.to});
+  final DateTime from;
+  final DateTime to;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final list = ref.watch(_repaymentsProvider((from, to))).value ?? const <Repayment>[];
+    if (list.isEmpty) return const SizedBox.shrink();
+    final total = list.fold<int>(0, (s, r) => s + r.amount);
+    return Padding(
+      key: const Key('history_repayments'),
+      padding: const EdgeInsets.only(bottom: 12),
+      child: Glass(
+        radius: 20,
+        padding: const EdgeInsets.fromLTRB(14, 12, 14, 6),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              children: [
+                Icon(Icons.savings_rounded, color: AppColors.green, size: 20),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    'Dettes remboursées (${list.length})',
+                    style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15),
+                  ),
+                ),
+                Text(
+                  '+${moneyShort(total)}',
+                  style: TextStyle(color: AppColors.green, fontWeight: FontWeight.w900, fontSize: 15),
+                ),
+              ],
+            ),
+            const SizedBox(height: 4),
+            for (final r in list)
+              ListTile(
+                key: Key('repayment_${r.id}'),
+                dense: true,
+                contentPadding: EdgeInsets.zero,
+                leading: Avatar(name: r.customerName, bg: AppColors.greenSoft, fg: AppColors.green),
+                title: Text(r.customerName, style: const TextStyle(fontWeight: FontWeight.w700)),
+                subtitle: Text(
+                  [
+                    DateFormat('HH:mm').format(r.occurredAt.toLocal()),
+                    PayMethod.fromApi(r.method)?.label ?? r.method,
+                    ?r.cashierName,
+                  ].join(' · '),
+                ),
+                trailing: Text(
+                  '+${moneyShort(r.amount)}',
+                  style: TextStyle(color: AppColors.green, fontWeight: FontWeight.w800),
+                ),
+                onTap: () => context.push('/customers/${r.customerId}'),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 class _SaleTile extends StatelessWidget {
   const _SaleTile({required this.sale, this.showSeller = false});
   final SaleSummary sale;

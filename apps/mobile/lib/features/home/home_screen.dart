@@ -24,6 +24,7 @@ import '../../core/privacy.dart';
 import '../../core/skeleton.dart';
 import '../../core/op_key.dart';
 import '../locations/locations_screen.dart';
+import '../cash/cash_screen.dart' show hourOf;
 import '../catalog/scan_lookup.dart';
 import 'monument.dart';
 import 'promo_carousel.dart';
@@ -307,6 +308,7 @@ class HomeScreen extends ConsumerWidget {
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
                       const SyncBanner(padding: EdgeInsets.only(bottom: 14)),
+                      const CloseCashBanner(),
                       if (newShopOrders > 0) ...[_ShopOrdersBanner(count: newShopOrders), const SizedBox(height: 12)],
                       if (lowStock > 0) ...[_LowStockBanner(count: lowStock), const SizedBox(height: 18)],
                       const OnboardingCard(),
@@ -982,7 +984,7 @@ class _CashCard extends ConsumerWidget {
                 const Flexible(
                   flex: 6,
                   child: Text(
-                    'Vendu aujourd’hui',
+                    'En caisse aujourd’hui',
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(fontWeight: FontWeight.w800, color: Colors.white),
@@ -1067,8 +1069,9 @@ class _CashCard extends ConsumerWidget {
                               FittedBox(
                                 fit: BoxFit.scaleDown,
                                 alignment: Alignment.centerLeft,
+                                // Ce qui est réellement entré (sans les dettes), moins les dépenses
                                 child: CountUp(
-                                  value: s.revenue,
+                                  value: s.cashToday,
                                   builder: (context, shown) => Text.rich(
                                     TextSpan(
                                       children: [
@@ -1090,9 +1093,29 @@ class _CashCard extends ConsumerWidget {
                                 ),
                               ),
                               Text(
-                                '${s.salesCount} vente${s.salesCount > 1 ? 's' : ''} aujourd’hui',
+                                '${s.salesCount} vente${s.salesCount > 1 ? 's' : ''} · '
+                                '${maskMoney(hidden, moneyShort(s.revenue))} vendus',
+                                key: const Key('home_sold'),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
                                 style: const TextStyle(fontSize: 12.5, color: _muted),
                               ),
+                              if (s.cashRepayments > 0)
+                                Text(
+                                  'dont ${maskMoney(hidden, moneyShort(s.cashRepayments))} de dettes remboursées',
+                                  key: const Key('home_repaid'),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(fontSize: 12, color: Color(0xFFB8F5D0)),
+                                ),
+                              if (s.cashExpenses > 0)
+                                Text(
+                                  '− ${maskMoney(hidden, moneyShort(s.cashExpenses))} de dépenses',
+                                  key: const Key('home_spent'),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(fontSize: 12, color: Color(0xFFFFC28F)),
+                                ),
                               const _PendingNote(),
                             ],
                           ),
@@ -1112,8 +1135,9 @@ class _CashCard extends ConsumerWidget {
                         children: [
                           Expanded(
                             child: _Figure(
+                              // Marge des ventes du jour : les dépenses sortent de la caisse, plus haut
                               label: 'Bénéfice',
-                              value: maskMoney(hidden, moneyShort(s.netProfit)),
+                              value: maskMoney(hidden, moneyShort(s.grossProfit)),
                               color: AppColors.glow,
                             ),
                           ),
@@ -1342,6 +1366,77 @@ class _RoundAction extends StatelessWidget {
       ),
     ),
   );
+}
+
+/// Rappel permanent tant que ma caisse est ouverte : discret dans la journée, orange à partir de 18 h.
+/// À minuit, une caisse oubliée se ferme d'elle-même (sans comptage) et la journée repart de zéro.
+class CloseCashBanner extends ConsumerWidget {
+  const CloseCashBanner({super.key});
+
+  /// Horloge remplaçable dans les tests.
+  @visibleForTesting
+  static DateTime Function() clock = DateTime.now;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final s = ref.watch(cashCurrentProvider).value;
+    if (s == null || !s.open) return const SizedBox.shrink();
+    final now = clock();
+    final evening = now.hour >= 18;
+    final fg = evening ? Colors.white : AppColors.warnText;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: Material(
+        key: const Key('close_cash_banner'),
+        color: Colors.transparent,
+        child: Ink(
+          decoration: BoxDecoration(
+            gradient: evening ? const LinearGradient(colors: [Color(0xFFF79009), Color(0xFFDC6803)]) : null,
+            color: evening ? null : AppColors.warnBg,
+            border: evening ? null : Border.all(color: AppColors.warnLine),
+            borderRadius: BorderRadius.circular(18),
+          ),
+          child: InkWell(
+            borderRadius: BorderRadius.circular(18),
+            onTap: () => context.push('/cash/close'),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+              child: Row(
+                children: [
+                  Icon(evening ? Icons.alarm_rounded : Icons.lock_clock_rounded, color: fg, size: 22),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          evening
+                              ? 'Clôturez votre caisse avant minuit'
+                              : 'Caisse ouverte depuis ${hourOf(s.openedAt)}',
+                          style: TextStyle(color: fg, fontWeight: FontWeight.w800),
+                        ),
+                        Text(
+                          evening
+                              ? 'Comptez l’argent et fermez-la. Sinon elle se fermera seule à minuit, sans comptage.'
+                              : 'Pensez à la clôturer ce soir : elle se ferme seule à minuit.',
+                          style: TextStyle(color: fg, fontSize: 12),
+                        ),
+                      ],
+                    ),
+                  ),
+                  Text(
+                    'Clôturer',
+                    style: TextStyle(color: fg, fontWeight: FontWeight.w800),
+                  ),
+                  Icon(Icons.chevron_right_rounded, color: fg),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 }
 
 class _ShopOrdersBanner extends StatelessWidget {

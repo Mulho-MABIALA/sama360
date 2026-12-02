@@ -7,6 +7,7 @@ import 'package:sama360/core/models.dart';
 import 'package:sama360/core/widgets.dart';
 import 'package:sama360/features/cash/cash_close_screen.dart';
 import 'package:sama360/features/cash/cash_pdf.dart';
+import 'package:sama360/features/home/home_screen.dart' show CloseCashBanner;
 import 'package:sama360/features/sales/receipt.dart';
 import 'package:sama360/features/sales/receipt_screen.dart';
 
@@ -181,6 +182,35 @@ void main() {
       await tester.tap(textMatching(r'^Moussa Sow'));
       await tester.pumpAndSettle();
       expect(routerOf(c).state.matchedLocation, '/cash/sessions/cs0');
+    });
+
+    testWidgets('caisse oubliée : fermée d’elle-même à minuit, consultable', (tester) async {
+      phoneSize(tester);
+      await pumpSama(tester, location: '/cash/history');
+      expect(find.byKey(const Key('cash_auto_cs9')), findsOneWidget);
+      await tester.tap(textMatching(r'^Fatou Ndiaye'));
+      await tester.pumpAndSettle();
+      expect(find.text('Fermée automatiquement à minuit'), findsOneWidget);
+      expect(find.byKey(const Key('cash_auto_note')), findsOneWidget);
+    });
+
+    testWidgets('accueil : rappel de clôturer tant que la caisse est ouverte', (tester) async {
+      phoneSize(tester);
+      addTearDown(() => CloseCashBanner.clock = DateTime.now);
+      CloseCashBanner.clock = () => DateTime(2026, 11, 16, 11);
+      await pumpSama(tester, location: '/');
+      expect(find.byKey(const Key('close_cash_banner')), findsOneWidget);
+      expect(find.text('Caisse ouverte depuis 08:12'), findsOneWidget);
+
+      CloseCashBanner.clock = () => DateTime(2026, 11, 16, 19);
+      final (c, _) = await pumpSama(tester, location: '/');
+      expect(find.text('Clôturez votre caisse avant minuit'), findsOneWidget);
+      await tester.tap(find.text('Clôturer'));
+      await tester.pumpAndSettle();
+      expect(routerOf(c).state.matchedLocation, '/cash/close');
+
+      await pumpSama(tester, location: '/', repo: FakeRepo()..cashOpen = false);
+      expect(find.byKey(const Key('close_cash_banner')), findsNothing);
     });
 
     testWidgets('caisse : bannière sur la caisse quand elle n’est pas ouverte', (tester) async {

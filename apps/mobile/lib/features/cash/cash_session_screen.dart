@@ -82,7 +82,11 @@ class _CashSessionScreenState extends ConsumerState<CashSessionScreen> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          s.open ? 'Caisse ouverte' : 'Résumé de caisse',
+                          s.open
+                              ? 'Caisse ouverte'
+                              : s.autoClosed
+                              ? 'Fermée automatiquement à minuit'
+                              : 'Résumé de caisse',
                           style: const TextStyle(color: Color(0xFFCDE9DD), fontSize: 12.5),
                         ),
                         Text(
@@ -208,7 +212,23 @@ class _CashSessionScreenState extends ConsumerState<CashSessionScreen> {
               const SizedBox(height: 8),
               CashMovementsCard(movements: s.movements),
             ],
-            if ((s.closingNote ?? '').isNotEmpty) ...[
+            if (s.autoClosed) ...[
+              const SizedBox(height: 12),
+              Container(
+                key: const Key('cash_auto_note'),
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: AppColors.warnBg,
+                  border: Border.all(color: AppColors.warnLine),
+                  borderRadius: BorderRadius.circular(14),
+                ),
+                child: Text(
+                  'Cette caisse n’a pas été clôturée : elle s’est fermée d’elle-même à minuit, sans comptage. '
+                  'Les montants ci-dessus sont ceux attendus. Pensez à clôturer chaque soir.',
+                  style: TextStyle(color: AppColors.warnText, fontSize: 13),
+                ),
+              ),
+            ] else if ((s.closingNote ?? '').isNotEmpty) ...[
               const SizedBox(height: 10),
               Text('Note : ${s.closingNote}', style: TextStyle(color: AppColors.muted)),
             ],
@@ -312,6 +332,12 @@ class CashHistoryScreen extends ConsumerWidget {
                             ? Text(
                                 'Ouverte',
                                 style: TextStyle(color: AppColors.green, fontWeight: FontWeight.w800),
+                              )
+                            : c.autoClosed
+                            ? Text(
+                                'Auto · minuit',
+                                key: Key('cash_auto_${c.id}'),
+                                style: TextStyle(color: AppColors.warn, fontWeight: FontWeight.w800, fontSize: 12),
                               )
                             : DifferenceText(value: c.difference),
                       ),

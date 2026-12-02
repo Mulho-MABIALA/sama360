@@ -12,6 +12,7 @@ import { atLocation, unpaidByCustomer } from '../../shared/tenant/location';
 import { PageQuery, parse } from '../../shared/http/zod';
 import { freeHistoryStart } from '../../shared/plans';
 import { SalesService } from './sales.service';
+import { dayCash } from './cash-flows';
 
 const amount = z.coerce.number().int().min(0).max(1_000_000_000_000);
 const positive = z.coerce.number().int().min(1).max(1_000_000_000_000);
@@ -308,8 +309,11 @@ export class SalesController {
       const revenue = Number(totals.revenue);
       const cost = Number(totals.cost);
       const expensesTotal = Number(exp.total);
+      // L'argent réellement reçu et sorti (ventes payées, avances, dettes remboursées, dépenses…)
+      const cash = await dayCash(tx, start, end);
       return {
         period: { from, to },
+        cash,
         salesCount: Number(totals.count),
         revenue,
         cost,
@@ -367,6 +371,40 @@ export class SalesController {
         revenue: Number(row.revenue),
         collected: Number(row.collected),
       };
+    });
+  }
+
+  /** Dettes remboursées sur une période (aujourd'hui par défaut) : elles s'affichent avec les ventes du jour. */
+  @Get('repayments')
+  @RequirePermission('sales:read')
+  repayments(@CurrentTenant() t: TenantContext, @CurrentUser() user: AuthUser, @Query() query: unknown) {
+    const q = parse(Period, query);
+    const from = q.from ?? today();
+    const to = q.to ?? from;
+    const mine = !hasPermission(t.permissions, 'reports:read');
+    return this.dbs.withTenant(t.businessId, async (tx) => {
+      const rows = (
+        await tx.execute(sql`
+          SELECT l.id, l.customer_id, c.name AS customer_name, -l.amount AS amount, coalesce(l.method, 'cash') AS method,
+                 l.occurred_at, l.note, coalesce(u.full_name, u.phone) AS cashier_name
+          FROM sales.customer_ledger l
+          JOIN contacts.contacts c ON c.id = l.customer_id
+          LEFT JOIN core.users u ON u.id = l.created_by
+          WHERE l.entry_type = 'repayment' AND l.occurred_at >= ${startOf(from)} AND l.occurred_at < ${endOf(to)}
+            ${mine ? sql`AND l.created_by = ${user.id}` : sql``}
+          ORDER BY l.occurred_at DESC
+          LIMIT 300`)
+      ).rows as Record<string, unknown>[];
+      return rows.map((r) => ({
+        id: r.id,
+        customerId: r.customer_id,
+        customerName: r.customer_name,
+        amount: Number(r.amount),
+        method: r.method,
+        occurredAt: r.occurred_at,
+        note: r.note,
+        cashierName: r.cashier_name,
+      }));
     });
   }
 

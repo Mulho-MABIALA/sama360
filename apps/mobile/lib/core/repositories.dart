@@ -639,6 +639,13 @@ class SamaRepository {
     return (r['data'] as List).map((e) => SaleSummary.fromJson(e as Map<String, dynamic>)).toList();
   }
 
+  /// Dettes remboursées sur une période (dates comprises) : affichées avec les ventes.
+  Future<List<Repayment>> repaymentsBetween(DateTime from, DateTime to) async {
+    String d(DateTime x) => DateFormat('yyyy-MM-dd').format(x);
+    final r = await _cachedGet<List<dynamic>>('/v1/sales/repayments', query: {'from': d(from), 'to': d(to)});
+    return [for (final e in r) Repayment.fromJson(e as Map<String, dynamic>)];
+  }
+
   /// Historique : ventes d'une période (dates comprises), par pages de 50, avec les totaux de la période.
   Future<SalesPage> salesBetween(DateTime from, DateTime to, {bool mine = false, String? cursor}) async {
     String d(DateTime x) => DateFormat('yyyy-MM-dd').format(x);

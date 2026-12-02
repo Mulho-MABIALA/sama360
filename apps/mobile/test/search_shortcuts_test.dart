@@ -21,7 +21,7 @@ void main() {
 
   testWidgets('recherche de l’accueil : actions, produits (vendre), clients, reçus', (tester) async {
     phoneSize(tester);
-    final (c, _) = await pumpSama(tester);
+    final (c, _) = await pumpSama(tester, repo: FakeRepo()..cashOpen = false);
     await tester.tap(find.byKey(const Key('home_search')));
     await tester.pumpAndSettle();
     expect(find.text('Que voulez-vous faire ?'), findsOneWidget);
@@ -64,7 +64,7 @@ void main() {
 
   testWidgets('raccourcis de l’accueil : on choisit les siens, on revient au choix par défaut', (tester) async {
     phoneSize(tester);
-    await pumpSama(tester);
+    await pumpSama(tester, repo: FakeRepo()..cashOpen = false);
     expect(find.text('Factures'), findsOneWidget);
     await tester.tap(find.byKey(const Key('edit_pins')));
     await tester.pumpAndSettle();

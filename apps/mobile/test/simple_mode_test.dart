@@ -11,7 +11,7 @@ void main() {
 
   testWidgets('mode simple : 4 grandes actions, plus d’outils, retour à l’accueil complet', (tester) async {
     phoneSize(tester);
-    final (c, _) = await pumpSama(tester);
+    final (c, _) = await pumpSama(tester, repo: FakeRepo()..cashOpen = false);
     expect(find.text('Vos raccourcis'), findsOneWidget);
 
     await tester.scrollUntilVisible(

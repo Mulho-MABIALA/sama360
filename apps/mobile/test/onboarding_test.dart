@@ -18,7 +18,9 @@ void main() {
 
   testWidgets('boutique déjà créée : on demande l’activité sur l’accueil, puis le guide apparaît', (tester) async {
     phoneSize(tester);
-    final repo = FakeRepo()..onboardingValue = const Onboarding(dismissed: false, steps: []);
+    final repo = FakeRepo()
+      ..cashOpen = false
+      ..onboardingValue = const Onboarding(dismissed: false, steps: []);
     await pumpSama(tester, repo: repo);
     expect(find.byKey(const Key('focus_question')), findsOneWidget);
     await tester.tap(find.byKey(const Key('pick_services')));
@@ -32,6 +34,7 @@ void main() {
   testWidgets('guide : étapes faites barrées, une étape ouvre son écran, masquer', (tester) async {
     phoneSize(tester);
     final repo = FakeRepo()
+      ..cashOpen = false
       ..onboardingValue = const Onboarding(
         focus: 'products',
         dismissed: false,

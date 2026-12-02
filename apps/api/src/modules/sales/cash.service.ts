@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Logger, OnApplicationShutdown } from '@nestjs/common';
 import { sql } from 'drizzle-orm';
 import { DbService, Tx } from '../../shared/db/db.service';
 import { AppError } from '../../shared/http/app-error';
@@ -89,10 +89,53 @@ type Row = Record<string, unknown>;
 const sumBy = (rows: Row[]) =>
   Object.fromEntries(rows.map((r) => [r.method as string, Number(r.amount)])) as Record<string, number>;
 
+/** Décalage horaire du pays de la boutique (Sénégal, Côte d'Ivoire : UTC ; Congo : UTC+1), en minutes. */
+const UTC_OFFSET: Record<string, number> = { SN: 0, CI: 0, CG: 60 };
+
+/** Minuit (heure du pays) du jour qui contient [at], en instant UTC. */
+export function localMidnight(at: Date, offsetMinutes: number): Date {
+  const shifted = new Date(at.getTime() + offsetMinutes * 60_000);
+  return new Date(
+    Date.UTC(shifted.getUTCFullYear(), shifted.getUTCMonth(), shifted.getUTCDate()) - offsetMinutes * 60_000,
+  );
+}
+
+export const AUTO_CLOSE_NOTE = 'Fermée automatiquement à minuit (non comptée)';
+
 /** Caisse : une session par vendeur, de l'ouverture (fond de caisse) à la clôture (comptage, rapport Z). */
 @Injectable()
-export class CashService {
+export class CashService implements OnApplicationShutdown {
+  private readonly log = new Logger('Caisse');
+  private timer: NodeJS.Timeout | null = null;
+
   constructor(private readonly dbs: DbService) {}
+
+  /** Worker : chaque nuit à 0 h 05 (UTC, puis 1 h 05 pour le Congo), ferme les caisses oubliées. */
+  startNightlyClose() {
+    const next = () => {
+      const now = new Date();
+      const t = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate(), now.getUTCHours() + 1, 5));
+      return t.getTime() - now.getTime();
+    };
+    const tick = async () => {
+      // Une passe par heure de minuit à 1 h (UTC) suffit : Sénégal et Côte d'Ivoire, puis Congo
+      if (new Date().getUTCHours() <= 1) {
+        const n = await this.closeAllStale().catch((e: Error) => {
+          this.log.warn(`Fermeture de nuit : ${e.message}`);
+          return 0;
+        });
+        if (n) this.log.log(`${n} caisse(s) fermée(s) automatiquement à minuit`);
+      }
+      this.timer = setTimeout(() => void tick(), next());
+      this.timer.unref();
+    };
+    this.timer = setTimeout(() => void tick(), next());
+    this.timer.unref();
+  }
+
+  onApplicationShutdown() {
+    if (this.timer) clearTimeout(this.timer);
+  }
 
   open(
     businessId: string,
@@ -101,6 +144,7 @@ export class CashService {
     locationId: string | null = null,
   ) {
     return this.dbs.withTenant(businessId, async (tx) => {
+      await this.closeStale(tx, businessId);
       const existing = await this.openFor(tx, userId);
       if (existing) {
         throw new AppError('CONFLICT', `Votre caisse est déjà ouverte depuis ${existing.number}`, 409, {
@@ -126,6 +170,7 @@ export class CashService {
   /** Ma caisse ouverte, avec l'attendu en direct (null si fermée). */
   current(businessId: string, userId: string) {
     return this.dbs.withTenant(businessId, async (tx) => {
+      await this.closeStale(tx, businessId);
       const s = await this.openFor(tx, userId);
       return s ? this.detail(tx, s.id as string) : null;
     });
@@ -133,6 +178,7 @@ export class CashService {
 
   addMovement(businessId: string, userId: string, input: { direction: 'in' | 'out'; amount: number; reason: string }) {
     return this.dbs.withTenant(businessId, async (tx) => {
+      await this.closeStale(tx, businessId);
       const s = await this.openFor(tx, userId);
       if (!s) throw new AppError('CONFLICT', 'Ouvrez d’abord votre caisse', 409);
       if (input.direction === 'out') {
@@ -167,6 +213,7 @@ export class CashService {
     canManage: boolean,
   ) {
     return this.dbs.withTenant(businessId, async (tx) => {
+      await this.closeStale(tx, businessId);
       const s = input.sessionId ? await this.lock(tx, input.sessionId) : await this.openFor(tx, userId, true);
       if (!s) throw new AppError('CONFLICT', 'Aucune caisse ouverte', 409);
       if (s.user_id !== userId && !canManage)
@@ -195,10 +242,12 @@ export class CashService {
     locationFilter: string | null = null,
   ) {
     return this.dbs.withTenant(businessId, async (tx) => {
+      await this.closeStale(tx, businessId);
       const who = canManage ? q.userId : userId;
       const rows = (
         await tx.execute(sql`
           SELECT s.id, s.number, s.status, s.user_id, u.full_name, s.opening_float, s.opened_at, s.closed_at,
+                 s.closed_by,
                  s.difference, s.summary->>'salesTotal' AS sales_total, s.summary->>'salesCount' AS sales_count,
                  (SELECT sum((v)::bigint) FROM jsonb_each_text(s.counted) AS e(k, v)) AS counted_total,
                  s.warehouse_id, w.name AS location_name
@@ -222,6 +271,7 @@ export class CashService {
           salesCount: r.sales_count === null ? null : Number(r.sales_count),
           countedTotal: r.counted_total === null ? null : Number(r.counted_total),
           difference: r.difference === null ? null : Number(r.difference),
+          autoClosed: r.status === 'closed' && r.closed_by === null,
           locationId: (r.warehouse_id as string) ?? null,
           locationName: (r.location_name as string) ?? null,
         })),
@@ -236,6 +286,45 @@ export class CashService {
       if (d.userId !== userId && !canManage) throw AppError.forbidden('Vous ne voyez que vos propres caisses');
       return d;
     });
+  }
+
+  /**
+   * Une caisse ne dure qu'une journée : à minuit (heure du pays), une caisse restée ouverte est fermée
+   * automatiquement. Son rapport s'arrête à minuit (les ventes du lendemain n'y entrent pas) ; elle est
+   * marquée « non comptée » (pas de comptage, pas d'écart) et le gérant peut la consulter.
+   */
+  async closeStale(tx: Tx, businessId: string, now: Date = new Date()): Promise<number> {
+    const [b] = (await tx.execute(sql`SELECT country FROM core.businesses WHERE id = ${businessId}`)).rows as Row[];
+    const offset = UTC_OFFSET[(b?.country as string) ?? 'SN'] ?? 0;
+    const today = localMidnight(now, offset);
+    const stale = (
+      await tx.execute(sql`
+        SELECT * FROM sales.cash_sessions WHERE status = 'open' AND opened_at < ${today} FOR UPDATE`)
+    ).rows as Row[];
+    for (const s of stale) {
+      // Minuit à la fin du jour d'ouverture
+      const until = new Date(localMidnight(new Date(s.opened_at as string), offset).getTime() + 24 * 3600_000);
+      const report = await this.report(tx, s, until);
+      const expected = Object.fromEntries(report.methods.map((m) => [m.method, m.expected]));
+      await tx.execute(sql`
+        UPDATE sales.cash_sessions SET status = 'closed', closed_at = ${until}, closed_by = NULL,
+          expected = ${JSON.stringify(expected)}::jsonb, counted = NULL, difference = NULL,
+          summary = ${JSON.stringify({ ...report, autoClosed: true })}::jsonb, closing_note = ${AUTO_CLOSE_NOTE}
+        WHERE id = ${s.id}`);
+    }
+    return stale.length;
+  }
+
+  /** Chaque nuit : ferme les caisses oubliées de toutes les boutiques (une seule fois par jour). */
+  async closeAllStale(now: Date = new Date()): Promise<number> {
+    const shops = (
+      await this.dbs.transaction((tx) => tx.execute(sql`SELECT id FROM core.businesses WHERE deleted_at IS NULL`))
+    ).rows as Row[];
+    let n = 0;
+    for (const b of shops) {
+      n += await this.dbs.withTenant(b.id as string, (tx) => this.closeStale(tx, b.id as string, now));
+    }
+    return n;
   }
 
   // ------------------------------------------------------------------ interne
@@ -358,6 +447,7 @@ export class CashService {
       closedAt: (s.closed_at as Date) ?? null,
       closedByName: (s.closed_by_name as string) ?? null,
       closingNote: (s.closing_note as string) ?? null,
+      autoClosed: closed && s.closed_by === null,
       locationId: (s.warehouse_id as string) ?? null,
       locationName: (s.location_name as string) ?? null,
       report,

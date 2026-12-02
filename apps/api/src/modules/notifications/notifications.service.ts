@@ -111,6 +111,26 @@ export class NotificationsService {
       }
     }
 
+    // Le soir (à partir de 18 h) : rappel de clôturer ma caisse du jour avant minuit
+    if (can('sales:create') && now.getUTCHours() >= 18) {
+      const open = await tx.execute(sql`
+        SELECT id, number FROM sales.cash_sessions
+        WHERE user_id = ${userId} AND status = 'open' AND opened_at >= ${today}::date
+        LIMIT 1`);
+      const s = open.rows[0] as { id: string; number: string } | undefined;
+      if (s) {
+        await this.push(tx, businessId, {
+          kind: 'cash_close_tonight',
+          title: 'Pensez à clôturer votre caisse',
+          body: 'Comptez l’argent et fermez la caisse. Sinon elle se fermera seule à minuit, sans comptage.',
+          link: '/cash/close',
+          audience: 'sales:create',
+          userId,
+          dedupeKey: `cash_close_tonight:${s.id}`,
+        });
+      }
+    }
+
     // Caisses des vendeurs restées ouvertes (gérant)
     if (can('sales:void')) {
       const others = await tx.execute(sql`

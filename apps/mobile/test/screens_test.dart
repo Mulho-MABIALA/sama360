@@ -16,9 +16,9 @@ void main() {
     phoneSize(tester);
     await pumpSama(tester);
     expect(find.text('Awa Beauté'), findsOneWidget);
-    expect(find.text('Vendu aujourd’hui'), findsOneWidget);
+    expect(find.text('En caisse aujourd’hui'), findsOneWidget);
     expect(find.textContaining('86'), findsWidgets); // 86 500 F
-    expect(find.text('12 ventes aujourd’hui'), findsOneWidget);
+    expect(find.textContaining(RegExp(r'^12 ventes · ')), findsOneWidget);
     expect(find.text('2 produits en stock bas'), findsOneWidget);
     expect(find.text('Bientôt'), findsNothing); // le propriétaire voit Rapports et Équipe
     expect(find.text('Rapports'), findsOneWidget);

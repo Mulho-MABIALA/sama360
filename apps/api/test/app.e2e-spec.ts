@@ -2227,6 +2227,41 @@ describe('Socle XIM (e2e)', () => {
         difference: 0,
       });
     });
+
+    it('une caisse ne dure qu’un jour : oubliée, elle se ferme d’elle-même à minuit', async () => {
+      const s3 = (await http.post('/v1/cash/open').set(C()).send({ openingFloat: 2000 }).expect(201)).body.id;
+      // Ouverte hier matin, jamais clôturée
+      const yesterday = new Date(Date.now() - 24 * 3600_000);
+      yesterday.setUTCHours(9, 0, 0, 0);
+      await dbs.withTenant(awaBiz, (tx) =>
+        tx.execute(sql`UPDATE sales.cash_sessions SET opened_at = ${yesterday} WHERE id = ${s3}`),
+      );
+
+      // Aujourd'hui : plus de caisse ouverte, on repart de zéro
+      expect((await http.get('/v1/cash/current').set(C()).expect(200)).body.session).toBeNull();
+      const z = (await http.get(`/v1/cash/sessions/${s3}`).set(C()).expect(200)).body;
+      expect(z).toMatchObject({
+        status: 'closed',
+        autoClosed: true,
+        closingNote: 'Fermée automatiquement à minuit (non comptée)',
+        difference: null,
+        counted: null,
+      });
+      const midnight = new Date(yesterday);
+      midnight.setUTCHours(24, 0, 0, 0);
+      expect(new Date(z.closedAt).getTime()).toBe(midnight.getTime());
+      expect(z.report.methods).toEqual([expect.objectContaining({ method: 'cash', expected: 2000 })]);
+      const listed = (await http.get('/v1/cash/sessions').set(C()).expect(200)).body.data;
+      expect(listed.find((x: { id: string }) => x.id === s3)).toMatchObject({ autoClosed: true });
+
+      // Nouvelle caisse du jour
+      await http.post('/v1/cash/open').set(C()).send({ openingFloat: 0 }).expect(201);
+      await http
+        .post('/v1/cash/current/close')
+        .set(C())
+        .send({ counted: { cash: 0 } })
+        .expect(200);
+    });
   });
 
   describe('Photos produit', () => {
@@ -4957,6 +4992,78 @@ describe('Socle XIM (e2e)', () => {
       await http.post('/v1/auth/refresh').send({ refreshToken: owner.refreshToken }).expect(401);
       const gone = await dbs.db.execute(sql`SELECT deleted_at FROM core.businesses WHERE id = ${biz}`);
       expect((gone.rows[0] as { deleted_at: unknown }).deleted_at).not.toBeNull();
+    });
+  });
+
+  describe('Argent du jour', () => {
+    it('encaissé : sans la dette, avec l’avance et les remboursements ; une dépense sort de la caisse, pas plus que son contenu', async () => {
+      // Nouvelle entreprise d'Awa : une journée vierge
+      const biz = (
+        await http.post('/v1/businesses').set(auth(awa.accessToken)).send({ name: 'Chez Fanta' }).expect(201)
+      ).body.business.id;
+      const O = () => auth(awa.accessToken, biz);
+      const p = (
+        await http
+          .post('/v1/catalog/products')
+          .set(O())
+          .send({ name: 'Bissap 1 L', price: 1000, cost: 600 })
+          .expect(201)
+      ).body.id;
+      await http
+        .post('/v1/inventory/movements')
+        .set(O())
+        .send({ productId: p, type: 'purchase', quantity: 50 })
+        .expect(201);
+      const client = (await http.post('/v1/contacts').set(O()).send({ name: 'Mariama Diop' }).expect(201)).body.id;
+
+      // Vente à crédit de 6 000 avec 1 500 d'avance, et vente comptant de 2 000
+      await http
+        .post('/v1/sales')
+        .set(O())
+        .send({
+          customerId: client,
+          items: [{ productId: p, quantity: 6 }],
+          payments: [{ method: 'cash', amount: 1500 }],
+        })
+        .expect(201);
+      await http
+        .post('/v1/sales')
+        .set(O())
+        .send({ items: [{ productId: p, quantity: 2 }], payments: [{ method: 'cash', amount: 2000 }] })
+        .expect(201);
+      let day = (await http.get('/v1/sales/summary').set(O()).expect(200)).body;
+      expect(day.revenue).toBe(8000); // vendu
+      expect(day.cash).toMatchObject({ salesPaid: 3500, repayments: 0, net: 3500 }); // encaissé : pas la dette
+      expect(day.grossProfit).toBe(3200);
+
+      // Dépense en espèces : pas plus que la caisse
+      const tooMuch = await http
+        .post('/v1/sales/expenses')
+        .set(O())
+        .send({ category: 'Transport', amount: 5000 })
+        .expect(422);
+      expect(tooMuch.body.error.message).toBe('Il n’y a que 3 500 F en espèces dans la caisse aujourd’hui');
+      await http.post('/v1/sales/expenses').set(O()).send({ category: 'Transport', amount: 1000 }).expect(201);
+      // Payée par Wave : ne touche pas aux espèces
+      await http
+        .post('/v1/sales/expenses')
+        .set(O())
+        .send({ category: 'Crédit téléphone', amount: 500, method: 'wave' })
+        .expect(201);
+      day = (await http.get('/v1/sales/summary').set(O()).expect(200)).body;
+      expect(day.cash).toMatchObject({ expenses: 1500, net: 2000, cashOnHand: 2500 });
+      expect(day.grossProfit).toBe(3200); // la dépense sort de la caisse, pas de la marge des ventes
+
+      // La cliente rembourse 2 000 : compté dans l'encaissé du jour, et listé avec les ventes
+      await http
+        .post(`/v1/sales/customers/${client}/repayments`)
+        .set(O())
+        .send({ amount: 2000, method: 'cash' })
+        .expect(201);
+      day = (await http.get('/v1/sales/summary').set(O()).expect(200)).body;
+      expect(day.cash).toMatchObject({ repayments: 2000, net: 4000 });
+      const repaid = (await http.get('/v1/sales/repayments').set(O()).expect(200)).body;
+      expect(repaid).toEqual([expect.objectContaining({ customerName: 'Mariama Diop', amount: 2000, method: 'cash' })]);
     });
   });
 

@@ -19,6 +19,7 @@ import { newId } from '../../shared/ids';
 import { InventoryService } from '../inventory/inventory.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import { LineInput, priceSale, PricingError, catalogUnitPrice } from './pricing';
+import { dayCash } from './cash-flows';
 
 export interface CreateSaleInput {
   id?: string; // id généré par le mobile : rend la création idempotente (hors ligne)
@@ -464,6 +465,24 @@ export class SalesService {
     warehouseId: string | null = null,
   ) {
     return this.dbs.withTenant(businessId, async (tx) => {
+      // Une dépense en espèces sort de la caisse : pas plus que ce qu'il y a dedans aujourd'hui
+      // (fonds de caisse + espèces encaissées − espèces déjà sorties).
+      const day = new Date().toISOString().slice(0, 10);
+      if ((input.method ?? 'cash') === 'cash' && input.spentAt === day) {
+        const start = new Date(`${day}T00:00:00Z`);
+        const { cashOnHand } = await dayCash(tx, start, new Date(start.getTime() + 24 * 3600 * 1000));
+        if (input.amount > cashOnHand) {
+          const left = Math.max(0, cashOnHand);
+          throw new AppError(
+            'VALIDATION_FAILED',
+            left === 0
+              ? 'Il n’y a pas d’espèces dans la caisse aujourd’hui : choisissez un autre moyen (Wave, Orange Money…)'
+              : `Il n’y a que ${fcfa(left)} en espèces dans la caisse aujourd’hui`,
+            422,
+            { available: left },
+          );
+        }
+      }
       const id = newId();
       const [expense] = await tx
         .insert(expenses)
@@ -495,7 +514,11 @@ export class SalesService {
       await tx.execute(sql`
         SELECT b.require_open_cash AS required,
                EXISTS (SELECT 1 FROM sales.cash_sessions c
-                       WHERE c.business_id = b.id AND c.user_id = ${userId} AND c.status = 'open') AS open
+                       WHERE c.business_id = b.id AND c.user_id = ${userId} AND c.status = 'open'
+                         -- La caisse d'hier ne compte plus : elle se ferme d'elle-même à minuit
+                         AND c.opened_at >= date_trunc('day', now() + (CASE b.country WHEN 'CG' THEN interval '1 hour'
+                                                                                     ELSE interval '0' END))
+                                            - (CASE b.country WHEN 'CG' THEN interval '1 hour' ELSE interval '0' END)) AS open
         FROM core.businesses b WHERE b.id = ${businessId}`)
     ).rows[0] as { required: boolean; open: boolean } | undefined;
     if (r?.required && !r.open) {

@@ -17,6 +17,7 @@ export const PUSH_KINDS = new Set([
   'sale_voided',
   'cash_open',
   'cash_open_team',
+  'cash_close_tonight',
   'appointments_today',
   'document_expiring',
   'weekly_report',
