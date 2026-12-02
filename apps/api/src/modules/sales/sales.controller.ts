@@ -19,6 +19,15 @@ const positive = z.coerce.number().int().min(1).max(1_000_000_000_000);
 const method = z.enum(['cash', 'wave', 'orange_money', 'free_money', 'mtn_momo', 'moov_money', 'airtel_money', 'card']);
 const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'format AAAA-MM-JJ');
 
+const ReturnItems = z.object({
+  items: z
+    .array(z.object({ saleItemId: z.string().uuid(), quantity: z.coerce.number().positive().max(1_000_000) }))
+    .min(1, 'Choisissez au moins un article à rendre')
+    .max(200),
+  method: method.nullish(),
+  reason: z.string().trim().max(300).nullish(),
+});
+
 const CreateSale = z.object({
   id: z.string().uuid().optional(),
   customerId: z.string().uuid().nullish(),
@@ -306,8 +315,18 @@ export class SalesController {
           GROUP BY w.id, w.name, w.is_default ORDER BY w.is_default DESC, w.name`)
       ).rows as { id: string; name: string; count: number; revenue: string }[];
 
-      const revenue = Number(totals.revenue);
-      const cost = Number(totals.cost);
+      // Retours de la période : la marchandise rendue ne compte plus dans les ventes
+      const ret = (
+        await tx.execute(sql`
+          SELECT count(*)::int AS count, coalesce(sum(amount), 0)::bigint AS amount,
+                 coalesce(sum(cost), 0)::bigint AS cost
+          FROM sales.sale_returns
+          WHERE created_at >= ${start} AND created_at < ${end} ${atLocation(t, 'warehouse_id')}`)
+      ).rows[0] as Record<string, string | number>;
+
+      const returns = Number(ret.amount);
+      const revenue = Number(totals.revenue) - returns;
+      const cost = Number(totals.cost) - Number(ret.cost);
       const expensesTotal = Number(exp.total);
       // L'argent réellement reçu et sorti (ventes payées, avances, dettes remboursées, dépenses…)
       const cash = await dayCash(tx, start, end);
@@ -316,6 +335,8 @@ export class SalesController {
         cash,
         salesCount: Number(totals.count),
         revenue,
+        returns,
+        returnsCount: Number(ret.count),
         cost,
         grossProfit: revenue - cost,
         expenses: expensesTotal,
@@ -519,6 +540,18 @@ export class SalesController {
     @Body() body: unknown,
   ) {
     return this.salesService.void(t.businessId, user.id, id, parse(VoidSale, body).reason);
+  }
+
+  /** Retour de marchandise : stock remis, dette réduite d'abord, puis argent rendu au client. */
+  @Post(':id/returns')
+  @RequirePermission('sales:void')
+  returnItems(
+    @CurrentTenant() t: TenantContext,
+    @CurrentUser() user: AuthUser,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() body: unknown,
+  ) {
+    return this.salesService.returnItems(t.businessId, user.id, id, parse(ReturnItems, body), startOf(today()));
   }
 
   /** Le vendeur demande l'annulation d'une de ses ventes (le gérant décide). */

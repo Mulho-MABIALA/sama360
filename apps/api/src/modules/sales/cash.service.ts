@@ -28,6 +28,8 @@ export interface MethodLine {
   invoices: number;
   expenses: number;
   suppliers: number;
+  /** Argent rendu aux clients (retours de marchandise). */
+  refunds: number;
   movementsIn: number;
   movementsOut: number;
   expected: number;
@@ -39,6 +41,7 @@ export interface CashFlows {
   invoices: Partial<Record<string, number>>;
   expenses: Partial<Record<string, number>>;
   suppliers: Partial<Record<string, number>>;
+  refunds?: Partial<Record<string, number>>;
   movementsIn: number;
   movementsOut: number;
 }
@@ -59,6 +62,7 @@ export function expectedByMethod(openingFloat: number, f: CashFlows): MethodLine
       invoices: v(f.invoices, method),
       expenses: v(f.expenses, method),
       suppliers: v(f.suppliers, method),
+      refunds: v(f.refunds ?? {}, method),
       movementsIn: cash ? f.movementsIn : 0,
       movementsOut: cash ? f.movementsOut : 0,
       expected: 0,
@@ -71,9 +75,12 @@ export function expectedByMethod(openingFloat: number, f: CashFlows): MethodLine
       line.movementsIn -
       line.expenses -
       line.suppliers -
+      line.refunds -
       line.movementsOut;
     return line;
-  }).filter((l) => l.method === 'cash' || l.sales || l.repayments || l.invoices || l.expenses || l.suppliers);
+  }).filter(
+    (l) => l.method === 'cash' || l.sales || l.repayments || l.invoices || l.expenses || l.suppliers || l.refunds,
+  );
 }
 
 /** Écarts compté − attendu, par moyen et au total. Un moyen non compté vaut son attendu (pas d'écart). */
@@ -386,6 +393,11 @@ export class CashService implements OnApplicationShutdown {
         SELECT method, sum(amount)::bigint AS amount FROM purchasing.payments
         WHERE created_by = ${u} AND paid_at >= ${from} AND paid_at <= ${until} GROUP BY method`)
     ).rows as Row[];
+    const refunds = (
+      await tx.execute(sql`
+        SELECT coalesce(method, 'cash') AS method, sum(refund)::bigint AS amount FROM sales.sale_returns
+        WHERE created_by = ${u} AND refund > 0 AND created_at >= ${from} AND created_at <= ${until} GROUP BY 1`)
+    ).rows as Row[];
     const [mv] = (
       await tx.execute(sql`
         SELECT coalesce(sum(amount) FILTER (WHERE direction = 'in'), 0)::bigint AS ins,
@@ -399,6 +411,7 @@ export class CashService implements OnApplicationShutdown {
       invoices: sumBy(invoices),
       expenses: sumBy(expenses),
       suppliers: sumBy(suppliers),
+      refunds: sumBy(refunds),
       movementsIn: Number(mv.ins),
       movementsOut: Number(mv.outs),
     });

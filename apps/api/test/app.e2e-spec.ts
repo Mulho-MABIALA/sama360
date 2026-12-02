@@ -5067,6 +5067,135 @@ describe('Socle XIM (e2e)', () => {
     });
   });
 
+  describe('Retours', () => {
+    it('le client rend une partie : stock remis, dette réduite d’abord, puis argent rendu ; caisse et ventes du jour', async () => {
+      const biz = (
+        await http.post('/v1/businesses').set(auth(awa.accessToken)).send({ name: 'Chez Ndeye' }).expect(201)
+      ).body.business.id;
+      const O = () => auth(awa.accessToken, biz);
+      const p = (
+        await http.post('/v1/catalog/products').set(O()).send({ name: 'Savon', price: 1000, cost: 400 }).expect(201)
+      ).body.id;
+      await http
+        .post('/v1/inventory/movements')
+        .set(O())
+        .send({ productId: p, type: 'purchase', quantity: 20 })
+        .expect(201);
+      const onHand = async () =>
+        (
+          (await http.get('/v1/inventory/stock').set(O()).expect(200)).body.items as {
+            productId: string;
+            onHand: number;
+          }[]
+        ).find((i) => i.productId === p)!.onHand;
+      const client = (await http.post('/v1/contacts').set(O()).send({ name: 'Khady Fall' }).expect(201)).body.id;
+
+      // Comptant : 5 savons, le client en rend 2 → 2 000 F rendus en espèces
+      const sale = (
+        await http
+          .post('/v1/sales')
+          .set(O())
+          .send({ items: [{ productId: p, quantity: 5 }], payments: [{ method: 'cash', amount: 5000 }] })
+          .expect(201)
+      ).body;
+      await relay.relayOnce();
+      await waitFor(onHand, (n) => n === 15);
+      const line = sale.items[0].id;
+      const ret = (
+        await http
+          .post(`/v1/sales/${sale.id}/returns`)
+          .set(O())
+          .send({ items: [{ saleItemId: line, quantity: 2 }], reason: 'Mauvais parfum' })
+          .expect(201)
+      ).body;
+      expect(ret.returns).toEqual([
+        expect.objectContaining({
+          number: `${sale.number}-R1`,
+          amount: 2000,
+          refund: 2000,
+          debtReduction: 0,
+          method: 'cash',
+          reason: 'Mauvais parfum',
+          items: [expect.objectContaining({ saleItemId: line, quantity: 2, amount: 2000 })],
+        }),
+      ]);
+      await relay.relayOnce();
+      await waitFor(onHand, (n) => n === 17);
+
+      // Plus que ce qu'il reste à rendre : refusé ; l'annulation n'est plus possible
+      const tooMany = await http
+        .post(`/v1/sales/${sale.id}/returns`)
+        .set(O())
+        .send({ items: [{ saleItemId: line, quantity: 4 }] })
+        .expect(422);
+      expect(tooMany.body.error.message).toBe('« Savon » : 3 au plus peut être rendu');
+      await http.post(`/v1/sales/${sale.id}/void`).set(O()).send({ reason: 'Erreur de saisie' }).expect(409);
+
+      let day = (await http.get('/v1/sales/summary').set(O()).expect(200)).body;
+      expect(day).toMatchObject({ revenue: 3000, returns: 2000, returnsCount: 1, grossProfit: 3000 - 1200 });
+      expect(day.cash).toMatchObject({ salesPaid: 5000, refunds: 2000, net: 3000, cashOnHand: 3000 });
+
+      // À crédit : 4 savons, 1 000 d'avance (dette 3 000). Il en rend 3 : la dette tombe à 0, rien n'est rendu
+      const credit = (
+        await http
+          .post('/v1/sales')
+          .set(O())
+          .send({
+            customerId: client,
+            items: [{ productId: p, quantity: 4 }],
+            payments: [{ method: 'cash', amount: 1000 }],
+          })
+          .expect(201)
+      ).body;
+      const r2 = (
+        await http
+          .post(`/v1/sales/${credit.id}/returns`)
+          .set(O())
+          .send({ items: [{ saleItemId: credit.items[0].id, quantity: 3 }] })
+          .expect(201)
+      ).body.returns[0];
+      expect(r2).toMatchObject({ amount: 3000, debtReduction: 3000, refund: 0, method: null });
+      const ledger = (await http.get(`/v1/sales/customers/${client}/ledger`).set(O()).expect(200)).body;
+      await relay.relayOnce();
+      expect(ledger.balance).toBe(0);
+
+      // Le dernier : la dette est soldée, 1 000 F rendus par Wave
+      const r3 = (
+        await http
+          .post(`/v1/sales/${credit.id}/returns`)
+          .set(O())
+          .send({ items: [{ saleItemId: credit.items[0].id, quantity: 1 }], method: 'wave' })
+          .expect(201)
+      ).body.returns[1];
+      expect(r3).toMatchObject({
+        number: `${credit.number}-R2`,
+        amount: 1000,
+        debtReduction: 0,
+        refund: 1000,
+        method: 'wave',
+      });
+
+      // Rembourser plus d'espèces que la caisse n'en a : refusé
+      const big = (
+        await http
+          .post('/v1/sales')
+          .set(O())
+          .send({ items: [{ productId: p, quantity: 10 }], payments: [{ method: 'wave', amount: 10000 }] })
+          .expect(201)
+      ).body;
+      const noCash = await http
+        .post(`/v1/sales/${big.id}/returns`)
+        .set(O())
+        .send({ items: [{ saleItemId: big.items[0].id, quantity: 5 }], method: 'cash' })
+        .expect(422);
+      expect(noCash.body.error.message).toBe(
+        'Il n’y a que 4 000 F en espèces dans la caisse : remboursez 5 000 F avec un autre moyen',
+      );
+      day = (await http.get('/v1/sales/summary').set(O()).expect(200)).body;
+      expect(day.cash).toMatchObject({ refunds: 3000 });
+    });
+  });
+
   describe('Back office XIM', () => {
     it('tableau de bord, commerçants, gestes de l’équipe, réservé aux admins', async () => {
       const A = () => auth(adminToken!);

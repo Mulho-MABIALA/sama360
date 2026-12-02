@@ -2906,7 +2906,7 @@ class FakeRepo extends SamaRepository {
   Future<SaleDetail> sale(String id) async {
     if (id == 'voided' || voidedSales.containsKey(id)) return demoVoidedSale;
     final r = voidRequests[id];
-    if (r == null) return demoSale;
+    if (r == null) return saleReturns.isEmpty ? demoSale : _withReturns(demoSale);
     final d = demoSale;
     return SaleDetail(
       id: d.id,
@@ -2960,6 +2960,60 @@ class FakeRepo extends SamaRepository {
 
   @override
   Future<void> voidSale(String id, String reason) async => voidedSales[id] = reason;
+
+  /// Retours faits (quantités par ligne, moyen, motif).
+  final saleReturns = <SaleReturn>[];
+
+  SaleDetail _withReturns(SaleDetail d) => SaleDetail(
+    id: d.id,
+    number: d.number,
+    status: d.status,
+    soldAt: d.soldAt,
+    subtotal: d.subtotal,
+    discount: d.discount,
+    total: d.total,
+    paid: d.paid,
+    due: d.due,
+    lines: d.lines,
+    payments: d.payments,
+    customer: d.customer,
+    cashierName: d.cashierName,
+    returns: List.of(saleReturns),
+  );
+
+  @override
+  Future<SaleDetail> returnItems(
+    String saleId,
+    Map<String, double> quantities, {
+    PayMethod? method,
+    String? reason,
+  }) async {
+    final d = await sale(saleId);
+    var amount = 0;
+    final items = <({String saleItemId, String name, double quantity, int amount})>[];
+    for (final e in quantities.entries) {
+      final l = d.lines.firstWhere((x) => x.id == e.key);
+      final v = (l.total / l.quantity * e.value * d.total / 9500).round();
+      amount += v;
+      items.add((saleItemId: l.id!, name: l.name, quantity: e.value, amount: v));
+    }
+    final reduced = saleReturns.fold<int>(0, (t, r) => t + r.debtReduction);
+    final debt = amount.clamp(0, d.due - reduced);
+    saleReturns.add(
+      SaleReturn(
+        id: 'r${saleReturns.length + 1}',
+        number: '${d.number}-R${saleReturns.length + 1}',
+        amount: amount,
+        debtReduction: debt,
+        refund: amount - debt,
+        method: amount - debt > 0 ? method : null,
+        reason: reason,
+        createdAt: DateTime(2026, 11, 16, 15),
+        items: items,
+      ),
+    );
+    return _withReturns(d);
+  }
 
   @override
   Future<List<SaleSummary>> salesByNumber(String number) async {
@@ -3047,8 +3101,8 @@ final demoSale = SaleDetail(
   paid: 5000,
   due: 4000,
   lines: const [
-    ReceiptLine(name: 'Beurre de karité 250 g', quantity: 2, unitPrice: 3500, total: 7000),
-    ReceiptLine(name: 'Savon noir', quantity: 1, unitPrice: 2500, total: 2500),
+    ReceiptLine(id: 'l1', name: 'Beurre de karité 250 g', quantity: 2, unitPrice: 3500, total: 7000),
+    ReceiptLine(id: 'l2', name: 'Savon noir', quantity: 1, unitPrice: 2500, total: 2500),
   ],
   payments: const [(method: PayMethod.wave, amount: 5000)],
   customer: const Contact(id: 'c1', name: 'Aminata Ba', phone: '+221765551234'),

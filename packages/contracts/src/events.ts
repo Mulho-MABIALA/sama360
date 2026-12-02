@@ -64,6 +64,20 @@ export type SaleVoided = DomainEvent<
   { saleId: string; number: string; customerId: string | null; warehouseId: string; items: SaleLine[]; due: number }
 >;
 
+/** Retour d'une partie d'une vente : la marchandise revient en stock, la dette baisse de [debtReduction]. */
+export type SaleReturned = DomainEvent<
+  'sale.returned',
+  {
+    saleId: string;
+    returnId: string;
+    number: string;
+    customerId: string | null;
+    warehouseId: string;
+    items: SaleLine[];
+    debtReduction: number;
+  }
+>;
+
 export type CustomerRepaymentRecorded = DomainEvent<
   'customer.repayment_recorded',
   { entryId: string; customerId: string; amount: number; method: string }
@@ -116,10 +130,7 @@ export type StockLow = DomainEvent<
   { productId: string; warehouseId: string; name: string; onHand: number; threshold: number }
 >;
 
-export type ExpenseRecorded = DomainEvent<
-  'expense.recorded',
-  { expenseId: string; amount: number; category: string }
->;
+export type ExpenseRecorded = DomainEvent<'expense.recorded', { expenseId: string; amount: number; category: string }>;
 
 /** Table de correspondance type → événement, utilisée pour typer émetteurs et abonnés. */
 export interface EventMap {
@@ -129,6 +140,7 @@ export interface EventMap {
   'product.updated': ProductUpdated;
   'sale.completed': SaleCompleted;
   'sale.voided': SaleVoided;
+  'sale.returned': SaleReturned;
   'customer.repayment_recorded': CustomerRepaymentRecorded;
   'customer.balance_adjusted': CustomerBalanceAdjusted;
   'purchase.received': PurchaseReceived;

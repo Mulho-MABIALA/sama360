@@ -1,5 +1,11 @@
 import { Injectable } from '@nestjs/common';
-import type { CustomerBalanceAdjusted, CustomerRepaymentRecorded, SaleCompleted, SaleVoided } from '@sama360/contracts';
+import type {
+  CustomerBalanceAdjusted,
+  CustomerRepaymentRecorded,
+  SaleCompleted,
+  SaleReturned,
+  SaleVoided,
+} from '@sama360/contracts';
 import { sql } from 'drizzle-orm';
 import type { Tx } from '../../shared/db/db.service';
 import { OnDomainEvent } from '../../shared/events/on-domain-event.decorator';
@@ -19,12 +25,20 @@ export class ContactBalanceHandlers {
 
   @OnDomainEvent('sale.completed')
   async onSale(event: SaleCompleted, tx: Tx) {
-    if (event.payload.customerId && event.payload.due > 0) await this.add(tx, event.payload.customerId, event.payload.due);
+    if (event.payload.customerId && event.payload.due > 0)
+      await this.add(tx, event.payload.customerId, event.payload.due);
   }
 
   @OnDomainEvent('sale.voided')
   async onVoid(event: SaleVoided, tx: Tx) {
-    if (event.payload.customerId && event.payload.due > 0) await this.add(tx, event.payload.customerId, -event.payload.due);
+    if (event.payload.customerId && event.payload.due > 0)
+      await this.add(tx, event.payload.customerId, -event.payload.due);
+  }
+
+  @OnDomainEvent('sale.returned')
+  async onReturn(event: SaleReturned, tx: Tx) {
+    if (event.payload.customerId && event.payload.debtReduction > 0)
+      await this.add(tx, event.payload.customerId, -event.payload.debtReduction);
   }
 
   @OnDomainEvent('customer.repayment_recorded')

@@ -1116,6 +1116,14 @@ class _CashCard extends ConsumerWidget {
                                   overflow: TextOverflow.ellipsis,
                                   style: const TextStyle(fontSize: 12, color: Color(0xFFFFC28F)),
                                 ),
+                              if (s.cashRefunds > 0)
+                                Text(
+                                  '− ${maskMoney(hidden, moneyShort(s.cashRefunds))} rendus (retours)',
+                                  key: const Key('home_refunds'),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(fontSize: 12, color: Color(0xFFFFC28F)),
+                                ),
                               const _PendingNote(),
                             ],
                           ),

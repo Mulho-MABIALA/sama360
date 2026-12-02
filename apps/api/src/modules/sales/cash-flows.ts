@@ -15,6 +15,8 @@ export interface DayCash {
   /** Dépenses, paiements fournisseurs, sorties de caisse (moins les entrées de caisse). */
   expenses: number;
   suppliers: number;
+  /** Argent rendu aux clients pour des retours. */
+  refunds: number;
   movements: number;
   received: number;
   spent: number;
@@ -67,6 +69,13 @@ export async function dayCash(tx: Tx, start: Date, end: Date): Promise<DayCash> 
         WHERE paid_at >= ${start} AND paid_at < ${end} GROUP BY method`)
     ).rows as Row[],
   );
+  const refunds = byMethod(
+    (
+      await tx.execute(sql`
+        SELECT coalesce(method, 'cash') AS method, sum(refund)::bigint AS amount FROM sales.sale_returns
+        WHERE refund > 0 AND created_at >= ${start} AND created_at < ${end} GROUP BY 1`)
+    ).rows as Row[],
+  );
   const [mv] = (
     await tx.execute(sql`
       SELECT coalesce(sum(amount) FILTER (WHERE direction = 'out'), 0)::bigint
@@ -81,7 +90,7 @@ export async function dayCash(tx: Tx, start: Date, end: Date): Promise<DayCash> 
 
   const movements = Number(mv!.net_out);
   const received = total(sales) + total(repayments) + total(invoices);
-  const spent = total(expenses) + total(suppliers) + movements;
+  const spent = total(expenses) + total(suppliers) + total(refunds) + movements;
   const cash = (m: Record<string, number>) => m.cash ?? 0;
   return {
     salesPaid: total(sales),
@@ -89,6 +98,7 @@ export async function dayCash(tx: Tx, start: Date, end: Date): Promise<DayCash> 
     invoices: total(invoices),
     expenses: total(expenses),
     suppliers: total(suppliers),
+    refunds: total(refunds),
     movements,
     received,
     spent,
@@ -100,6 +110,7 @@ export async function dayCash(tx: Tx, start: Date, end: Date): Promise<DayCash> 
       cash(invoices) -
       cash(expenses) -
       cash(suppliers) -
+      cash(refunds) -
       movements,
   };
 }

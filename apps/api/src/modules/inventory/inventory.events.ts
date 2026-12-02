@@ -5,6 +5,7 @@ import type {
   InvoiceIssued,
   SaleCompleted,
   SaleLine,
+  SaleReturned,
   SaleVoided,
 } from '@sama360/contracts';
 import type { Tx } from '../../shared/db/db.service';
@@ -68,6 +69,25 @@ export class InventoryEventHandlers {
         refType: 'sale_void',
         refId: event.payload.saleId,
         note: `Annulation ${event.payload.number}`,
+        createdBy: event.actorId ?? null,
+      });
+    }
+  }
+
+  /** Articles rendus par le client : ils reviennent en stock. */
+  @OnDomainEvent('sale.returned')
+  async restockOnReturn(event: SaleReturned, tx: Tx): Promise<void> {
+    for (const [productId, line] of quantitiesByProduct(event.payload.items)) {
+      await this.inventory.applyMovement(tx, {
+        businessId: event.businessId,
+        productId,
+        warehouseId: event.payload.warehouseId,
+        type: 'return',
+        quantity: line.quantity,
+        unitCost: line.unitCost,
+        refType: 'sale_return',
+        refId: event.payload.returnId,
+        note: `Retour ${event.payload.number}`,
         createdBy: event.actorId ?? null,
       });
     }

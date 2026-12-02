@@ -18,6 +18,7 @@ import '../../core/widgets.dart';
 import '../business/business_logo.dart';
 import 'printer_sheet.dart';
 import 'receipt.dart';
+import 'return_sheet.dart';
 
 /// Actions de partage (remplaçables dans les tests).
 class ReceiptActions {
@@ -103,6 +104,29 @@ class _ReceiptScreenState extends ConsumerState<ReceiptScreen> {
       ref.invalidate(saleProvider(s.id));
       refreshBusinessData(ref);
       if (mounted) showInfo(context, 'Vente annulée');
+    });
+  }
+
+  /// Le client rend une partie des articles : quantités, puis code secret, puis enregistrement.
+  Future<void> _return(SaleDetail s, CurrentBusiness b) async {
+    final choice = await showReturnSheet(context, s, b.country);
+    if (choice == null || !mounted) return;
+    if (!await confirmSensitive(context, ref, action: 'Retour d’articles sur ${s.number}')) return;
+    await _run('return', () async {
+      final after = await ref
+          .read(repoProvider)
+          .returnItems(s.id, choice.quantities, method: choice.method, reason: choice.reason);
+      ref.invalidate(saleProvider(s.id));
+      refreshBusinessData(ref);
+      final r = after.returns.isEmpty ? null : after.returns.last;
+      if (mounted && r != null) {
+        showInfo(
+          context,
+          r.refund > 0
+              ? 'Retour enregistré : rendez ${money(r.refund)} au client (${r.method?.label ?? 'Espèces'})'
+              : 'Retour enregistré : dette réduite de ${money(r.debtReduction)}',
+        );
+      }
     });
   }
 
@@ -198,7 +222,7 @@ class _ReceiptScreenState extends ConsumerState<ReceiptScreen> {
       appBar: AppBar(
         title: const Text('Reçu', style: TextStyle(fontWeight: FontWeight.w800)),
         actions: [
-          if (ref.can('sales:void') && sale.value != null && !sale.value!.voided)
+          if (ref.can('sales:void') && sale.value != null && !sale.value!.voided && sale.value!.returns.isEmpty)
             IconButton(
               tooltip: 'Annuler la vente',
               onPressed: _busy == null ? () => _void(sale.value!) : null,
@@ -239,6 +263,22 @@ class _ReceiptScreenState extends ConsumerState<ReceiptScreen> {
                             onReject: () => _rejectVoid(s),
                           ),
                           ReceiptPaper(sale: s, business: b, shopUrl: receiptShopUrl(b, ref.watch(apiBaseUrlProvider))),
+                          SaleReturnsCard(sale: s),
+                          if (ref.can('sales:void') && s.returnable) ...[
+                            const SizedBox(height: 12),
+                            OutlinedButton.icon(
+                              key: const Key('sale_return'),
+                              onPressed: _busy == null ? () => _return(s, b) : null,
+                              icon: _busy == 'return'
+                                  ? const SizedBox(
+                                      width: 18,
+                                      height: 18,
+                                      child: CircularProgressIndicator(strokeWidth: 2.2),
+                                    )
+                                  : const Icon(Icons.assignment_return_rounded),
+                              label: const Text('Le client rend des articles'),
+                            ),
+                          ],
                           const AddLogoHint(
                             key: Key('receipt_add_logo'),
                             message: 'Il apparaîtra en haut de vos reçus (écran, PDF et impression).',

@@ -289,6 +289,16 @@ export class SalesService {
       const [sale] = await tx.select().from(sales).where(eq(sales.id, saleId)).limit(1).for('update');
       if (!sale) throw AppError.notFound('Vente');
       if (sale.status === 'voided') throw new AppError('SALE_ALREADY_VOIDED', 'Cette vente est déjà annulée', 409);
+      const [{ returned }] = (
+        await tx.execute(sql`SELECT count(*)::int AS returned FROM sales.sale_returns WHERE sale_id = ${saleId}`)
+      ).rows as { returned: number }[];
+      if (returned > 0) {
+        throw new AppError(
+          'CONFLICT',
+          'Des articles de cette vente ont déjà été rendus : faites un retour pour le reste au lieu d’annuler',
+          409,
+        );
+      }
 
       await tx
         .update(sales)
@@ -345,6 +355,158 @@ export class SalesService {
             trackStock: i.trackStock,
           })),
           due,
+        },
+      });
+      return (await this.findFull(tx, saleId))!;
+    });
+  }
+
+  /**
+   * Retour de marchandise : le client rapporte une partie de ce qu'il a acheté.
+   * Valeur rendue = prix payé par article (remises de ligne et de vente comprises) × quantité.
+   * Si la vente a encore une dette, elle baisse d'abord ; le reste est rendu au client
+   * (sortie d'argent du moyen choisi, refusée si la caisse du jour n'a pas assez d'espèces).
+   * La marchandise revient en stock (événement sale.returned).
+   */
+  async returnItems(
+    businessId: string,
+    actorId: string,
+    saleId: string,
+    input: { items: { saleItemId: string; quantity: number }[]; method?: string | null; reason?: string | null },
+    dayStart: Date,
+  ) {
+    return this.dbs.withTenant(businessId, async (tx) => {
+      const [sale] = await tx.select().from(sales).where(eq(sales.id, saleId)).limit(1).for('update');
+      if (!sale) throw AppError.notFound('Vente');
+      if (sale.status === 'voided') throw new AppError('SALE_ALREADY_VOIDED', 'Cette vente est annulée', 409);
+      const items = await tx.select().from(saleItems).where(eq(saleItems.saleId, saleId));
+      const already = new Map(
+        (
+          (
+            await tx.execute(sql`
+              SELECT ri.sale_item_id, sum(ri.quantity)::float AS q FROM sales.sale_return_items ri
+              JOIN sales.sale_returns r ON r.id = ri.return_id WHERE r.sale_id = ${saleId} GROUP BY 1`)
+          ).rows as { sale_item_id: string; q: number }[]
+        ).map((r) => [r.sale_item_id, Number(r.q)]),
+      );
+      // Remise sur toute la vente : répartie au prorata des lignes
+      const linesTotal = items.reduce((t, i) => t + i.total, 0);
+      const ratio = linesTotal > 0 ? sale.total / linesTotal : 1;
+
+      const wanted = new Map<string, number>();
+      for (const l of input.items) wanted.set(l.saleItemId, (wanted.get(l.saleItemId) ?? 0) + l.quantity);
+      const lines: {
+        item: (typeof items)[number];
+        quantity: number;
+        amount: number;
+        cost: number;
+      }[] = [];
+      for (const [id, q] of wanted) {
+        const item = items.find((i) => i.id === id);
+        if (!item) throw new AppError('VALIDATION_FAILED', 'Cet article ne fait pas partie de la vente', 422);
+        const sold = Number(item.quantity);
+        const left = Math.round((sold - (already.get(id) ?? 0)) * 1000) / 1000;
+        if (q > left + 1e-9) {
+          throw new AppError(
+            'VALIDATION_FAILED',
+            left <= 0
+              ? `« ${item.name} » a déjà été entièrement rendu`
+              : `« ${item.name} » : ${fmtQty(left)} au plus peut être rendu`,
+            422,
+            { saleItemId: id, left },
+          );
+        }
+        lines.push({
+          item,
+          quantity: q,
+          amount: Math.round((item.total / sold) * q * ratio),
+          cost: Math.round(item.unitCost * q),
+        });
+      }
+      const amount = lines.reduce((t, l) => t + l.amount, 0);
+      const cost = lines.reduce((t, l) => t + l.cost, 0);
+
+      // La dette de cette vente baisse d'abord (sans dépasser ce que le client doit encore)
+      let debtReduction = 0;
+      if (sale.customerId && sale.total > sale.paid) {
+        const [{ reduced }] = (
+          await tx.execute(sql`
+            SELECT coalesce(sum(debt_reduction), 0)::bigint AS reduced FROM sales.sale_returns WHERE sale_id = ${saleId}`)
+        ).rows as { reduced: string }[];
+        const [{ balance }] = (
+          await tx.execute(sql`
+            SELECT coalesce(sum(amount), 0)::bigint AS balance FROM sales.customer_ledger
+            WHERE customer_id = ${sale.customerId}`)
+        ).rows as { balance: string }[];
+        const saleDebt = sale.total - sale.paid - Number(reduced);
+        debtReduction = Math.max(0, Math.min(amount, saleDebt, Number(balance)));
+      }
+      const refund = amount - debtReduction;
+      const method = refund > 0 ? (input.method ?? 'cash') : null;
+      if (refund > 0 && method === 'cash') {
+        const { cashOnHand } = await dayCash(tx, dayStart, new Date(dayStart.getTime() + 24 * 3600_000));
+        if (cashOnHand < refund) {
+          throw new AppError(
+            'VALIDATION_FAILED',
+            cashOnHand > 0
+              ? `Il n’y a que ${fcfa(cashOnHand)} en espèces dans la caisse : remboursez ${fcfa(refund)} avec un autre moyen`
+              : `Pas d’espèces dans la caisse aujourd’hui : remboursez ${fcfa(refund)} avec un autre moyen`,
+            422,
+            { available: cashOnHand, refund },
+          );
+        }
+      }
+
+      const [{ n }] = (
+        await tx.execute(sql`SELECT count(*)::int AS n FROM sales.sale_returns WHERE sale_id = ${saleId}`)
+      ).rows as { n: number }[];
+      const returnId = newId();
+      const number = `${sale.number}-R${n + 1}`;
+      await tx.execute(sql`
+        INSERT INTO sales.sale_returns
+          (id, business_id, sale_id, number, amount, cost, debt_reduction, refund, method, reason, warehouse_id, created_by)
+        VALUES (${returnId}, ${businessId}, ${saleId}, ${number}, ${amount}, ${cost}, ${debtReduction}, ${refund},
+                ${method}, ${input.reason?.trim() || null}, ${sale.warehouseId}, ${actorId})`);
+      for (const l of lines) {
+        await tx.execute(sql`
+          INSERT INTO sales.sale_return_items
+            (id, business_id, return_id, sale_item_id, product_id, name, quantity, amount, unit_cost, track_stock)
+          VALUES (${newId()}, ${businessId}, ${returnId}, ${l.item.id}, ${l.item.productId}, ${l.item.name},
+                  ${l.quantity}, ${l.amount}, ${l.item.unitCost}, ${l.item.trackStock})`);
+      }
+      if (debtReduction > 0) {
+        await tx.insert(customerLedger).values({
+          id: newId(),
+          businessId,
+          customerId: sale.customerId!,
+          entryType: 'adjustment',
+          amount: -debtReduction,
+          refType: 'sale_return',
+          refId: returnId,
+          note: `Retour ${number}`,
+          occurredAt: new Date(),
+          createdBy: actorId,
+          warehouseId: sale.warehouseId,
+        });
+      }
+      await this.outbox.record(tx, {
+        type: 'sale.returned',
+        businessId,
+        aggregateId: sale.id,
+        actorId,
+        payload: {
+          saleId: sale.id,
+          returnId,
+          number,
+          customerId: sale.customerId,
+          debtReduction,
+          warehouseId: sale.warehouseId,
+          items: lines.map((l) => ({
+            productId: l.item.productId,
+            quantity: l.quantity,
+            unitCost: l.item.unitCost,
+            trackStock: l.item.trackStock,
+          })),
         },
       });
       return (await this.findFull(tx, saleId))!;
@@ -635,7 +797,37 @@ export class SalesService {
       payments: payments.map(({ businessId: _b, saleId: _s, ...p }) => p),
       // Reçu : points gagnés et utilisés avec cette vente, solde du client
       loyalty: await this.loyalty.forSale(tx, saleId, sale.customerId),
+      returns: await this.returnsOf(tx, saleId),
     };
+  }
+
+  /** Retours d'une vente, du plus ancien au plus récent, avec leurs articles. */
+  private async returnsOf(tx: Tx, saleId: string) {
+    const rows = (
+      await tx.execute(sql`
+        SELECT r.id, r.number, r.amount, r.debt_reduction, r.refund, r.method, r.reason, r.created_at,
+               u.full_name AS by_name,
+               coalesce(json_agg(json_build_object('saleItemId', i.sale_item_id, 'name', i.name,
+                 'quantity', i.quantity::float, 'amount', i.amount) ORDER BY i.id)
+                 FILTER (WHERE i.id IS NOT NULL), '[]') AS items
+        FROM sales.sale_returns r
+        LEFT JOIN sales.sale_return_items i ON i.return_id = r.id
+        LEFT JOIN core.users u ON u.id = r.created_by
+        WHERE r.sale_id = ${saleId}
+        GROUP BY r.id, u.full_name ORDER BY r.created_at, r.id`)
+    ).rows as Record<string, unknown>[];
+    return rows.map((r) => ({
+      id: r.id as string,
+      number: r.number as string,
+      amount: Number(r.amount),
+      debtReduction: Number(r.debt_reduction),
+      refund: Number(r.refund),
+      method: (r.method as string) ?? null,
+      reason: (r.reason as string) ?? null,
+      createdAt: r.created_at,
+      createdByName: (r.by_name as string) ?? null,
+      items: r.items as { saleItemId: string; name: string; quantity: number; amount: number }[],
+    }));
   }
 
   private async assertCustomer(tx: Tx, customerId: string, allowDeleted = false) {
@@ -658,6 +850,8 @@ export class SalesService {
     return `${prefix}-${year}-${String(n).padStart(4, '0')}`;
   }
 }
+
+const fmtQty = (q: number) => new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 3 }).format(q);
 
 export const fcfa = (n: number) => `${new Intl.NumberFormat('fr-FR').format(n).replace(/\u202f|\u00a0/g, ' ')} F`;
 

@@ -858,6 +858,7 @@ class DaySummary {
     this.cashNet,
     this.cashRepayments = 0,
     this.cashExpenses = 0,
+    this.cashRefunds = 0,
   });
   final int salesCount;
   final int revenue;
@@ -872,6 +873,9 @@ class DaySummary {
 
   /// Dépenses de la période (sorties de [cashNet]).
   final int cashExpenses;
+
+  /// Argent rendu aux clients pour des retours.
+  final int cashRefunds;
 
   /// Le chiffre « en caisse » de l'accueil : l'encaissé net, à défaut ce que les ventes ont rapporté.
   int get cashToday => cashNet ?? collected;
@@ -905,6 +909,7 @@ class DaySummary {
     cashNet: j['cash'] is Map ? _int((j['cash'] as Map)['net']) : null,
     cashRepayments: j['cash'] is Map ? _int((j['cash'] as Map)['repayments']) : 0,
     cashExpenses: j['cash'] is Map ? _int((j['cash'] as Map)['expenses']) : 0,
+    cashRefunds: j['cash'] is Map ? _int((j['cash'] as Map)['refunds']) : 0,
     byLocation: [
       for (final l in (j['byLocation'] as List?) ?? const [])
         LocationStat(
@@ -1414,6 +1419,7 @@ class SaleResult {
 /// Ligne de ticket.
 class ReceiptLine {
   const ReceiptLine({
+    this.id,
     required this.name,
     required this.quantity,
     required this.unitPrice,
@@ -1422,6 +1428,9 @@ class ReceiptLine {
     this.serials = const [],
     this.warrantyUntil,
   });
+
+  /// Ligne de la vente (pour les retours) ; absente sur un reçu pas encore enregistré.
+  final String? id;
   final String name;
   final double quantity;
   final int unitPrice;
@@ -1433,6 +1442,7 @@ class ReceiptLine {
   final DateTime? warrantyUntil;
 
   factory ReceiptLine.fromJson(Map<String, dynamic> j) => ReceiptLine(
+    id: j['id'] as String?,
     name: j['name'] as String,
     quantity: _num(j['quantity']),
     unitPrice: _int(j['unitPrice']),
@@ -1463,10 +1473,26 @@ class SaleDetail {
     this.voidRequestStatus,
     this.voidRequestReason,
     this.voidRejectReason,
+    this.returns = const [],
   });
   final String id;
   final String number;
   final String status; // completed, voided
+
+  /// Articles rendus par le client, du plus ancien au plus récent.
+  final List<SaleReturn> returns;
+
+  /// Quantité déjà rendue d'une ligne.
+  double returnedOf(String? lineId) => lineId == null
+      ? 0
+      : returns.expand((r) => r.items).where((i) => i.saleItemId == lineId).fold(0.0, (t, i) => t + i.quantity);
+
+  /// Quantité qu'il reste possible de rendre sur une ligne.
+  double leftToReturn(ReceiptLine l) => l.id == null ? 0 : (l.quantity - returnedOf(l.id)).clamp(0, l.quantity);
+
+  /// Au moins un article peut encore être rendu.
+  bool get returnable => !voided && lines.any((l) => leftToReturn(l) > 0);
+  int get returnedTotal => returns.fold(0, (t, r) => t + r.amount);
 
   /// Demande d'annulation du vendeur : « pending » (en attente du gérant) ou « rejected ».
   final String? voidRequestStatus;
@@ -1510,6 +1536,56 @@ class SaleDetail {
     voidRequestStatus: j['voidRequestStatus'] as String?,
     voidRequestReason: j['voidRequestReason'] as String?,
     voidRejectReason: j['voidRejectReason'] as String?,
+    returns: ((j['returns'] as List?) ?? const []).map((e) => SaleReturn.fromJson(e as Map<String, dynamic>)).toList(),
+  );
+}
+
+/// Retour d'une partie d'une vente : la dette baisse d'abord, le reste est rendu au client.
+class SaleReturn {
+  const SaleReturn({
+    required this.id,
+    required this.number,
+    required this.amount,
+    this.debtReduction = 0,
+    this.refund = 0,
+    this.method,
+    this.reason,
+    required this.createdAt,
+    this.createdByName,
+    this.items = const [],
+  });
+  final String id;
+  final String number;
+
+  /// Valeur de la marchandise rendue = dette réduite + argent rendu.
+  final int amount;
+  final int debtReduction;
+  final int refund;
+  final PayMethod? method;
+  final String? reason;
+  final DateTime createdAt;
+  final String? createdByName;
+  final List<({String saleItemId, String name, double quantity, int amount})> items;
+
+  factory SaleReturn.fromJson(Map<String, dynamic> j) => SaleReturn(
+    id: j['id'] as String,
+    number: j['number'] as String,
+    amount: _int(j['amount']),
+    debtReduction: _int(j['debtReduction']),
+    refund: _int(j['refund']),
+    method: PayMethod.fromApi(j['method'] as String?),
+    reason: j['reason'] as String?,
+    createdAt: _date(j['createdAt']) ?? DateTime.now(),
+    createdByName: j['createdByName'] as String?,
+    items: [
+      for (final i in (j['items'] as List?) ?? const [])
+        (
+          saleItemId: (i as Map)['saleItemId'] as String,
+          name: i['name'] as String,
+          quantity: _num(i['quantity']),
+          amount: _int(i['amount']),
+        ),
+    ],
   );
 }
 
@@ -2579,11 +2655,15 @@ class CashMethodLine {
     this.invoices = 0,
     this.expenses = 0,
     this.suppliers = 0,
+    this.refunds = 0,
     this.movementsIn = 0,
     this.movementsOut = 0,
     required this.expected,
   });
   final PayMethod method;
+
+  /// Argent rendu aux clients (retours).
+  final int refunds;
   final int opening;
   final int sales;
   final int repayments;
@@ -2603,6 +2683,7 @@ class CashMethodLine {
     if (movementsIn != 0) ('Entrées d’argent', movementsIn),
     if (expenses != 0) ('Dépenses', -expenses),
     if (suppliers != 0) ('Paiements fournisseurs', -suppliers),
+    if (refunds != 0) ('Retours clients', -refunds),
     if (movementsOut != 0) ('Sorties d’argent', -movementsOut),
   ];
 
@@ -2611,6 +2692,7 @@ class CashMethodLine {
     opening: _int(j['opening']),
     sales: _int(j['sales']),
     repayments: _int(j['repayments']),
+    refunds: _int(j['refunds']),
     invoices: _int(j['invoices']),
     expenses: _int(j['expenses']),
     suppliers: _int(j['suppliers']),

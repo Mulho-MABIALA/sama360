@@ -611,6 +611,26 @@ class SamaRepository {
   Future<void> voidSale(String id, String reason) =>
       api.post<Map<String, dynamic>>('/v1/sales/$id/void', data: {'reason': reason});
 
+  /// Retour d'articles : stock remis, dette réduite d'abord, puis argent rendu par [method].
+  Future<SaleDetail> returnItems(
+    String saleId,
+    Map<String, double> quantities, {
+    PayMethod? method,
+    String? reason,
+  }) async => SaleDetail.fromJson(
+    await api.post<Map<String, dynamic>>(
+      '/v1/sales/$saleId/returns',
+      data: {
+        'items': [
+          for (final e in quantities.entries)
+            if (e.value > 0) {'saleItemId': e.key, 'quantity': e.value},
+        ],
+        'method': ?method?.api,
+        'reason': ?reason,
+      },
+    ),
+  );
+
   /// Le vendeur demande l'annulation d'une de ses ventes (le gérant décide).
   Future<void> requestVoid(String id, String reason) =>
       api.post<Map<String, dynamic>>('/v1/sales/$id/void-request', data: {'reason': reason});
