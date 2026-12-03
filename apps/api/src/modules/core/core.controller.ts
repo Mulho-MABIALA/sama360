@@ -5,6 +5,7 @@ import {
   Controller,
   Delete,
   Get,
+  HttpCode,
   Param,
   ParseUUIDPipe,
   Patch,
@@ -42,8 +43,9 @@ const CreateBusiness = z.object({
   // Pays : indicatif des numéros, monnaie (XOF / XAF), paiements mobiles
   country: z.enum(COUNTRY_CODES).optional(),
   // Code de parrainage d'un autre commerçant (facultatif)
-  referralCode: z.string().trim().max(12).optional(),
+  referralCode: z.string().trim().max(20).optional(),
 });
+const SupportAccess = z.object({ allow: z.boolean() });
 const UpdateBusiness = CreateBusiness.omit({ referralCode: true })
   .partial()
   .extend({
@@ -158,6 +160,20 @@ export class CoreController {
   @RequirePermission('business:read')
   onboarding(@CurrentTenant() tenant: TenantContext) {
     return this.businesses.onboarding(tenant.businessId);
+  }
+
+  /**
+   * « Autoriser l'aide de XIM » : l'équipe peut regarder la boutique en lecture seule pendant 24 h
+   * (ou retirer l'accès tout de suite). Seul le propriétaire décide.
+   */
+  @Post('business/support-access')
+  @HttpCode(200)
+  @RequirePermission('business:update')
+  supportAccess(@CurrentTenant() tenant: TenantContext, @Body() body: unknown) {
+    if (tenant.roleKey !== 'owner') {
+      throw new AppError('FORBIDDEN', 'Seul le propriétaire peut autoriser l’aide de XIM', 403);
+    }
+    return this.businesses.setSupportAccess(tenant.businessId, parse(SupportAccess, body).allow);
   }
 
   @Patch('business')

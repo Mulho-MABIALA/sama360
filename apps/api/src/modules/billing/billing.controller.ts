@@ -2,6 +2,7 @@ import { Body, Controller, Get, Headers, HttpCode, Param, ParseUUIDPipe, Post, Q
 import type { RawBodyRequest } from '@nestjs/common';
 import type { Request } from 'express';
 import { z } from 'zod';
+import { Throttle } from '@nestjs/throttler';
 import type { AuthUser, TenantContext } from '../../shared/auth/auth.types';
 import { CurrentTenant, CurrentUser, Public, RequirePermission } from '../../shared/auth/decorators';
 import { parse } from '../../shared/http/zod';
@@ -22,6 +23,7 @@ const Checkout = z.object({
   email: z.string().trim().toLowerCase().email().max(160),
 });
 
+const PromoCode = z.object({ code: z.string().trim().min(3).max(20) });
 const Reject = z.object({ note: z.string().trim().max(300).nullish() });
 
 @Controller('v1')
@@ -43,6 +45,13 @@ export class BillingController {
   }
 
   /** Payer Pro en ligne (Chariow : Wave, Orange Money, MoMo, carte…) : renvoie l'adresse de la page de paiement. */
+  @Post('subscription/promo')
+  @RequirePermission('business:update')
+  @Throttle({ default: { limit: 10, ttl: 3_600_000 } })
+  promo(@CurrentTenant() t: TenantContext, @Body() body: unknown) {
+    return this.billing.redeem(t.businessId, parse(PromoCode, body).code);
+  }
+
   @Post('subscription/checkout')
   @RequirePermission('business:update')
   checkout(

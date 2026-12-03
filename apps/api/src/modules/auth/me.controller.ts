@@ -1,14 +1,4 @@
-import {
-  Body,
-  Controller,
-  Delete,
-  Get,
-  HttpCode,
-  Patch,
-  Post,
-  UploadedFile,
-  UseInterceptors,
-} from '@nestjs/common';
+import { Body, Controller, Delete, Get, HttpCode, Patch, Post, UploadedFile, UseInterceptors } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { and, eq, isNull } from 'drizzle-orm';
 import { z } from 'zod';
@@ -50,12 +40,30 @@ export class MeController {
   @Get()
   async me(@CurrentUser() current: AuthUser) {
     const db = this.dbs.db;
-    const [user] = await db
-      .select(profile)
-      .from(users)
-      .where(eq(users.id, current.id))
-      .limit(1);
+    const [user] = await db.select(profile).from(users).where(eq(users.id, current.id)).limit(1);
     if (!user) throw AppError.notFound('Utilisateur');
+
+    // Vue support XIM : seulement la boutique regardée, avec le rôle de son propriétaire (lecture seule)
+    if (current.support) {
+      const shop = await db
+        .select({
+          id: businesses.id,
+          name: businesses.name,
+          slug: businesses.slug,
+          category: businesses.category,
+          role: roles.key,
+          roleName: roles.name,
+        })
+        .from(businesses)
+        .innerJoin(
+          memberships,
+          and(eq(memberships.businessId, businesses.id), eq(memberships.userId, businesses.ownerId)),
+        )
+        .innerJoin(roles, eq(roles.id, memberships.roleId))
+        .where(eq(businesses.id, current.support))
+        .limit(1);
+      return { user, businesses: shop, supportView: true };
+    }
 
     const list = await db
       .select({

@@ -105,7 +105,8 @@ export class AdminService {
       await this.dbs.transaction((tx) =>
         tx.execute(sql`
           SELECT b.id, b.name, b.slug, b.country, b.currency, b.created_at, b.deleted_at, b.suspended_at,
-                 b.suspended_reason, b.logo_file_id, b.referral_code, b.referred_by,
+                 b.suspended_reason, b.logo_file_id, b.referral_code, b.referred_by, b.category, b.support_access_until,
+                 (SELECT a.name FROM core.sales_agents a WHERE a.id = b.agent_id) AS agent_name, b.promo_code,
                  u.id AS owner_id, u.full_name AS owner_name, u.phone AS owner_phone,
                  s.plan, s.status AS plan_status, s.current_period_end,
                  (SELECT count(*) FROM core.memberships m WHERE m.business_id = b.id AND m.status = 'active')::int AS members,
@@ -133,6 +134,7 @@ export class AdminService {
       name: r.name as string,
       slug: r.slug as string,
       country: r.country as string,
+      category: (r.category as string) ?? null,
       logoFileId: (r.logo_file_id as string) ?? null,
       createdAt: iso(r.created_at)!,
       status,
@@ -140,6 +142,13 @@ export class AdminService {
       plan: { state: plan.state as PlanState, endsAt: plan.endsAt, daysLeft: plan.daysLeft },
       everPaid: Number(r.payments) > 0,
       members: Number(r.members),
+      agent: (r.agent_name as string) ?? null,
+      promoCode: (r.promo_code as string) ?? null,
+      // Le commerçant autorise la vue support jusqu'à cette heure
+      supportUntil:
+        r.support_access_until && new Date(r.support_access_until as string) > new Date()
+          ? iso(r.support_access_until)
+          : null,
       stats: stats ?? EMPTY,
     };
   }

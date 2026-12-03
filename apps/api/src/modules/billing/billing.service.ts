@@ -21,6 +21,7 @@ import {
   SubscriptionRow,
 } from '../../shared/plans';
 import { NotificationsService } from '../notifications/notifications.service';
+import { consumeDiscount, discounted, pendingDiscount, redeemPromo } from './promo';
 import { createCheckout, splitName, verifyPulseSignature, readPulse } from './chariow';
 
 type Row = Record<string, unknown>;
@@ -92,10 +93,14 @@ export class BillingService {
           ORDER BY created_at DESC LIMIT 5`)
       ).rows as Row[];
       const sub = await this.sub(tx, businessId);
+      const promo = await pendingDiscount(tx, businessId);
       return {
         ...effectivePlan(sub),
         currency: country.currency,
-        prices: PRO_PRICES,
+        // Avec un code promo « remise » : prix réduits pour le prochain paiement
+        prices: promo ? discounted(promo.percent) : PRO_PRICES,
+        fullPrices: PRO_PRICES,
+        promo,
         freeLimits: FREE_LIMITS,
         features: PRO_FEATURES.map((key) => ({ key, label: PRO_FEATURE_LABELS[key] })),
         payTo: payTo(country.code),
@@ -107,9 +112,15 @@ export class BillingService {
         referralCode: (b.referral_code as string) ?? null,
         online: this.onlineEnabled(),
         // Durées payables en ligne (la semaine seulement si son produit Chariow existe)
-        onlineCycles: this.onlineEnabled() ? CYCLES.filter((c) => !!this.productFor(c)) : [],
+        // La remise passe par un paiement Wave / Orange Money vérifié (les prix en ligne sont fixes)
+        onlineCycles: this.onlineEnabled() && !promo ? CYCLES.filter((c) => !!this.productFor(c)) : [],
       };
     });
+  }
+
+  /** « J'ai un code promo » : jours de Pro offerts tout de suite, ou remise sur le prochain paiement. */
+  async redeem(businessId: string, code: string) {
+    return this.dbs.transaction((tx) => redeemPromo(tx, businessId, code));
   }
 
   /** Le commerçant a payé (Wave, Orange Money, MoMo…) : demande à valider par l'équipe XIM. */
@@ -129,7 +140,7 @@ export class BillingService {
         await tx.execute(sql`
           INSERT INTO core.subscription_requests
             (id, business_id, cycle, amount, currency, method, reference, payer_phone, created_by)
-          VALUES (${newId()}, ${businessId}, ${input.cycle}, ${PRO_PRICES[input.cycle]}, ${COUNTRIES[country.code].currency},
+          VALUES (${newId()}, ${businessId}, ${input.cycle}, ${discounted((await pendingDiscount(tx, businessId))?.percent)[input.cycle]}, ${COUNTRIES[country.code].currency},
                   ${input.method}, ${input.reference.trim()}, ${phone}, ${userId})
           RETURNING *`)
       ).rows[0] as Row;
@@ -228,6 +239,7 @@ export class BillingService {
       await tx.execute(sql`
         UPDATE core.subscription_requests SET status = 'approved', decided_by = ${adminId}, decided_at = ${now}
         WHERE id = ${id}`);
+      await consumeDiscount(tx, r.business_id as string);
       return this.grant(tx, r.business_id as string, r.cycle as Cycle, now);
     });
     await this.announce(done, id);

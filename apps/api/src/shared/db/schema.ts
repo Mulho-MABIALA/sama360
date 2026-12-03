@@ -87,6 +87,10 @@ export const businesses = core.table('businesses', {
   brandColor: varchar('brand_color', { length: 7 }),
   referralCode: varchar('referral_code', { length: 12 }),
   referredBy: uuid('referred_by'),
+  // Commercial de terrain qui a apporté la boutique ; remise promo en attente ; accès support autorisé jusqu'à
+  agentId: uuid('agent_id'),
+  promoCode: varchar('promo_code', { length: 20 }),
+  supportAccessUntil: ts('support_access_until'),
   requireOpenCash: boolean('require_open_cash').notNull().default(false),
   settings: jsonb('settings').$type<Record<string, unknown>>().notNull().default({}),
   createdAt: ts('created_at').notNull().defaultNow(),

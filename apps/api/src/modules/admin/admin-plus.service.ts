@@ -6,9 +6,18 @@ import { newId } from '../../shared/ids';
 import { normalizePhone } from '../../shared/phone';
 import { adminPhones } from '../billing/billing.service';
 import { NotificationsService } from '../notifications/notifications.service';
-import { AdminService } from './admin.service';
+import { AdminService, PlanState } from './admin.service';
 
 type Row = Record<string, unknown>;
+
+export interface AnnounceInput {
+  title: string;
+  body: string;
+  country?: string | null;
+  plan?: PlanState | null;
+  category?: string | null;
+  inactiveDays?: number | null;
+}
 
 export const EXPENSE_CATEGORIES = ['hosting', 'sms', 'marketing', 'salaries', 'tools', 'fees', 'other'] as const;
 export type ExpenseCategory = (typeof EXPENSE_CATEGORIES)[number];
@@ -48,22 +57,38 @@ export class AdminPlusService {
       title: r.title as string,
       body: r.body as string,
       country: (r.country as string | null) ?? null,
+      plan: (r.plan as string | null) ?? null,
+      category: (r.category as string | null) ?? null,
+      inactiveDays: r.inactive_days == null ? null : Number(r.inactive_days),
       recipients: Number(r.recipients),
       author: (r.author as string | null) ?? null,
       createdAt: new Date(r.created_at as string).toISOString(),
     }));
   }
 
+  /**
+   * Boutiques visées par une annonce : pays, formule (essai, Pro, gratuit, expiré), métier,
+   * et « sans vente depuis N jours » (pour relancer celles qui décrochent).
+   */
+  async audience(a: Omit<AnnounceInput, 'title' | 'body'>) {
+    const { items } = await this.admin.listBusinesses({
+      all: true,
+      status: 'active',
+      country: a.country ?? undefined,
+      plan: a.plan ?? undefined,
+    });
+    const limit = a.inactiveDays ? Date.now() - a.inactiveDays * 86_400_000 : null;
+    return items.filter(
+      (b) =>
+        (!a.category || b.category === a.category) &&
+        (limit == null || !b.stats.lastSaleAt || new Date(b.stats.lastSaleAt).getTime() < limit),
+    );
+  }
+
   /** Envoie une annonce dans les notifications (et sur le téléphone) de chaque boutique visée. */
-  async announce(adminId: string, a: { title: string; body: string; country?: string | null }) {
+  async announce(adminId: string, a: AnnounceInput) {
     const id = newId();
-    const targets = (
-      await this.dbs.transaction((tx) =>
-        tx.execute(sql`
-          SELECT id FROM core.businesses
-          WHERE deleted_at IS NULL AND suspended_at IS NULL ${a.country ? sql`AND country = ${a.country}` : sql``}`),
-      )
-    ).rows.map((r) => (r as Row).id as string);
+    const targets = (await this.audience(a)).map((b) => b.id);
     let sent = 0;
     for (const businessId of targets) {
       const ok = await this.dbs.withTenant(businessId, (tx) =>
@@ -80,8 +105,9 @@ export class AdminPlusService {
     }
     await this.dbs.transaction((tx) =>
       tx.execute(sql`
-        INSERT INTO core.announcements (id, title, body, country, created_by, recipients)
-        VALUES (${id}, ${a.title}, ${a.body}, ${a.country ?? null}, ${adminId}, ${sent})`),
+        INSERT INTO core.announcements (id, title, body, country, plan, category, inactive_days, created_by, recipients)
+        VALUES (${id}, ${a.title}, ${a.body}, ${a.country ?? null}, ${a.plan ?? null}, ${a.category ?? null},
+                ${a.inactiveDays ?? null}, ${adminId}, ${sent})`),
     );
     return { id, recipients: sent };
   }
@@ -154,14 +180,26 @@ export class AdminPlusService {
     const known = fixed.length
       ? ((
           await this.dbs.transaction((tx) =>
-            tx.execute(sql`SELECT id, phone, full_name FROM core.users WHERE phone IN (${sql.join(fixed.map((f) => sql`${f}`), sql`, `)}) AND deleted_at IS NULL`),
+            tx.execute(
+              sql`SELECT id, phone, full_name FROM core.users WHERE phone IN (${sql.join(
+                fixed.map((f) => sql`${f}`),
+                sql`, `,
+              )}) AND deleted_at IS NULL`,
+            ),
           )
         ).rows as Row[])
       : [];
     return [
       ...fixed.map((phone) => {
         const u = known.find((k) => k.phone === phone);
-        return { id: (u?.id as string) ?? null, phone, name: (u?.full_name as string) ?? null, fixed: true, addedBy: null, addedAt: null };
+        return {
+          id: (u?.id as string) ?? null,
+          phone,
+          name: (u?.full_name as string) ?? null,
+          fixed: true,
+          addedBy: null,
+          addedAt: null,
+        };
       }),
       ...rows
         .filter((r) => !fixed.includes(r.phone as string))
@@ -184,7 +222,12 @@ export class AdminPlusService {
         tx.execute(sql`SELECT id FROM core.users WHERE phone = ${phone} AND deleted_at IS NULL`),
       )
     ).rows[0] as Row | undefined;
-    if (!u) throw new AppError('NOT_FOUND', 'Aucun compte XIM avec ce numéro : la personne doit d’abord se connecter une fois', 404);
+    if (!u)
+      throw new AppError(
+        'NOT_FOUND',
+        'Aucun compte XIM avec ce numéro : la personne doit d’abord se connecter une fois',
+        404,
+      );
     await this.dbs.transaction(async (tx) => {
       await tx.execute(sql`
         INSERT INTO core.platform_admins (user_id, added_by) VALUES (${u.id as string}, ${adminId})
@@ -216,7 +259,19 @@ export class AdminPlusService {
     if (kind === 'businesses') {
       const all = await this.admin.listBusinesses({ all: true });
       return toCsv(
-        ['Boutique', 'Pays', 'Propriétaire', 'Téléphone', 'Abonnement', 'État', 'Inscrite le', 'Ventes 30 j', 'CA 30 j (F)', 'Produits', 'Dernière vente'],
+        [
+          'Boutique',
+          'Pays',
+          'Propriétaire',
+          'Téléphone',
+          'Abonnement',
+          'État',
+          'Inscrite le',
+          'Ventes 30 j',
+          'CA 30 j (F)',
+          'Produits',
+          'Dernière vente',
+        ],
         all.items.map((b) => [
           b.name,
           b.country,
@@ -386,7 +441,10 @@ export class AdminPlusService {
     }));
   }
 
-  async addExpense(adminId: string, e: { label: string; category: ExpenseCategory; amount: number; spentOn: string; note?: string | null }) {
+  async addExpense(
+    adminId: string,
+    e: { label: string; category: ExpenseCategory; amount: number; spentOn: string; note?: string | null },
+  ) {
     const id = newId();
     await this.dbs.transaction((tx) =>
       tx.execute(sql`

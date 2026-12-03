@@ -3,6 +3,7 @@ import { sql } from 'drizzle-orm';
 import { DbService } from '../../shared/db/db.service';
 import { AppError } from '../../shared/http/app-error';
 import { newId } from '../../shared/ids';
+import { NotificationsService } from '../notifications/notifications.service';
 
 export type FeedbackKind = 'idea' | 'problem' | 'other';
 export type FeedbackStatus = 'new' | 'read' | 'done';
@@ -12,7 +13,10 @@ type Row = Record<string, unknown>;
 /** Suggestions envoyées depuis le profil ; l'équipe les lit et les traite dans le back office. */
 @Injectable()
 export class FeedbackService {
-  constructor(private readonly dbs: DbService) {}
+  constructor(
+    private readonly dbs: DbService,
+    private readonly notifications: NotificationsService,
+  ) {}
 
   async send(
     userId: string,
@@ -51,6 +55,7 @@ export class FeedbackService {
       Promise.all([
         tx.execute(sql`
           SELECT f.id, f.kind, f.message, f.status, f.app_version AS "appVersion", f.created_at AS "createdAt",
+                 f.reply, f.replied_at AS "repliedAt",
                  u.full_name AS "userName", u.phone AS "userPhone",
                  b.id AS "businessId", b.name AS "businessName", b.category, b.country
           FROM core.feedback f
@@ -77,6 +82,49 @@ export class FeedbackService {
     );
     if (!r.rows.length) throw new AppError('NOT_FOUND', 'Suggestion introuvable', 404);
     return { id, status };
+  }
+
+  /**
+   * L'équipe répond : la réponse s'affiche dans « Mes suggestions » et arrive en notification
+   * (si la suggestion a été envoyée depuis une boutique). La suggestion passe en « traitée ».
+   */
+  async reply(id: string, adminId: string, reply: string) {
+    const f = (
+      await this.dbs.transaction((tx) =>
+        tx.execute(sql`
+          UPDATE core.feedback SET reply = ${reply}, replied_by = ${adminId}, replied_at = now(),
+            status = 'done', updated_at = now()
+          WHERE id = ${id} RETURNING user_id, business_id, message`),
+      )
+    ).rows[0] as Row | undefined;
+    if (!f) throw new AppError('NOT_FOUND', 'Suggestion introuvable', 404);
+    let notified = false;
+    if (f.business_id) {
+      const businessId = f.business_id as string;
+      notified = await this.dbs.withTenant(businessId, (tx) =>
+        this.notifications.push(tx, businessId, {
+          kind: 'feedback_reply',
+          title: 'L’équipe XIM vous a répondu',
+          body: reply.length > 140 ? `${reply.slice(0, 137)}…` : reply,
+          link: '/feedback',
+          audience: 'sales:read',
+          userId: f.user_id as string,
+          actorId: adminId,
+          dedupeKey: `feedback_reply:${id}:${Date.now()}`,
+        }),
+      );
+    }
+    return { id, notified };
+  }
+
+  /** Les suggestions de l'utilisateur, avec les réponses de l'équipe. */
+  async mine(userId: string) {
+    const r = await this.dbs.transaction((tx) =>
+      tx.execute(sql`
+        SELECT id, kind, message, status, reply, replied_at AS "repliedAt", created_at AS "createdAt"
+        FROM core.feedback WHERE user_id = ${userId} ORDER BY created_at DESC LIMIT 50`),
+    );
+    return { items: r.rows };
   }
 
   async newCount() {

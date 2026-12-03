@@ -9,6 +9,8 @@ import type { Tx } from '../../shared/db/db.service';
  */
 export const PUSH_KINDS = new Set([
   'announcement',
+  'support_view',
+  'feedback_reply',
   'shop_order',
   'appointment_online',
   'stock_low',

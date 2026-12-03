@@ -4,6 +4,8 @@ import type { Request } from 'express';
 
 export interface AuthUser {
   id: string;
+  /** Vue support : boutique que l'équipe XIM regarde, en lecture seule (jeton spécial, court). */
+  support?: string;
 }
 
 export interface TenantContext {
@@ -35,6 +37,8 @@ export interface AppRequest extends Request {
 export interface AccessTokenPayload {
   sub: string;
   typ: 'access';
+  /** Vue support : identifiant de la boutique, lecture seule. */
+  sv?: string;
 }
 
 /**

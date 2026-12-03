@@ -5738,6 +5738,211 @@ describe('Socle XIM (e2e)', () => {
       await http.post(`/v1/admin/businesses/${biz}/restore`).set(A()).expect(200);
       await http.get('/v1/catalog/products').set(O()).expect(200);
     });
+
+    it('croissance : fraude aux codes, commerciaux, codes promo, réponses, annonces ciblées, vue support', async () => {
+      const A = () => auth(adminToken!);
+      const admins = app.get(AdminService);
+
+      // ── Codes de connexion : début de numéro bloqué par l'équipe (les comptes existants passent)
+      await http.post('/v1/admin/otp/blocks').set(A()).send({ prefix: '+221', reason: 'tout' }).expect(422);
+      await http.post('/v1/admin/otp/blocks').set(A()).send({ prefix: '+2217733', reason: 'Robots' }).expect(201);
+      const bl = await http.post('/v1/auth/otp/request').send({ phone: '+221773300001' }).expect(429);
+      expect(bl.body.error.code).toBe('OTP_BLOCKED');
+      await http.delete('/v1/admin/otp/blocks/+2217733').set(A()).expect(200);
+      await http.post('/v1/auth/otp/request').send({ phone: '+221773300001' }).expect(200);
+      // Blocage automatique : beaucoup de codes vers des numéros voisins, jamais utilisés
+      let auto = 0;
+      for (let i = 0; i < 20 && !auto; i++) {
+        const r = await http.post('/v1/auth/otp/request').send({ phone: `+2217644000${String(i).padStart(2, '0')}` });
+        if (r.status === 429) auto = i;
+      }
+      expect(auto).toBe(15);
+      const codes = (await http.get('/v1/admin/otp?days=7').set(A()).expect(200)).body;
+      expect(codes.total.sent).toBeGreaterThan(15);
+      expect(codes.total.cost).toBeGreaterThan(0);
+      expect(codes.byChannel.sms.sent).toBeGreaterThan(0);
+      expect(codes.blocks).toContainEqual(expect.objectContaining({ prefix: '+2217644', auto: true }));
+      expect(codes.suspects.map((x: { prefix: string }) => x.prefix)).toContain('+2217644');
+
+      // ── Commercial de terrain : son code à l'inscription, boutiques apportées, commission
+      const agent = (
+        await http
+          .post('/v1/admin/agents')
+          .set(A())
+          .send({ name: 'Ndèye Fall', zone: 'Sandaga', perActive: 1000, perPro: 2000 })
+          .expect(201)
+      ).body;
+      expect(agent.code).toMatch(/^NDEY\d{3}$/);
+      const brought = await login('+221770080001');
+      const shop = (
+        await http
+          .post('/v1/businesses')
+          .set(auth(brought.accessToken))
+          .send({ name: 'Quincaillerie Sandaga', referralCode: agent.code.toLowerCase() })
+          .expect(201)
+      ).body.business.id;
+      const S = () => auth(brought.accessToken, shop);
+      const nail = (await http.post('/v1/catalog/products').set(S()).send({ name: 'Clous', price: 500 }).expect(201))
+        .body;
+      await http
+        .post('/v1/inventory/movements')
+        .set(S())
+        .send({ productId: nail.id, type: 'purchase', quantity: 10 })
+        .expect(201);
+      await http
+        .post('/v1/sales')
+        .set(S())
+        .send({ items: [{ productId: nail.id, quantity: 1 }], payments: [{ method: 'cash', amount: 500 }] })
+        .expect(201);
+      await admins.allStats(true);
+      await http.post(`/v1/admin/agents/${agent.id}/payouts`).set(A()).send({ amount: 400, note: 'Wave' }).expect(201);
+      const ag = (await http.get('/v1/admin/agents').set(A()).expect(200)).body.items[0];
+      expect(ag).toMatchObject({ code: agent.code, signups: 1, selling: 1, pro: 0, earned: 1000, paid: 400, due: 600 });
+      expect((await http.get(`/v1/admin/businesses/${shop}`).set(A()).expect(200)).body.agent).toBe('Ndèye Fall');
+
+      // ── Code promo « jours offerts » : ajoutés à l'essai ; épuisé, il n'empêche pas l'inscription
+      await http
+        .post('/v1/admin/promos')
+        .set(A())
+        .send({ code: 'tabaski30', label: 'Tabaski', kind: 'days', days: 30, maxUses: 1 })
+        .expect(201);
+      await http
+        .post('/v1/admin/promos')
+        .set(A())
+        .send({ code: agent.code, label: 'Doublon', kind: 'days', days: 1 })
+        .expect(409);
+      await http
+        .post('/v1/admin/promos')
+        .set(A())
+        .send({ code: 'VIDE', label: 'Sans remise', kind: 'discount' })
+        .expect(422);
+      const p1 = await login('+221770080002');
+      const b1 = (
+        await http
+          .post('/v1/businesses')
+          .set(auth(p1.accessToken))
+          .send({ name: 'Boutique Tabaski', referralCode: 'TABASKI30' })
+          .expect(201)
+      ).body.business.id;
+      const sub1 = (await http.get('/v1/business').set(auth(p1.accessToken, b1)).expect(200)).body.subscription;
+      expect(new Date(sub1.currentPeriodEnd).getTime() - Date.now()).toBeGreaterThan(44 * 86_400_000);
+      const p2 = await login('+221770080003');
+      await http
+        .post('/v1/businesses')
+        .set(auth(p2.accessToken))
+        .send({ name: 'Boutique En Retard', referralCode: 'TABASKI30' })
+        .expect(201);
+
+      // ── Code promo « remise » : prix réduits pour le prochain paiement, une fois par boutique
+      await http
+        .post('/v1/admin/promos')
+        .set(A())
+        .send({ code: 'MOITIE', label: 'Moitié prix', kind: 'discount', percent: 50 })
+        .expect(201);
+      const P = () => auth(p1.accessToken, b1);
+      await http.post('/v1/subscription/promo').set(P()).send({ code: 'NIMPORTE' }).expect(404);
+      const red = (await http.post('/v1/subscription/promo').set(P()).send({ code: 'moitie' }).expect(201)).body;
+      expect(red).toMatchObject({ kind: 'discount', percent: 50 });
+      await http.post('/v1/subscription/promo').set(P()).send({ code: 'MOITIE' }).expect(409);
+      const ov = (await http.get('/v1/subscription').set(P()).expect(200)).body;
+      expect(ov.prices.monthly).toBe(2500);
+      expect(ov.fullPrices.monthly).toBe(5000);
+      expect(ov.promo).toMatchObject({ code: 'MOITIE', percent: 50 });
+      expect(ov.onlineCycles).toEqual([]);
+      const req = (
+        await http
+          .post('/v1/subscription/requests')
+          .set(P())
+          .send({ cycle: 'monthly', method: 'wave', reference: 'PROMO-1' })
+          .expect(201)
+      ).body;
+      expect(req.amount).toBe(2500);
+      await http.post(`/v1/admin/subscription-requests/${req.id}/approve`).set(A()).expect(201);
+      expect((await http.get('/v1/subscription').set(P()).expect(200)).body.promo).toBeNull();
+      const promos = (await http.get('/v1/admin/promos').set(A()).expect(200)).body.items;
+      expect(promos.find((x: { code: string }) => x.code === 'TABASKI30')).toMatchObject({ uses: 1, active: true });
+      expect(promos.find((x: { code: string }) => x.code === 'MOITIE')).toMatchObject({ uses: 1, paying: 1 });
+
+      // ── Réponse à une suggestion : visible dans « Mes suggestions » et en notification
+      const fb = (
+        await http
+          .post('/v1/feedback')
+          .set(auth(brought.accessToken))
+          .send({ kind: 'idea', message: 'Ajoutez les clous au kilo', businessId: shop })
+          .expect(201)
+      ).body;
+      await http
+        .post(`/v1/admin/feedback/${fb.id}/reply`)
+        .set(auth(brought.accessToken))
+        .send({ reply: 'x' })
+        .expect(403);
+      const rep = (
+        await http
+          .post(`/v1/admin/feedback/${fb.id}/reply`)
+          .set(A())
+          .send({ reply: 'Merci ! La vente au poids arrive le mois prochain.' })
+          .expect(201)
+      ).body;
+      expect(rep.notified).toBe(true);
+      const mine = (await http.get('/v1/feedback/mine').set(auth(brought.accessToken)).expect(200)).body.items;
+      expect(mine[0]).toMatchObject({ status: 'done', reply: 'Merci ! La vente au poids arrive le mois prochain.' });
+      const bell = (await http.get('/v1/notifications').set(S()).expect(200)).body;
+      expect(JSON.stringify(bell)).toContain('L’équipe XIM vous a répondu');
+
+      // ── Annonces ciblées : métier, formule, sans vente depuis N jours
+      const none = (
+        await http.post('/v1/admin/announcements/audience').set(A()).send({ category: 'aucun-metier' }).expect(200)
+      ).body;
+      expect(none.count).toBe(0);
+      const asleep = (
+        await http
+          .post('/v1/admin/announcements/audience')
+          .set(A())
+          .send({ country: 'SN', inactiveDays: 7 })
+          .expect(200)
+      ).body;
+      expect(asleep.count).toBeGreaterThan(0);
+      const sent = (
+        await http
+          .post('/v1/admin/announcements')
+          .set(A())
+          .send({ title: 'On vous attend', body: 'Revenez vendre avec XIM', country: 'SN', inactiveDays: 7 })
+          .expect(201)
+      ).body;
+      expect(sent.recipients).toBe(asleep.count);
+      // La quincaillerie a vendu aujourd'hui : pas de relance
+      expect(JSON.stringify((await http.get('/v1/notifications').set(S()).expect(200)).body)).not.toContain(
+        'Revenez vendre',
+      );
+
+      // ── Vue support : seulement avec l'accord du propriétaire, en lecture seule, tracée
+      const denied = await http.post(`/v1/admin/businesses/${shop}/support-view`).set(A()).expect(403);
+      expect(denied.body.error.code).toBe('SUPPORT_ACCESS_ENDED');
+      const allow = (await http.post('/v1/business/support-access').set(S()).send({ allow: true }).expect(200)).body;
+      expect(new Date(allow.supportAccessUntil).getTime()).toBeGreaterThan(Date.now() + 23 * 3_600_000);
+      const sv = (await http.post(`/v1/admin/businesses/${shop}/support-view`).set(A()).expect(201)).body;
+      expect(sv).toMatchObject({ businessId: shop, businessName: 'Quincaillerie Sandaga', expiresInMinutes: 30 });
+      const me = (await http.get('/v1/me').set(auth(sv.accessToken)).expect(200)).body;
+      expect(me.supportView).toBe(true);
+      expect(me.businesses).toEqual([expect.objectContaining({ id: shop, role: 'owner' })]);
+      const V = () => auth(sv.accessToken, shop);
+      const seen = (await http.get('/v1/catalog/products').set(V()).expect(200)).body;
+      expect(JSON.stringify(seen)).toContain('Clous');
+      const ro = await http.post('/v1/catalog/products').set(V()).send({ name: 'Pirate', price: 1 }).expect(403);
+      expect(ro.body.error.code).toBe('SUPPORT_READ_ONLY');
+      await http.get('/v1/catalog/products').set(auth(sv.accessToken, b1)).expect(403);
+      const told = (await http.get('/v1/notifications').set(S()).expect(200)).body;
+      expect(JSON.stringify(told)).toContain('L’équipe XIM regarde votre boutique');
+      const acts = (await http.get(`/v1/admin/businesses/${shop}`).set(A()).expect(200)).body;
+      expect(acts.supportUntil).toBeTruthy();
+      expect(JSON.stringify(acts.actions)).toContain('support_view');
+      // Le propriétaire retire l'accès : la vue support s'arrête aussitôt
+      await http.post('/v1/business/support-access').set(S()).send({ allow: false }).expect(200);
+      const gone = await http.get('/v1/catalog/products').set(V()).expect(403);
+      expect(gone.body.error.code).toBe('SUPPORT_ACCESS_ENDED');
+      // Un vendeur ne peut pas ouvrir sa boutique au support
+      await http.post('/v1/business/support-access').set(auth(adminToken!, shop)).send({ allow: true }).expect(403);
+    });
   });
 
   describe('Sessions', () => {

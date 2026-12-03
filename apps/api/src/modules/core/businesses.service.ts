@@ -11,6 +11,7 @@ import { newId } from '../../shared/ids';
 import { FilesService } from '../files/files.service';
 import { SYSTEM_ROLE_IDS } from './roles';
 import { slugify } from './slug';
+import { agentByCode, promoByCode, redeemPromo } from '../billing/promo';
 import { extendFrom, referralCode, TRIAL_DAYS } from '../../shared/plans';
 import { COUNTRIES, CountryCode } from '../../shared/countries';
 
@@ -51,16 +52,21 @@ export class BusinessesService {
     const id = newId();
     const slug = await this.uniqueSlug(slugify(input.name));
     const code = await this.uniqueReferralCode(input.name);
-    // Parrain : code saisi à l'inscription (insensible à la casse) ; un code inconnu est ignoré
-    const sponsor = input.referralCode
-      ? (
-          await this.dbs.db
-            .select({ id: businesses.id })
-            .from(businesses)
-            .where(sql`upper(${businesses.referralCode}) = ${input.referralCode.trim().toUpperCase()}`)
-            .limit(1)
-        )[0]
-      : undefined;
+    // Code saisi à l'inscription (insensible à la casse) : commercial XIM, code promo ou parrain ;
+    // un code inconnu est ignoré
+    const typed = input.referralCode?.trim().toUpperCase() || null;
+    const agentId = typed ? await this.dbs.transaction((tx) => agentByCode(tx, typed)) : null;
+    const promo = typed && !agentId ? await this.dbs.transaction((tx) => promoByCode(tx, typed)) : null;
+    const sponsor =
+      typed && !agentId && !promo
+        ? (
+            await this.dbs.db
+              .select({ id: businesses.id })
+              .from(businesses)
+              .where(sql`upper(${businesses.referralCode}) = ${typed}`)
+              .limit(1)
+          )[0]
+        : undefined;
 
     // Numéro de la boutique (reçus, factures) : par défaut, celui du compte qui la crée
     const phone =
@@ -86,6 +92,7 @@ export class BusinessesService {
           settings: input.focus ? { focus: input.focus } : {},
           referralCode: code,
           referredBy: sponsor?.id ?? null,
+          agentId,
         })
         .returning();
 
@@ -105,6 +112,17 @@ export class BusinessesService {
         status: 'trialing',
         currentPeriodEnd: trialEnd,
       });
+      // Code promo : jours ajoutés à l'essai, ou remise gardée pour le premier paiement (un code
+      // épuisé ou expiré n'empêche pas de créer la boutique)
+      if (promo && typed) {
+        await tx.execute(sql`SAVEPOINT promo`);
+        try {
+          await redeemPromo(tx, id, typed);
+          await tx.execute(sql`RELEASE SAVEPOINT promo`);
+        } catch {
+          await tx.execute(sql`ROLLBACK TO SAVEPOINT promo`);
+        }
+      }
       await tx.insert(moduleActivations).values(DEFAULT_MODULES.map((module) => ({ businessId: id, module })));
 
       await this.outbox.record(tx, {
@@ -159,6 +177,14 @@ export class BusinessesService {
         shop: { open: shop?.enabled === true },
       };
     });
+  }
+
+  async setSupportAccess(businessId: string, allow: boolean) {
+    const until = allow ? new Date(Date.now() + 24 * 3_600_000) : null;
+    await this.dbs.withTenant(businessId, (tx) =>
+      tx.update(businesses).set({ supportAccessUntil: until }).where(eq(businesses.id, businessId)),
+    );
+    return { supportAccessUntil: until?.toISOString() ?? null };
   }
 
   async update(businessId: string, input: UpdateBusinessInput) {

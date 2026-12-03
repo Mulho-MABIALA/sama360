@@ -44,6 +44,8 @@ export class TenantGuard implements CanActivate {
     if (!req.user) throw new AppError('UNAUTHENTICATED', 'Authentification requise', 401);
 
     const db = this.dbs.db;
+    // Vue support XIM : accès en lecture comme le propriétaire, si celui-ci l'a autorisé (jeton court)
+    const supportView = req.user.support === businessId;
     const [m] = await db
       .select({
         membershipId: memberships.id,
@@ -63,13 +65,18 @@ export class TenantGuard implements CanActivate {
       .where(
         and(
           eq(memberships.businessId, businessId),
-          eq(memberships.userId, req.user.id),
+          supportView ? eq(memberships.userId, businesses.ownerId) : eq(memberships.userId, req.user.id),
           eq(memberships.status, 'active'),
           isNull(businesses.deletedAt),
+          ...(supportView ? [sql`${businesses.supportAccessUntil} > now()`] : []),
         ),
       )
       .limit(1);
-    if (!m) throw new AppError('NOT_A_MEMBER', "Vous n'avez pas accès à cette entreprise", 403);
+    if (!m) {
+      throw supportView
+        ? new AppError('SUPPORT_ACCESS_ENDED', 'Le commerçant n’autorise plus la vue support', 403)
+        : new AppError('NOT_A_MEMBER', "Vous n'avez pas accès à cette entreprise", 403);
+    }
     if (m.suspendedAt) {
       throw new AppError('BUSINESS_SUSPENDED', 'Cette boutique est suspendue. Contactez l’équipe XIM.', 403);
     }

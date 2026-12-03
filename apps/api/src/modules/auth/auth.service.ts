@@ -23,6 +23,13 @@ export interface TokenPair {
   expiresIn: string;
 }
 
+/** Fraude : au-delà de tant de codes en une heure vers un même début de numéro, presque jamais utilisés. */
+const FRAUD_WINDOW_CODES = 15;
+const FRAUD_MAX_USED = 0.15;
+
+const OTP_BLOCKED = () =>
+  new AppError('OTP_BLOCKED', 'Les codes vers ce numéro sont suspendus pour le moment. Écrivez au support XIM.', 429);
+
 @Injectable()
 export class AuthService {
   private readonly logger = new Logger('Auth');
@@ -87,6 +94,7 @@ export class AuthService {
       if (n >= e.OTP_DAILY_LIMIT) {
         throw new AppError('OTP_DAILY_LIMIT', 'Trop de codes demandés pour ce numéro. Réessayez demain.', 429);
       }
+      await this.guardFraud(db, phone);
     }
     const code = review ? e.REVIEW_CODE! : generateOtp();
     const otpId = newId();
@@ -113,6 +121,36 @@ export class AuthService {
       );
     }
     return { phone, expiresIn: e.OTP_TTL_SECONDS, channel };
+  }
+
+  /**
+   * Fraude aux SMS (« SMS pumping ») : des robots demandent des codes vers des séries de numéros
+   * pour toucher une part du prix de chaque SMS. Les comptes existants passent toujours ; les
+   * nouveaux numéros d'un début de numéro bloqué (par l'équipe, ou automatiquement 24 h quand
+   * beaucoup de codes partent sans jamais être utilisés) sont refusés.
+   */
+  private async guardFraud(db: DbService['db'], phone: string) {
+    const known = (await db.execute(sql`SELECT 1 FROM core.users WHERE phone = ${phone}`)).rows.length > 0;
+    if (known) return;
+    const blocked = await db.execute(sql`
+      SELECT prefix FROM core.otp_blocks
+      WHERE ${phone} LIKE prefix || '%' AND (expires_at IS NULL OR expires_at > now()) LIMIT 1`);
+    if (blocked.rows.length) throw OTP_BLOCKED();
+    const prefix = phone.slice(0, 8);
+    const [w] = (
+      await db.execute(sql`
+        SELECT count(*)::int AS sent, count(consumed_at)::int AS used, count(DISTINCT phone)::int AS numbers
+        FROM core.otp_codes WHERE left(phone, 8) = ${prefix} AND created_at > now() - interval '1 hour'`)
+    ).rows as { sent: number; used: number; numbers: number }[];
+    if (w.sent >= FRAUD_WINDOW_CODES && w.numbers >= 8 && w.used / w.sent < FRAUD_MAX_USED) {
+      await db.execute(sql`
+        INSERT INTO core.otp_blocks (prefix, reason, auto, expires_at)
+        VALUES (${prefix}, ${`Automatique : ${w.sent} codes en 1 h vers ${w.numbers} numéros, ${w.used} utilisés`}, true,
+                now() + interval '24 hours')
+        ON CONFLICT (prefix) DO NOTHING`);
+      this.logger.warn(`Fraude SMS probable : ${prefix}… bloqué 24 h (${w.sent} codes, ${w.used} utilisés)`);
+      throw OTP_BLOCKED();
+    }
   }
 
   /** Vérifie le code ; crée le compte au premier passage ; active les invitations en attente. */
