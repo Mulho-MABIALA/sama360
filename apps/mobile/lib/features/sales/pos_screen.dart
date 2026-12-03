@@ -30,6 +30,7 @@ import '../catalog/barcode_scanner.dart';
 import 'cart.dart';
 import 'stock_guard.dart';
 import 'discount_sheet.dart';
+import 'price_sheet.dart';
 import 'pay_qr_sheet.dart';
 import 'printer_sheet.dart';
 
@@ -102,8 +103,9 @@ class _PosScreenState extends ConsumerState<PosScreen> {
             lines: [for (final l in cart.lines.values) (product: l.product, quantity: l.quantity)],
             details: {
               for (final (n, l) in cart.lines.values.indexed)
-                if (l.extras.isNotEmpty || l.serials.isNotEmpty || l.discountAmount > 0)
+                if (l.extras.isNotEmpty || l.serials.isNotEmpty || l.discountAmount > 0 || l.customPrice != null)
                   n: {
+                    if (l.customPrice != null) 'unitPrice': l.customPrice!,
                     if (l.extras.isNotEmpty) 'extras': [for (final e in l.extras) e.name],
                     if (l.serials.isNotEmpty) 'serials': l.serials,
                     if (l.discountAmount > 0) 'discount': l.discountAmount,
@@ -731,6 +733,16 @@ class _CartLines extends ConsumerWidget {
                                           decorationStyle: TextDecorationStyle.dotted,
                                         ),
                                       ),
+                                      if (l.priceChanged)
+                                        Text(
+                                          'Prix changé (normal : ${moneyShort(l.catalogPrice)})',
+                                          key: Key('cart_price_label_${l.key}'),
+                                          style: TextStyle(
+                                            color: AppColors.strongOf(_discountTone.$1, _discountTone.$2),
+                                            fontSize: 12,
+                                            fontWeight: FontWeight.w800,
+                                          ),
+                                        ),
                                       if (l.discountAmount > 0)
                                         Text(
                                           'Remise ${discountLabel(l.discount)} : −${moneyShort(l.discountAmount)}',
@@ -745,22 +757,29 @@ class _CartLines extends ConsumerWidget {
                                   ),
                                 ),
                               ),
+                              // Prix de vente de cet article pour ce client (ou une remise en %)
                               if (discounts)
                                 IconButton(
-                                  key: Key('cart_disc_${l.key}'),
-                                  tooltip: 'Remise sur cet article',
+                                  key: Key('cart_price_${l.key}'),
+                                  tooltip: 'Changer le prix',
                                   visualDensity: VisualDensity.compact,
                                   onPressed: () async {
-                                    final d = await pickDiscount(
-                                      context,
-                                      title: 'Remise sur ${l.name}',
-                                      base: l.gross,
-                                      current: l.discount,
-                                    );
-                                    if (d != null) ctrl.setLineDiscount(l.key, d);
+                                    final r = await pickLinePrice(context, l);
+                                    if (r == null || !context.mounted) return;
+                                    if (r.percent) {
+                                      final d = await pickDiscount(
+                                        context,
+                                        title: 'Remise sur ${l.name}',
+                                        base: l.gross,
+                                        current: l.discount,
+                                      );
+                                      if (d != null) ctrl.setLineDiscount(l.key, d);
+                                    } else {
+                                      ctrl.setLinePrice(l.key, r.price);
+                                    }
                                   },
                                   icon: Icon(
-                                    l.discountAmount > 0 ? Icons.local_offer_rounded : Icons.local_offer_outlined,
+                                    l.priceChanged || l.discountAmount > 0 ? Icons.sell_rounded : Icons.sell_outlined,
                                     color: AppColors.strongOf(_discountTone.$1, _discountTone.$2),
                                   ),
                                 ),
@@ -791,9 +810,9 @@ class _CartLines extends ConsumerWidget {
                                 child: Column(
                                   crossAxisAlignment: CrossAxisAlignment.end,
                                   children: [
-                                    if (l.discountAmount > 0)
+                                    if (l.total != l.normalGross)
                                       Text(
-                                        moneyShort(l.gross),
+                                        moneyShort(l.normalGross),
                                         style: TextStyle(
                                           fontSize: 11.5,
                                           color: AppColors.muted,

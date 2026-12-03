@@ -1,0 +1,127 @@
+import 'package:flutter/services.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../core/format.dart';
+import '../../core/theme.dart';
+import '../../core/widgets.dart';
+import 'cart.dart';
+
+/// Choix fait dans la feuille du prix : un nouveau prix (null = prix normal), ou passer à une remise en %.
+typedef LinePriceChoice = ({int? price, bool percent});
+
+/// « Prix de vente » d'un article pour cette vente seulement (le prix de la fiche ne change pas).
+Future<LinePriceChoice?> pickLinePrice(BuildContext context, CartLine line) => showModalBottomSheet<LinePriceChoice>(
+  context: context,
+  useRootNavigator: true,
+  isScrollControlled: true,
+  showDragHandle: true,
+  builder: (_) => _PriceSheet(line: line),
+);
+
+class _PriceSheet extends StatefulWidget {
+  const _PriceSheet({required this.line});
+  final CartLine line;
+
+  @override
+  State<_PriceSheet> createState() => _PriceSheetState();
+}
+
+class _PriceSheetState extends State<_PriceSheet> {
+  CartLine get l => widget.line;
+  late final _ctrl = TextEditingController(text: '${l.customPrice ?? l.catalogPrice}')
+    ..selection = TextSelection(baseOffset: 0, extentOffset: '${l.customPrice ?? l.catalogPrice}'.length);
+
+  @override
+  void dispose() {
+    _ctrl.dispose();
+    super.dispose();
+  }
+
+  int? get _price => int.tryParse(_ctrl.text.replaceAll(RegExp(r'\s'), ''));
+
+  @override
+  Widget build(BuildContext context) {
+    final p = _price;
+    final ok = p != null && p > 0;
+    final extras = l.unitPrice - (l.customPrice ?? l.catalogPrice);
+    final total = ok ? ((p + extras) * l.quantity).round() : 0;
+    final diff = ok ? p - l.catalogPrice : 0;
+    return SafeArea(
+      child: Padding(
+        padding: EdgeInsets.fromLTRB(20, 0, 20, 16 + MediaQuery.viewInsetsOf(context).bottom),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text('Prix de « ${l.product.name} »', style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
+            Text(
+              'Pour cette vente seulement. Prix normal : ${moneyShort(l.catalogPrice)}'
+              '${extras > 0 ? ' (suppléments en plus)' : ''}',
+              style: TextStyle(color: AppColors.muted, fontWeight: FontWeight.w600),
+            ),
+            const SizedBox(height: 14),
+            TextField(
+              key: const Key('line_price_value'),
+              controller: _ctrl,
+              autofocus: true,
+              keyboardType: TextInputType.number,
+              inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+              style: const TextStyle(fontSize: 28, fontWeight: FontWeight.w800),
+              textAlign: TextAlign.center,
+              onChanged: (_) => setState(() {}),
+              decoration: InputDecoration(
+                labelText: 'Prix de vente (l’unité)',
+                suffixText: 'F',
+                errorText: _ctrl.text.isNotEmpty && !ok ? 'Indiquez un prix' : null,
+              ),
+            ),
+            const SizedBox(height: 10),
+            if (ok)
+              Text(
+                '${qty(l.quantity)} × ${moneyShort(p + extras)} = ${moneyShort(total)}'
+                '${diff < 0
+                    ? '  ·  ${moneyShort(-diff)} de moins l’unité'
+                    : diff > 0
+                    ? '  ·  ${moneyShort(diff)} de plus l’unité'
+                    : ''}',
+                key: const Key('line_price_preview'),
+                textAlign: TextAlign.center,
+                style: TextStyle(fontWeight: FontWeight.w800, color: AppColors.green),
+              ),
+            const SizedBox(height: 14),
+            SizedBox(
+              height: 52,
+              child: FilledButton(
+                key: const Key('line_price_apply'),
+                style: accentButtonStyle(),
+                onPressed: ok ? () => Navigator.pop<LinePriceChoice>(context, (price: p, percent: false)) : null,
+                child: Text(ok ? 'Vendre à ${moneyShort(p)} l’unité' : 'Indiquez le prix'),
+              ),
+            ),
+            const SizedBox(height: 6),
+            Row(
+              children: [
+                if (l.customPrice != null)
+                  Expanded(
+                    child: TextButton(
+                      key: const Key('line_price_reset'),
+                      onPressed: () => Navigator.pop<LinePriceChoice>(context, (price: null, percent: false)),
+                      child: const Text('Prix normal'),
+                    ),
+                  ),
+                Expanded(
+                  child: TextButton.icon(
+                    key: const Key('line_price_percent'),
+                    onPressed: () => Navigator.pop<LinePriceChoice>(context, (price: null, percent: true)),
+                    icon: const Icon(Icons.percent_rounded, size: 18),
+                    label: const Text('Remise en %'),
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}

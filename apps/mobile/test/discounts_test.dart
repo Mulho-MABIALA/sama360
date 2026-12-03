@@ -50,7 +50,9 @@ void main() {
     // Remise sur l'article (dans la liste du panier)
     await tester.tap(find.byKey(const Key('cart_lines_open')));
     await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const Key('cart_disc_p1')));
+    await tester.tap(find.byKey(const Key('cart_price_p1')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('line_price_percent')));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('discount_quick_10')));
     await tester.pump();
@@ -70,12 +72,58 @@ void main() {
     expect((body['payments'] as List).single['amount'], 6000);
   });
 
+  testWidgets('caisse : prix de vente changé pour ce client, envoyé avec la vente', (tester) async {
+    phoneSize(tester);
+    final (c, repo) = await pumpSama(tester, location: '/pos');
+    final cart = c.read(cartProvider.notifier);
+    cart.add(demoProducts[0]); // 3 500 F
+    cart.add(demoProducts[0]);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('cart_lines_open')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('cart_price_p1')));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Prix normal : 3'), findsOneWidget);
+    await tester.enterText(find.byKey(const Key('line_price_value')), '3000');
+    await tester.pump();
+    expect(find.byKey(const Key('line_price_preview')), findsOneWidget);
+    await tester.tap(find.byKey(const Key('line_price_apply')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('cart_price_label_p1')), findsOneWidget);
+    expect(c.read(cartProvider).total, 6000);
+
+    // Revenir au prix normal, puis le remettre
+    await tester.tap(find.byKey(const Key('cart_price_p1')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('line_price_reset')));
+    await tester.pumpAndSettle();
+    expect(c.read(cartProvider).total, 7000);
+    cart.setLinePrice('p1', 3000);
+    await tester.pumpAndSettle();
+    Navigator.of(tester.element(find.byKey(const Key('cart_lines'))), rootNavigator: true).pop();
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.textContaining('Encaisser'));
+    await tester.pumpAndSettle();
+    final item = (repo.sales.last['items'] as List).single as Map;
+    expect(item['unitPrice'], 3000);
+    expect(item['quantity'], 2);
+  });
+
+  test('prix changé : barré au prix normal, prix de gros ignoré', () {
+    final l = CartLine(demoProducts[0], 2, customPrice: 3000);
+    expect((l.unitPrice, l.total, l.normalGross, l.priceChanged, l.wholesale), (3000, 6000, 7000, true, false));
+  });
+
   testWidgets('caisse : le vendeur ne peut pas faire de remise', (tester) async {
     phoneSize(tester);
     final (c, _) = await pumpSama(tester, location: '/pos', repo: CashierRepo());
     c.read(cartProvider.notifier).add(demoProducts[0]);
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('sale_discount')), findsNothing);
+    await tester.tap(find.byKey(const Key('cart_lines_open')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('cart_price_p1')), findsNothing);
   });
 
   testWidgets('stock : les produits sans prix d’achat sont signalés et filtrés', (tester) async {

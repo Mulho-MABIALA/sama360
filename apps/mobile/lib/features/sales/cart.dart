@@ -38,9 +38,18 @@ class CartLine {
     this.extras = const [],
     this.serials = const [],
     this.discount = Discount.none,
+    this.customPrice,
   });
   final Product product;
   final double quantity;
+
+  /// Prix de vente choisi pour cette vente (propriétaire, gérant), à la place du prix de la fiche.
+  /// Suppléments non compris. null = prix normal.
+  final int? customPrice;
+
+  /// Prix normal de la fiche (prix de gros compris), sans les suppléments.
+  int get catalogPrice => product.unitPriceFor(quantity);
+  bool get priceChanged => customPrice != null && customPrice != catalogPrice;
 
   /// Remise sur cette ligne (propriétaire, gérant) : % ou montant.
   final Discount discount;
@@ -57,21 +66,26 @@ class CartLine {
   String get name => extras.isEmpty ? product.name : '${product.name} + ${extras.map((e) => e.name).join(', ')}';
 
   /// Prix unitaire appliqué (prix de gros dès la quantité minimale, comme le serveur), suppléments compris.
-  int get unitPrice => product.unitPriceFor(quantity) + extras.fold(0, (s, e) => s + e.price);
-  bool get wholesale => product.unitPriceFor(quantity) != product.price;
+  int get unitPrice => (customPrice ?? catalogPrice) + extras.fold(0, (s, e) => s + e.price);
+  bool get wholesale => customPrice == null && product.unitPriceFor(quantity) != product.price;
+
+  /// Montant au prix normal de la fiche, sans remise (barré quand on vend moins cher).
+  int get normalGross => ((catalogPrice + extras.fold(0, (s, e) => s + e.price)) * quantity).round();
 
   /// Montant avant remise.
   int get gross => (unitPrice * quantity).round();
   int get discountAmount => discount.of(gross);
   int get total => gross - discountAmount;
 
-  CartLine copyWith({double? quantity, List<String>? serials, Discount? discount}) => CartLine(
-    product,
-    quantity ?? this.quantity,
-    extras: extras,
-    serials: serials ?? this.serials,
-    discount: discount ?? this.discount,
-  );
+  CartLine copyWith({double? quantity, List<String>? serials, Discount? discount, int? Function()? customPrice}) =>
+      CartLine(
+        product,
+        quantity ?? this.quantity,
+        extras: extras,
+        serials: serials ?? this.serials,
+        discount: discount ?? this.discount,
+        customPrice: customPrice == null ? this.customPrice : customPrice(),
+      );
 }
 
 /// Clé d'une ligne de panier : le produit et ses suppléments.
@@ -261,6 +275,19 @@ class CartController extends Notifier<CartState> {
       lines: {
         ...state.lines,
         key: current.copyWith(discount: d),
+      },
+    );
+  }
+
+  /// Prix de vente de cette ligne pour cette vente ; null = revenir au prix normal.
+  void setLinePrice(String key, int? price) {
+    final current = state.lines[key];
+    if (current == null) return;
+    final normal = price == null || price == current.catalogPrice;
+    state = state.copyWith(
+      lines: {
+        ...state.lines,
+        key: current.copyWith(customPrice: () => normal ? null : price),
       },
     );
   }

@@ -1383,7 +1383,10 @@ describe('Socle XIM (e2e)', () => {
           .expect(201)
       ).body.id;
 
-      await sell(binta, 20000, 0, {}, cashier).expect(201);
+      // Changer le prix de vente est réservé au gérant
+      const priced = await sell(binta, 20000, 0, {}, cashier).expect(403);
+      expect(priced.body.error.message).toBe('Seuls le propriétaire et le gérant peuvent changer le prix de vente');
+      await sell(binta, 20000, 0).expect(201);
       const over = await sell(binta, 10000, 0).expect(422);
       expect(over.body.error).toMatchObject({
         code: 'CREDIT_LIMIT_EXCEEDED',
