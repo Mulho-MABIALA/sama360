@@ -168,6 +168,23 @@ class _CustomersScreenState extends ConsumerState<CustomersScreen> {
               value: list,
               onRetry: () => ref.invalidate(customerListProvider(_query)),
               data: (l) {
+                if (l.data.isEmpty && _search.isEmpty && _filter == CustomerFilter.all) {
+                  return EmptyHint(
+                    key: const Key('customers_empty'),
+                    icon: Icons.people_alt_rounded,
+                    title: 'Pas encore de clients',
+                    text:
+                        'Enregistrez vos clients pour leur faire crédit, suivre ce qu’ils vous doivent '
+                        'et leur envoyer un rappel par WhatsApp.',
+                    actions: [
+                      FilledButton.icon(
+                        onPressed: () => context.push('/customers/new'),
+                        icon: const Icon(Icons.person_add_alt_1_rounded),
+                        label: const Text('Ajouter un client'),
+                      ),
+                    ],
+                  );
+                }
                 if (l.data.isEmpty) {
                   return Padding(
                     padding: const EdgeInsets.symmetric(vertical: 40),

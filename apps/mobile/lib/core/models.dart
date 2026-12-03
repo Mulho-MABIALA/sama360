@@ -1368,7 +1368,9 @@ class LedgerEntry {
     _ => switch (refType) {
       'opening_debt' => 'Ancienne dette${note == null ? '' : ' · $note'}',
       'write_off' => 'Dette effacée${note == null ? '' : ' · $note'}',
-      _ => note ?? 'Ajustement',
+      'sale_return' => note ?? 'Articles rendus',
+      'sale_void' => note ?? 'Vente annulée',
+      _ => note ?? 'Correction du solde',
     },
   };
 

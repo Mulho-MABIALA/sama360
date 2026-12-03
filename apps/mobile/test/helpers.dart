@@ -977,6 +977,9 @@ class FakeRepo extends SamaRepository {
     const CustomerRow(id: 'c9', name: 'Ousmane Fall', phone: '+221701234567', balance: 0),
   ];
 
+  /// Carnet vide (nouvelle boutique).
+  bool noCustomers = false;
+
   @override
   Future<CustomerList> customerList({
     String? search,
@@ -984,7 +987,7 @@ class FakeRepo extends SamaRepository {
     CustomerSort sort = CustomerSort.name,
   }) async {
     customerQueries.add((search, filter, sort));
-    var rows = demoCustomers.where(
+    var rows = (noCustomers ? demoCustomers.take(0) : demoCustomers).where(
       (c) => switch (filter) {
         CustomerFilter.all => true,
         CustomerFilter.debt => c.balance > 0,

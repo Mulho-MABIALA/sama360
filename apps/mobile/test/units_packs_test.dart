@@ -150,6 +150,7 @@ void main() {
     await tester.enterText(find.byKey(const Key('businessName')), 'Quincaillerie Fall');
     await tester.tap(find.text('Quincaillerie'));
     await tester.pump();
+    await tester.scrollUntilVisible(find.text("Créer l'entreprise"), 200, scrollable: find.byType(Scrollable).first);
     await tapCentered(tester, find.text("Créer l'entreprise"));
     await tester.pumpAndSettle();
     expect(repo.createdBusinesses.single, containsPair('category', 'quincaillerie'));

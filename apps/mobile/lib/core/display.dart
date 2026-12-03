@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'offline/pending_sales.dart' show keyValueStoreProvider;
+import '../features/auth/auth_controller.dart' show authProvider;
 import 'providers.dart';
 import 'theme.dart';
 
@@ -110,6 +111,10 @@ String toHexColor(Color c) => '#${(c.toARGB32() & 0xFFFFFF).toRadixString(16).pa
 
 /// Couleur de la boutique active (vert XIM par défaut).
 final brandColorProvider = Provider<Color>((ref) {
+  // Avant d'entrer dans une boutique (connexion, inscription, choix de l'entreprise) : couleurs XIM,
+  // pas celles de la dernière boutique ouverte sur ce téléphone.
+  final session = ref.watch(authProvider).value;
+  if (session == null || !session.signedIn || session.businessId == null) return defaultBrand;
   final b = ref.watch(currentBusinessProvider).value;
   return parseHexColor(b?.brandColor) ?? defaultBrand;
 });

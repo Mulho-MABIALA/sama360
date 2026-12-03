@@ -257,16 +257,29 @@ class _SalesHistoryScreenState extends ConsumerState<SalesHistoryScreen> {
                             // Les dettes remboursées sur la période : de l'argent encaissé, même sans vente
                             _RepaymentsSection(from: range.start, to: range.end),
                             if (list.isEmpty && (!isToday || ref.watch(pendingForBusinessProvider).isEmpty))
-                              Padding(
-                                padding: const EdgeInsets.all(32),
-                                child: Text(
-                                  isToday
-                                      ? "Aucune vente aujourd'hui pour l'instant."
-                                      : 'Aucune vente sur cette période.',
-                                  textAlign: TextAlign.center,
-                                  style: TextStyle(color: AppColors.muted),
-                                ),
-                              ),
+                              isToday
+                                  ? EmptyHint(
+                                      key: const Key('sales_empty'),
+                                      icon: Icons.point_of_sale_rounded,
+                                      title: 'Aucune vente aujourd’hui pour l’instant',
+                                      text: 'Chaque vente encaissée apparaît ici, avec son reçu.',
+                                      actions: [
+                                        if (ref.can('sales:create'))
+                                          FilledButton.icon(
+                                            onPressed: () => context.go('/pos'),
+                                            icon: const Icon(Icons.add_shopping_cart_rounded),
+                                            label: const Text('Faire une vente'),
+                                          ),
+                                      ],
+                                    )
+                                  : Padding(
+                                      padding: const EdgeInsets.all(32),
+                                      child: Text(
+                                        'Aucune vente sur cette période.',
+                                        textAlign: TextAlign.center,
+                                        style: TextStyle(color: AppColors.muted),
+                                      ),
+                                    ),
                             ...children,
                             if (next != null)
                               Padding(

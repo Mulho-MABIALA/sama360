@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../core/format.dart' show intlPhone;
 import '../../core/glass.dart';
 import '../../core/models.dart';
 import '../../core/providers.dart';
@@ -46,6 +47,21 @@ class _BusinessScreenState extends ConsumerState<BusinessScreen> {
   bool _otherCity = false;
   bool _creating = false;
   bool _busy = false;
+
+  /// Nouveau compte sans entreprise : « owner » (j'ouvre mon espace), « staff » (je travaille chez
+  /// quelqu'un), « trial » (je découvre). null : on ne sait pas encore, on demande.
+  String? _role;
+  bool _checking = false;
+
+  /// Employé : le propriétaire l'a-t-il ajouté ? On recharge la session.
+  Future<void> _checkInvited() async {
+    setState(() => _checking = true);
+    await ref.read(authProvider.notifier).reload();
+    if (!mounted) return;
+    setState(() => _checking = false);
+    final list = ref.read(authProvider).value?.me?.businesses ?? const [];
+    if (list.isEmpty) showInfo(context, 'Pas encore ajouté : demandez au propriétaire de le faire dans Équipe');
+  }
 
   @override
   void initState() {
@@ -93,7 +109,9 @@ class _BusinessScreenState extends ConsumerState<BusinessScreen> {
   Widget build(BuildContext context) {
     final auth = ref.watch(authProvider).value;
     final list = auth?.me?.businesses ?? const [];
-    final showForm = _creating || list.isEmpty;
+    final showForm = _creating || (list.isEmpty && (_role == 'owner' || _role == 'trial'));
+    final askRole = list.isEmpty && !_creating && _role == null;
+    final staff = list.isEmpty && !_creating && _role == 'staff';
 
     return AuroraScaffold(
       appBar: AppBar(
@@ -107,7 +125,28 @@ class _BusinessScreenState extends ConsumerState<BusinessScreen> {
         child: ListView(
           padding: const EdgeInsets.fromLTRB(20, 4, 20, 24),
           children: [
-            if (!showForm) ...[
+            if (askRole) ...[
+              _RoleChoice(
+                onPick: (role) => setState(() {
+                  _role = role;
+                  if (role == 'trial') {
+                    // Espace d'essai : tout est prêt, on peut le supprimer après
+                    _name.text = 'Ma boutique d’essai';
+                    _category ??= tradeLabels.keys.first;
+                    _focus = focusFor(_category!);
+                  }
+                }),
+              ),
+              // Une entreprise supprimée il y a peu peut encore être restaurée
+              const DeletedBusinessesList(),
+            ] else if (staff) ...[
+              _StaffWaiting(
+                phone: auth?.me?.phone ?? '',
+                checking: _checking,
+                onCheck: _checkInvited,
+                onBack: () => setState(() => _role = null),
+              ),
+            ] else if (!showForm) ...[
               _MultiBusinessIntro(count: list.length),
               const SizedBox(height: 18),
               for (final group in [
@@ -134,8 +173,22 @@ class _BusinessScreenState extends ConsumerState<BusinessScreen> {
               _AddBusinessCard(onCreate: () => setState(() => _creating = true)),
               const DeletedBusinessesList(),
             ] else ...[
+              if (list.isEmpty)
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: TextButton.icon(
+                    key: const Key('role_back'),
+                    onPressed: () => setState(() => _role = null),
+                    icon: const Icon(Icons.arrow_back_rounded, size: 18),
+                    label: const Text('Changer de choix'),
+                  ),
+                ),
               Text(
-                'Créez votre espace : boutique, restaurant, salon… Vous pourrez inviter votre équipe ensuite.',
+                _role == 'trial'
+                    ? 'Un espace d’essai pour tout découvrir : ajoutez quelques articles, faites une vente. '
+                          'Vous pourrez le renommer ou le supprimer ensuite.'
+                    : 'Vous êtes le propriétaire : créez votre espace (boutique, restaurant, salon…). '
+                          'Vous pourrez ensuite ajouter vos vendeurs et gérants dans Équipe.',
                 style: TextStyle(color: AppColors.muted),
               ),
               const SizedBox(height: 20),
@@ -375,7 +428,10 @@ class _BusinessTile extends StatelessWidget {
               : Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Text('Ouvrir', style: TextStyle(color: AppColors.green, fontWeight: FontWeight.w800)),
+                    Text(
+                      'Ouvrir',
+                      style: TextStyle(color: AppColors.green, fontWeight: FontWeight.w800),
+                    ),
                     Icon(Icons.chevron_right, color: AppColors.green),
                   ],
                 ),
@@ -444,5 +500,155 @@ class _AddBusinessCard extends StatelessWidget {
         ],
       ),
     ),
+  );
+}
+
+/// Premier pas d'un nouveau compte : qui êtes-vous ?
+class _RoleChoice extends StatelessWidget {
+  const _RoleChoice({required this.onPick});
+  final void Function(String role) onPick;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      const Text('Bienvenue sur XIM', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800)),
+      const SizedBox(height: 4),
+      Text('Pour bien commencer, dites-nous qui vous êtes.', style: TextStyle(color: AppColors.muted)),
+      const SizedBox(height: 18),
+      _RoleCard(
+        key: const Key('role_owner'),
+        icon: Icons.storefront_rounded,
+        color: AppColors.green,
+        title: 'J’ai une boutique ou une activité',
+        text: 'Je suis le propriétaire. Je crée mon espace, puis j’ajoute mon équipe si j’en ai une.',
+        onTap: () => onPick('owner'),
+      ),
+      _RoleCard(
+        key: const Key('role_staff'),
+        icon: Icons.badge_rounded,
+        color: const Color(0xFF2F6FDB),
+        title: 'Je travaille dans une boutique',
+        text: 'Je suis vendeur, caissier ou gérant. Le propriétaire m’ajoute avec mon numéro.',
+        onTap: () => onPick('staff'),
+      ),
+      _RoleCard(
+        key: const Key('role_trial'),
+        icon: Icons.explore_rounded,
+        color: const Color(0xFFD9822B),
+        title: 'Je veux juste découvrir XIM',
+        text: 'Un espace d’essai pour tout tester, sans engagement. Je pourrai le supprimer.',
+        onTap: () => onPick('trial'),
+      ),
+    ],
+  );
+}
+
+class _RoleCard extends StatelessWidget {
+  const _RoleCard({
+    super.key,
+    required this.icon,
+    required this.color,
+    required this.title,
+    required this.text,
+    required this.onTap,
+  });
+  final IconData icon;
+  final Color color;
+  final String title;
+  final String text;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(bottom: 12),
+    child: Glass(
+      radius: 22,
+      padding: const EdgeInsets.all(16),
+      onTap: onTap,
+      child: Row(
+        children: [
+          Container(
+            width: 52,
+            height: 52,
+            decoration: BoxDecoration(color: color.withValues(alpha: 0.14), borderRadius: BorderRadius.circular(16)),
+            child: Icon(icon, color: color, size: 28),
+          ),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(title, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
+                const SizedBox(height: 3),
+                Text(text, style: TextStyle(color: AppColors.muted, fontSize: 13, height: 1.3)),
+              ],
+            ),
+          ),
+          Icon(Icons.chevron_right_rounded, color: AppColors.muted),
+        ],
+      ),
+    ),
+  );
+}
+
+/// Employé pas encore ajouté : quoi demander au propriétaire, puis vérifier.
+class _StaffWaiting extends StatelessWidget {
+  const _StaffWaiting({required this.phone, required this.checking, required this.onCheck, required this.onBack});
+  final String phone;
+  final bool checking;
+  final VoidCallback onCheck;
+  final VoidCallback onBack;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    key: const Key('staff_waiting'),
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      Align(
+        alignment: Alignment.centerLeft,
+        child: TextButton.icon(
+          key: const Key('role_back'),
+          onPressed: onBack,
+          icon: const Icon(Icons.arrow_back_rounded, size: 18),
+          label: const Text('Changer de choix'),
+        ),
+      ),
+      const Text(
+        'Demandez au propriétaire de vous ajouter',
+        style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800),
+      ),
+      const SizedBox(height: 10),
+      Glass(
+        radius: 20,
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text('Donnez-lui votre numéro :', style: TextStyle(color: AppColors.muted)),
+            const SizedBox(height: 4),
+            SelectableText(
+              phone.isEmpty ? '' : intlPhone(phone),
+              key: const Key('staff_phone'),
+              style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800, letterSpacing: 0.5),
+            ),
+            const SizedBox(height: 12),
+            Text(
+              'Sur son téléphone : Accueil → Équipe → Ajouter, avec ce numéro et votre rôle (vendeur, gérant…). '
+              'Il choisit aussi ce que vous pouvez faire.',
+              style: TextStyle(color: AppColors.muted, height: 1.35),
+            ),
+          ],
+        ),
+      ),
+      const SizedBox(height: 16),
+      BusyButton(label: 'C’est fait, vérifier', busy: checking, onPressed: onCheck),
+      const SizedBox(height: 8),
+      Text(
+        'Une fois ajouté, vous entrez directement dans la boutique, avec les droits de votre rôle.',
+        textAlign: TextAlign.center,
+        style: TextStyle(color: AppColors.muted, fontSize: 12.5),
+      ),
+    ],
   );
 }

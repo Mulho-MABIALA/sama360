@@ -976,3 +976,46 @@ class ToolAction extends StatelessWidget {
     ),
   );
 }
+
+/// Écran encore vide (premier client, première vente…) : ce que c'est, et la première action à faire.
+class EmptyHint extends StatelessWidget {
+  const EmptyHint({super.key, required this.icon, required this.title, required this.text, this.actions = const []});
+  final IconData icon;
+  final String title;
+  final String text;
+  final List<Widget> actions;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 28),
+    child: Column(
+      children: [
+        Container(
+          width: 76,
+          height: 76,
+          decoration: BoxDecoration(color: AppColors.greenSoft, shape: BoxShape.circle),
+          child: Icon(icon, size: 36, color: AppColors.green),
+        ),
+        const SizedBox(height: 14),
+        Text(
+          title,
+          textAlign: TextAlign.center,
+          style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800),
+        ),
+        const SizedBox(height: 6),
+        ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 420),
+          child: Text(
+            text,
+            textAlign: TextAlign.center,
+            style: TextStyle(color: AppColors.muted, height: 1.35),
+          ),
+        ),
+        if (actions.isNotEmpty) ...[
+          const SizedBox(height: 16),
+          Wrap(alignment: WrapAlignment.center, spacing: 10, runSpacing: 8, children: actions),
+        ],
+      ],
+    ),
+  );
+}

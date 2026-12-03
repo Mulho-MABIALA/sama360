@@ -1267,7 +1267,10 @@ class _SellersOfDay extends ConsumerWidget {
                                 children: [
                                   Expanded(
                                     child: Text(
-                                      v.name.startsWith('+') ? intlPhone(v.name) : v.name,
+                                      // Vendeur sans nom : on ne montre pas son numéro entier en gros
+                                      v.name.startsWith('+')
+                                          ? 'Vendeur (…${v.name.substring(v.name.length - 4)})'
+                                          : v.name,
                                       maxLines: 1,
                                       overflow: TextOverflow.ellipsis,
                                       style: const TextStyle(fontWeight: FontWeight.w800),

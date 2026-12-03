@@ -249,22 +249,47 @@ class _StockScreenState extends ConsumerState<StockScreen> {
                   ),
                 ],
                 const SizedBox(height: 12),
-                if (items.isEmpty)
+                if (items.isEmpty && s.items.isEmpty)
+                  EmptyHint(
+                    key: const Key('stock_empty'),
+                    icon: Icons.inventory_2_rounded,
+                    title: 'Votre stock est vide',
+                    text:
+                        'Ajoutez les articles que vous vendez : leur prix, leur quantité. '
+                        'XIM vous prévient avant la rupture et calcule vos bénéfices.',
+                    actions: [
+                      if (canCatalog) ...[
+                        FilledButton.icon(
+                          onPressed: () => _openNewProduct(context),
+                          icon: const Icon(Icons.add),
+                          label: const Text('Ajouter un article'),
+                        ),
+                        OutlinedButton.icon(
+                          onPressed: () => context.push('/products/import'),
+                          icon: const Icon(Icons.upload_file_rounded),
+                          label: const Text('Importer depuis Excel'),
+                        ),
+                      ],
+                    ],
+                  )
+                else if (items.isEmpty)
                   Padding(
                     padding: const EdgeInsets.all(32),
                     child: Text(
-                      s.items.isEmpty
-                          ? 'Aucun produit suivi en stock.\nAjoutez votre premier produit.'
-                          : 'Aucun produit ne correspond.',
+                      'Aucun produit ne correspond.',
                       textAlign: TextAlign.center,
                       style: TextStyle(color: AppColors.muted),
                     ),
                   ),
-                for (final it in items)
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: 8),
-                    child: _StockRow(item: it, onTap: canWrite ? () => _openEntry(context, it) : null),
-                  ),
+                // Ordinateur, grande tablette : un tableau qu'on trie d'un clic
+                if (items.isNotEmpty && MediaQuery.sizeOf(context).width >= 900)
+                  _StockTable(items: items, costs: costs, onTap: canWrite ? (it) => _openEntry(context, it) : null)
+                else
+                  for (final it in items)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 8),
+                      child: _StockRow(item: it, onTap: canWrite ? () => _openEntry(context, it) : null),
+                    ),
               ],
             ),
           );
@@ -602,6 +627,168 @@ class FreeProductsBanner extends ConsumerWidget {
             Icon(Icons.chevron_right_rounded, color: AppColors.muted),
           ],
         ),
+      ),
+    );
+  }
+}
+
+/// Stock en tableau (grand écran) : article, prix, prix d'achat, marge, quantité, valeur ; tri au clic.
+class _StockTable extends StatefulWidget {
+  const _StockTable({required this.items, required this.costs, this.onTap});
+  final List<StockItem> items;
+  final bool costs;
+  final void Function(StockItem)? onTap;
+
+  @override
+  State<_StockTable> createState() => _StockTableState();
+}
+
+class _StockTableState extends State<_StockTable> {
+  String _sort = 'default';
+  bool _asc = true;
+
+  void _sortBy(String key) => setState(() {
+    if (_sort == key) {
+      _asc = !_asc;
+    } else {
+      _sort = key;
+      // Stock : le plus bas d'abord ; prix, marge, valeur : le plus grand d'abord
+      _asc = key == 'name' || key == 'stock';
+    }
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final rows = List.of(widget.items);
+    int cmp(StockItem a, StockItem b) => switch (_sort) {
+      'name' => a.name.toLowerCase().compareTo(b.name.toLowerCase()),
+      'price' => a.price.compareTo(b.price),
+      'cost' => a.cost.compareTo(b.cost),
+      'margin' => a.margin.compareTo(b.margin),
+      'stock' => a.onHand.compareTo(b.onHand),
+      'value' => (a.onHand * a.cost).compareTo(b.onHand * b.cost),
+      _ => 0,
+    };
+    if (_sort != 'default') rows.sort((a, b) => _asc ? cmp(a, b) : cmp(b, a));
+    final costs = widget.costs;
+
+    Widget head(String label, String key, {int flex = 2, bool end = true}) => Expanded(
+      flex: flex,
+      child: InkWell(
+        key: Key('stock_sort_$key'),
+        onTap: () => _sortBy(key),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 10),
+          child: Row(
+            mainAxisAlignment: end ? MainAxisAlignment.end : MainAxisAlignment.start,
+            children: [
+              Flexible(
+                child: Text(
+                  label,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontWeight: FontWeight.w800,
+                    fontSize: 12.5,
+                    color: _sort == key ? AppColors.green : AppColors.muted,
+                  ),
+                ),
+              ),
+              if (_sort == key)
+                Icon(
+                  _asc ? Icons.arrow_upward_rounded : Icons.arrow_downward_rounded,
+                  size: 14,
+                  color: AppColors.green,
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+
+    Widget cell(String text, {int flex = 2, Color? color, FontWeight weight = FontWeight.w600}) => Expanded(
+      flex: flex,
+      child: Text(
+        text,
+        textAlign: TextAlign.end,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        style: TextStyle(fontWeight: weight, color: color, fontSize: 14),
+      ),
+    );
+
+    return Card(
+      key: const Key('stock_table'),
+      clipBehavior: Clip.antiAlias,
+      child: Column(
+        children: [
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: Row(
+              children: [
+                head('Article', 'name', flex: 6, end: false),
+                head('Prix', 'price'),
+                if (costs) ...[head('Prix d’achat', 'cost'), head('Marge', 'margin')],
+                head('En stock', 'stock'),
+                if (costs) head('Valeur', 'value'),
+              ],
+            ),
+          ),
+          Divider(height: 1, color: AppColors.line),
+          for (final it in rows)
+            InkWell(
+              key: Key('stock_row_${it.productId}'),
+              onTap: widget.onTap == null ? null : () => widget.onTap!(it),
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                decoration: BoxDecoration(
+                  color: it.low ? AppColors.danger.withValues(alpha: 0.05) : null,
+                  border: Border(bottom: BorderSide(color: AppColors.line.withValues(alpha: 0.6))),
+                ),
+                child: Row(
+                  children: [
+                    Expanded(
+                      flex: 6,
+                      child: Row(
+                        children: [
+                          ProductThumb(name: it.name, fileId: it.imageFileId, size: 34),
+                          const SizedBox(width: 10),
+                          Flexible(
+                            child: Text(
+                              it.name,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(fontWeight: FontWeight.w700),
+                            ),
+                          ),
+                          if (it.low) ...[
+                            const SizedBox(width: 8),
+                            Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                              decoration: BoxDecoration(
+                                color: AppColors.danger,
+                                borderRadius: BorderRadius.circular(6),
+                              ),
+                              child: const Text(
+                                'Stock bas',
+                                style: TextStyle(color: Colors.white, fontSize: 10.5, fontWeight: FontWeight.w800),
+                              ),
+                            ),
+                          ],
+                        ],
+                      ),
+                    ),
+                    cell(moneyShort(it.price), color: AppColors.green, weight: FontWeight.w800),
+                    if (costs) ...[
+                      cell(it.cost > 0 ? moneyShort(it.cost) : '—', color: AppColors.muted),
+                      cell(it.cost > 0 ? '${it.margin} %' : '—', color: AppColors.muted),
+                    ],
+                    cell(qty(it.onHand), color: it.low ? AppColors.danger : AppColors.ink, weight: FontWeight.w800),
+                    if (costs) cell(it.cost > 0 ? moneyShort((it.onHand * it.cost).round()) : '—'),
+                  ],
+                ),
+              ),
+            ),
+        ],
       ),
     );
   }

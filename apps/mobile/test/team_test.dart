@@ -132,7 +132,7 @@ void main() {
     await pumpSama(tester);
     await tester.scrollUntilVisible(find.text('Vendeurs du jour'), 200, scrollable: find.byType(Scrollable).first);
     expect(find.text('Moussa Fall'), findsOneWidget);
-    expect(find.text('+221 77 000 00 99'), findsOneWidget);
+    expect(find.text('Vendeur (…0099)'), findsOneWidget);
     expect(find.text('4 ventes'), findsOneWidget);
   });
 
