@@ -51,7 +51,13 @@ void main() {
     await tester.tap(find.byIcon(Icons.apps_rounded));
     await tester.pumpAndSettle();
     expect(find.text('PRO'), findsWidgets); // tuiles verrouillées marquées
-    await tester.tap(find.text('Livraison'));
+    await tester.scrollUntilVisible(
+      find.byKey(const Key('service_Livraison')),
+      200,
+      scrollable: find.byType(Scrollable).last,
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('service_Livraison')));
     await tester.pumpAndSettle();
 
     expect(find.text('Votre XIM Pro est terminé'), findsOneWidget);

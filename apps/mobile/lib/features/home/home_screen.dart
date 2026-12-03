@@ -30,8 +30,21 @@ import 'monument.dart';
 import 'promo_carousel.dart';
 
 class _Service {
-  const _Service(this.name, this.icon, this.color, {this.route, this.art, this.pro, this.perm, this.svc});
+  const _Service(
+    this.name,
+    this.icon,
+    this.color, {
+    this.route,
+    this.art,
+    this.pro,
+    this.perm,
+    this.svc,
+    this.desc = '',
+  });
   final String name;
+
+  /// À quoi sert le service, en une phrase (liste « Tous les services »).
+  final String desc;
   final IconData icon;
   final Color color;
 
@@ -57,6 +70,7 @@ const _sales = _Service(
   route: '/pos',
   art: 'ventes',
   perm: 'sales:create',
+  desc: 'Encaisser une vente : articles, client, paiement, reçu',
 );
 const _cash = _Service(
   'Caisse',
@@ -65,6 +79,7 @@ const _cash = _Service(
   route: '/cash',
   art: 'caisse',
   perm: 'sales:create',
+  desc: 'Ouvrir la caisse le matin, la compter et la fermer le soir',
 );
 const _invoices = _Service(
   'Factures',
@@ -74,6 +89,7 @@ const _invoices = _Service(
   art: 'factures',
   perm: 'invoicing:read',
   svc: BizService.invoices,
+  desc: 'Faire un devis ou une facture à envoyer au client',
 );
 const _customers = _Service(
   'Clients',
@@ -82,6 +98,7 @@ const _customers = _Service(
   route: '/customers',
   art: 'clients',
   perm: 'contacts:read',
+  desc: 'Votre carnet de clients : leurs achats et ce qu’ils vous doivent',
 );
 const _reminders = _Service(
   'Relances',
@@ -91,6 +108,7 @@ const _reminders = _Service(
   art: 'relances',
   perm: 'contacts:read',
   svc: BizService.reminders,
+  desc: 'Rappeler leurs dettes aux clients, par WhatsApp',
 );
 const _loyalty = _Service(
   'Fidélité',
@@ -100,6 +118,7 @@ const _loyalty = _Service(
   art: 'fidelite',
   perm: 'contacts:read',
   svc: BizService.loyalty,
+  desc: 'Des points à chaque achat pour faire revenir vos clients',
 );
 const _stock = _Service(
   'Stock',
@@ -108,6 +127,7 @@ const _stock = _Service(
   route: '/stock',
   art: 'stock',
   perm: 'inventory:read',
+  desc: 'Vos articles, quantités et prix ; alertes avant la rupture',
 );
 const _purchases = _Service(
   'Achats',
@@ -117,6 +137,7 @@ const _purchases = _Service(
   art: 'achats',
   perm: 'purchasing:read',
   svc: BizService.purchases,
+  desc: 'Commander aux fournisseurs et recevoir la marchandise',
 );
 const _delivery = _Service(
   'Livraison',
@@ -127,6 +148,7 @@ const _delivery = _Service(
   pro: ProFeature.delivery,
   perm: 'sales:read',
   svc: BizService.delivery,
+  desc: 'Suivre les livraisons jusqu’au client',
 );
 const _shop = _Service(
   'Boutique',
@@ -137,6 +159,7 @@ const _shop = _Service(
   pro: ProFeature.shop,
   perm: 'sales:read',
   svc: BizService.shop,
+  desc: 'Votre boutique sur internet : les clients commandent en ligne',
 );
 const _booking = _Service(
   'Réservation',
@@ -146,6 +169,7 @@ const _booking = _Service(
   art: 'reservation',
   perm: 'sales:read',
   svc: BizService.booking,
+  desc: 'Vos clients prennent rendez-vous en ligne',
 );
 const _expenses = _Service(
   'Dépenses',
@@ -154,6 +178,7 @@ const _expenses = _Service(
   route: 'expense',
   art: 'depenses',
   perm: 'sales:create',
+  desc: 'Noter une dépense : transport, loyer, électricité…',
 );
 const _reports = _Service(
   'Rapports',
@@ -162,6 +187,7 @@ const _reports = _Service(
   route: '/reports',
   art: 'rapports',
   perm: 'reports:read',
+  desc: 'Ventes, bénéfices et meilleurs articles sur la période',
 );
 const _team = _Service(
   'Équipe',
@@ -172,6 +198,7 @@ const _team = _Service(
   pro: ProFeature.team,
   perm: 'members:read',
   svc: BizService.team,
+  desc: 'Ajouter vos vendeurs et gérants, choisir ce qu’ils peuvent faire',
 );
 const _documents = _Service(
   'Documents',
@@ -182,6 +209,7 @@ const _documents = _Service(
   pro: ProFeature.documents,
   perm: 'documents:read',
   svc: BizService.documents,
+  desc: 'Ranger vos papiers : factures fournisseurs, contrats, reçus',
 );
 const _settings = _Service(
   'Ma boutique',
@@ -189,6 +217,7 @@ const _settings = _Service(
   Color(0xFF0E9384),
   route: '/business/settings',
   art: 'boutique',
+  desc: 'Nom, logo, couleurs, moyens de paiement, reçus',
 );
 const _assistant = _Service(
   'Assistant IA',
@@ -198,6 +227,7 @@ const _assistant = _Service(
   art: 'assistant',
   pro: ProFeature.assistant,
   svc: BizService.assistant,
+  desc: 'Posez une question sur votre activité, en français',
 );
 
 /// Accueil : 7 tuiles + « Plus ». Ventes, Stock et Clients n'y sont pas : ils sont déjà dans la barre
@@ -212,6 +242,15 @@ const _groups = <(String, List<_Service>)>[
   ('En ligne', [_shop, _booking]),
   ('Gestion', [_settings, _expenses, _reports, _team, _documents, _assistant]),
 ];
+
+/// Sous-titre de chaque famille : ce qu'on vient y faire.
+const _groupHints = {
+  'Vendre': 'Encaisser et suivre l’argent du jour',
+  'Clients': 'Garder vos clients et récupérer vos crédits',
+  'Stock et achats': 'Vos marchandises et vos fournisseurs',
+  'En ligne': 'Vendre et prendre des rendez-vous sur internet',
+  'Gestion': 'Suivre votre activité et organiser la boutique',
+};
 
 /// Raccourcis de l'accueil choisis par le commerçant (noms des services, dans l'ordre), gardés sur le téléphone.
 /// null : choix automatique selon le métier.
@@ -409,41 +448,42 @@ class HomeScreen extends ConsumerWidget {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text('Tous les services', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+            const Text('Tous les services', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
             const SizedBox(height: 4),
-            Text('Les outils de votre métier.', style: TextStyle(color: AppColors.muted)),
+            Text(
+              'Que voulez-vous faire ? Touchez un service pour l’ouvrir.',
+              style: TextStyle(color: AppColors.muted, fontWeight: FontWeight.w600),
+            ),
             for (final (title, list) in _groups)
               if (list.any(visible)) ...[
-                const SizedBox(height: 16),
-                Text(
-                  title,
-                  style: TextStyle(
-                    fontSize: 13.5,
-                    fontWeight: FontWeight.w800,
-                    color: AppColors.muted,
-                    letterSpacing: 0.2,
-                  ),
-                ),
-                const SizedBox(height: 6),
-                GridView.count(
-                  crossAxisCount: 4,
-                  shrinkWrap: true,
-                  padding: EdgeInsets.zero,
-                  physics: const NeverScrollableScrollPhysics(),
-                  mainAxisSpacing: 6,
-                  crossAxisSpacing: 4,
-                  childAspectRatio: 0.95,
-                  children: [
-                    for (final s in list)
-                      if (visible(s))
-                        _ServiceTile(
-                          service: s,
-                          onTap: () {
-                            Navigator.pop(ctx);
-                            open(s);
-                          },
-                        ),
-                  ],
+                const SizedBox(height: 18),
+                Text(title, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
+                Text(_groupHints[title] ?? '', style: TextStyle(color: AppColors.muted, fontSize: 13)),
+                const SizedBox(height: 8),
+                // Tablette, ordinateur : deux colonnes ; téléphone : une ligne par service
+                LayoutBuilder(
+                  builder: (context, box) {
+                    final cols = box.maxWidth >= 640 ? 2 : 1;
+                    final w = (box.maxWidth - (cols - 1) * 10) / cols;
+                    return Wrap(
+                      spacing: 10,
+                      runSpacing: 8,
+                      children: [
+                        for (final s in list)
+                          if (visible(s))
+                            SizedBox(
+                              width: w,
+                              child: _ServiceRow(
+                                service: s,
+                                onTap: () {
+                                  Navigator.pop(ctx);
+                                  open(s);
+                                },
+                              ),
+                            ),
+                      ],
+                    );
+                  },
                 ),
               ],
             if (ref.can('business:update')) ...[
@@ -1526,6 +1566,95 @@ class _LowStockBanner extends StatelessWidget {
 }
 
 /// Tuile de service : verre givré, pastille brillante, libellé.
+/// Ligne de « Tous les services » : icône, nom, à quoi ça sert.
+class _ServiceRow extends ConsumerWidget {
+  const _ServiceRow({required this.service, required this.onTap});
+  final _Service service;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final locked = service.pro != null && !ref.watch(isProProvider);
+    final (bg, fg) = AppColors.tone(
+      Color.alphaBlend(service.color.withValues(alpha: 0.14), Colors.white),
+      service.color,
+    );
+    return Semantics(
+      button: true,
+      label: '${service.name}${locked ? ', fonction Pro' : ''}. ${service.desc}',
+      excludeSemantics: true,
+      child: Glass(
+        key: Key('service_${service.name}'),
+        radius: 18,
+        padding: const EdgeInsets.fromLTRB(10, 10, 6, 10),
+        onTap: onTap,
+        child: Row(
+          children: [
+            Container(
+              width: 48,
+              height: 48,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(15)),
+              child: service.art == null
+                  ? Icon(service.icon, color: AppColors.isDark ? fg : service.color, size: 24)
+                  : Image.asset(
+                      'assets/icons3d/${service.art}.png',
+                      width: 30,
+                      height: 30,
+                      filterQuality: FilterQuality.medium,
+                      errorBuilder: (_, _, _) =>
+                          Icon(service.icon, color: AppColors.isDark ? fg : service.color, size: 24),
+                    ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Flexible(
+                        child: Text(
+                          service.name,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800),
+                        ),
+                      ),
+                      if (locked) ...[
+                        const SizedBox(width: 6),
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1.5),
+                          decoration: BoxDecoration(
+                            gradient: const LinearGradient(colors: [Color(0xFFB45309), Color(0xFF9A3412)]),
+                            borderRadius: BorderRadius.circular(6),
+                          ),
+                          child: const Text(
+                            'PRO',
+                            style: TextStyle(color: Colors.white, fontSize: 10.5, fontWeight: FontWeight.w800),
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+                  if (service.desc.isNotEmpty)
+                    Text(
+                      service.desc,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(color: AppColors.muted, fontSize: 12.5, height: 1.25),
+                    ),
+                ],
+              ),
+            ),
+            Icon(Icons.chevron_right_rounded, color: AppColors.muted),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 class _ServiceTile extends ConsumerWidget {
   const _ServiceTile({required this.service, required this.onTap});
   final _Service service;
