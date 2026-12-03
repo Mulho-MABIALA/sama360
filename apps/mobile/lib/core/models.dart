@@ -1234,11 +1234,15 @@ class CustomerSale {
     required this.status,
     required this.soldAt,
     this.itemCount = 0,
-  });
+    int? outstanding,
+  }) : outstanding = outstanding ?? due;
   final String id;
   final String number;
   final int total;
   final int due;
+
+  /// Encore dû sur cette vente (après remboursements et retours).
+  final int outstanding;
   final String status;
   final DateTime soldAt;
   final int itemCount;
@@ -1251,6 +1255,7 @@ class CustomerSale {
     status: j['status'] as String? ?? 'completed',
     soldAt: _date(j['soldAt']) ?? DateTime.now(),
     itemCount: _int(j['itemCount']),
+    outstanding: j['outstanding'] == null ? null : _int(j['outstanding']),
   );
 }
 
@@ -1474,7 +1479,14 @@ class SaleDetail {
     this.voidRequestReason,
     this.voidRejectReason,
     this.returns = const [],
-  });
+    int? outstanding,
+  }) : outstanding = outstanding ?? due;
+
+  /// Crédit encore dû sur cette vente : les remboursements vont aux plus anciennes ventes d'abord.
+  final int outstanding;
+
+  /// Vente à crédit entièrement remboursée.
+  bool get creditSettled => due > 0 && outstanding == 0;
   final String id;
   final String number;
   final String status; // completed, voided
@@ -1537,6 +1549,7 @@ class SaleDetail {
     voidRequestReason: j['voidRequestReason'] as String?,
     voidRejectReason: j['voidRejectReason'] as String?,
     returns: ((j['returns'] as List?) ?? const []).map((e) => SaleReturn.fromJson(e as Map<String, dynamic>)).toList(),
+    outstanding: j['outstanding'] == null ? null : _int(j['outstanding']),
   );
 }
 
@@ -1610,10 +1623,14 @@ class SaleSummary {
     this.itemCount = 0,
     required this.total,
     required this.due,
+    int? outstanding,
     required this.soldAt,
     this.voidRequestReason,
     this.voidPending = false,
-  });
+  }) : outstanding = outstanding ?? due;
+
+  /// Ce que le client doit encore sur cette vente (après remboursements et retours).
+  final int outstanding;
   final String id;
   final String number;
   final String status;
@@ -1651,6 +1668,7 @@ class SaleSummary {
     total: _int(j['total']),
     // La liste renvoie « paid » ; le détail renvoie aussi « due ».
     due: j['due'] != null ? _int(j['due']) : _int(j['total']) - _int(j['paid']),
+    outstanding: j['outstanding'] == null ? null : _int(j['outstanding']),
     soldAt: _date(j['soldAt']) ?? DateTime.now(),
     voidPending: j['voidRequestStatus'] == 'pending' && j['status'] != 'voided',
     voidRequestReason: j['voidRequestReason'] as String?,

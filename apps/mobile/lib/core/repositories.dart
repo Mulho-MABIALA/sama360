@@ -703,8 +703,17 @@ class SamaRepository {
   Future<MyDay> myDay() async => MyDay.fromJson(await _cachedGet<Map<String, dynamic>>('/v1/sales/my-day'));
 
   /// [key] : clé d'idempotence (une seule dépense même si l'envoi est répété).
-  Future<void> addExpense({required String category, required int amount, String? key}) =>
-      api.post<void>('/v1/sales/expenses', data: {'category': category, 'amount': amount, 'method': 'cash'}, key: key);
+  /// [method] : d'où sort l'argent (espèces de la caisse par défaut, ou Wave, Orange Money…).
+  Future<void> addExpense({
+    required String category,
+    required int amount,
+    PayMethod method = PayMethod.cash,
+    String? key,
+  }) => api.post<void>(
+    '/v1/sales/expenses',
+    data: {'category': category, 'amount': amount, 'method': method.api},
+    key: key,
+  );
 
   // ---------- Clients et carnet de crédit ----------
   Future<List<Contact>> customers({String? search}) async {

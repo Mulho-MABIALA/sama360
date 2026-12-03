@@ -172,7 +172,7 @@ void main() {
     expect(find.text('Beurre de karité 250 g + 2 autres'), findsOneWidget);
     expect(find.text('VEN-2026-0041'), findsOneWidget); // sans articles connus : le numéro
     expect(find.textContaining('VEN-2026-0042'), findsOneWidget);
-    expect(find.textContaining('Crédit 4'), findsOneWidget);
+    expect(find.textContaining('Reste 4'), findsOneWidget);
     expect(find.text('2'), findsOneWidget); // ventes non annulées
     await tester.tap(find.text('Aminata Ba'));
     await tester.pumpAndSettle();

@@ -20,6 +20,7 @@ import { InventoryService } from '../inventory/inventory.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import { LineInput, priceSale, PricingError, catalogUnitPrice } from './pricing';
 import { dayCash } from './cash-flows';
+import { resyncSettled } from './settlement';
 
 export interface CreateSaleInput {
   id?: string; // id généré par le mobile : rend la création idempotente (hors ligne)
@@ -94,7 +95,7 @@ export class SalesService {
         : [];
       const byId = new Map(catalog.map((p) => [p.id, p]));
       // Prix de vente changé à la caisse (prix de la fiche ≠ prix tapé) : le gérant en est averti
-      const priceChanges: { name: string; quantity: number; normal: number; sold: number }[] = [];
+      const priceChanges: { name: string; quantity: number; normal: number; sold: number; cost: number }[] = [];
 
       const lines: LineInput[] = input.items.map((it, i) => {
         if (it.productId) {
@@ -133,6 +134,7 @@ export class SalesService {
               quantity: it.quantity,
               normal: catalogUnitPrice(p, it.quantity),
               sold: it.unitPrice,
+              cost: p.cost,
             });
           }
           return {
@@ -259,6 +261,7 @@ export class SalesService {
         });
       }
 
+      if (due > 0) await resyncSettled(tx, input.customerId);
       if (input.customerId) {
         await this.loyalty.recordSale(tx, {
           businessId,
@@ -275,13 +278,15 @@ export class SalesService {
       if (opts.alertPriceChanges && priceChanges.length) {
         const [who] = await tx.select({ name: users.fullName }).from(users).where(eq(users.id, cashierId));
         const lower = priceChanges.some((c) => c.sold < c.normal);
+        const loss = priceChanges.some((c) => c.cost > 0 && c.sold < c.cost);
         await this.notifications.push(tx, businessId, {
           kind: 'price_changed',
-          title: `${who?.name ?? 'Un vendeur'} a ${lower ? 'baissé' : 'changé'} un prix (${number})`,
+          title: `${who?.name ?? 'Un vendeur'} a ${loss ? 'vendu à perte' : lower ? 'baissé un prix' : 'changé un prix'} (${number})`,
           body: priceChanges
             .map(
               (c) =>
-                `${c.name} : ${fcfa(c.sold)} au lieu de ${fcfa(c.normal)}${c.quantity !== 1 ? ` (× ${c.quantity})` : ''}`,
+                `${c.name} : ${fcfa(c.sold)} au lieu de ${fcfa(c.normal)}${c.quantity !== 1 ? ` (× ${c.quantity})` : ''}` +
+                (c.cost > 0 && c.sold < c.cost ? `, sous le prix d’achat (${fcfa(c.cost)})` : ''),
             )
             .join(' · '),
           link: `/sales/${id}`,
@@ -318,7 +323,7 @@ export class SalesService {
   }
 
   /** Annule une vente : stock remis (via sale.voided) et dette annulée au carnet de crédit. */
-  async void(businessId: string, actorId: string, saleId: string, reason: string) {
+  async void(businessId: string, actorId: string, saleId: string, reason: string, dayStart: Date = new Date(0)) {
     return this.dbs.withTenant(businessId, async (tx) => {
       const [sale] = await tx.select().from(sales).where(eq(sales.id, saleId)).limit(1).for('update');
       if (!sale) throw AppError.notFound('Vente');
@@ -326,11 +331,39 @@ export class SalesService {
       const [{ returned }] = (
         await tx.execute(sql`SELECT count(*)::int AS returned FROM sales.sale_returns WHERE sale_id = ${saleId}`)
       ).rows as { returned: number }[];
-      if (returned > 0) {
-        throw new AppError(
-          'CONFLICT',
-          'Des articles de cette vente ont déjà été rendus : faites un retour pour le reste au lieu d’annuler',
-          409,
+      await resyncSettled(tx, sale.customerId);
+      const [{ settled }] = (await tx.execute(sql`SELECT settled FROM sales.sales WHERE id = ${saleId}`)).rows as {
+        settled: string;
+      }[];
+
+      /*
+       * L'argent se rend aujourd'hui : une vente d'un jour passé, une vente à crédit déjà en partie
+       * remboursée ou une vente avec des retours devient un retour complet, daté d'aujourd'hui
+       * (la caisse et les ventes du jour baissent aujourd'hui, pas le jour de la vente).
+       */
+      if (sale.soldAt < dayStart || Number(settled) > 0 || returned > 0) {
+        const remaining = await this.remainingLines(tx, saleId);
+        if (remaining.length === 0) {
+          throw new AppError('CONFLICT', 'Tous les articles de cette vente ont déjà été rendus', 409);
+        }
+        const [main] = (
+          await tx.execute(sql`
+            SELECT method FROM sales.sale_payments WHERE sale_id = ${saleId}
+            GROUP BY method ORDER BY sum(amount) DESC LIMIT 1`)
+        ).rows as { method: string }[];
+        await tx.update(sales).set({ voidRequestStatus: null }).where(eq(sales.id, saleId));
+        await this.notifyVoidAccepted(tx, businessId, actorId, sale);
+        return this.returnIn(
+          tx,
+          businessId,
+          actorId,
+          saleId,
+          {
+            items: remaining,
+            method: main?.method ?? 'cash',
+            reason: `Annulation : ${reason}`,
+          },
+          dayStart,
         );
       }
 
@@ -338,19 +371,7 @@ export class SalesService {
         .update(sales)
         .set({ status: 'voided', voidedAt: new Date(), voidReason: reason, voidRequestStatus: null })
         .where(eq(sales.id, saleId));
-      // Le vendeur qui l'avait demandée est prévenu
-      if (sale.voidRequestStatus === 'pending' && sale.voidRequestedBy && sale.voidRequestedBy !== actorId) {
-        await this.notifications.push(tx, businessId, {
-          kind: 'void_accepted',
-          title: `Annulation de ${sale.number} acceptée`,
-          body: 'La vente est annulée et la marchandise est revenue en stock.',
-          link: `/sales/${sale.id}`,
-          audience: 'sales:read',
-          userId: sale.voidRequestedBy,
-          actorId,
-          dedupeKey: `void_accepted:${sale.id}`,
-        });
-      }
+      await this.notifyVoidAccepted(tx, businessId, actorId, sale);
 
       const due = sale.total - sale.paid;
       if (due > 0 && sale.customerId) {
@@ -367,6 +388,7 @@ export class SalesService {
           createdBy: actorId,
           warehouseId: sale.warehouseId,
         });
+        await resyncSettled(tx, sale.customerId);
       }
 
       await this.loyalty.reverseSale(tx, businessId, sale.id, sale.number, actorId);
@@ -409,7 +431,18 @@ export class SalesService {
     input: { items: { saleItemId: string; quantity: number }[]; method?: string | null; reason?: string | null },
     dayStart: Date,
   ) {
-    return this.dbs.withTenant(businessId, async (tx) => {
+    return this.dbs.withTenant(businessId, (tx) => this.returnIn(tx, businessId, actorId, saleId, input, dayStart));
+  }
+
+  private async returnIn(
+    tx: Tx,
+    businessId: string,
+    actorId: string,
+    saleId: string,
+    input: { items: { saleItemId: string; quantity: number }[]; method?: string | null; reason?: string | null },
+    dayStart: Date,
+  ) {
+    {
       const [sale] = await tx.select().from(sales).where(eq(sales.id, saleId)).limit(1).for('update');
       if (!sale) throw AppError.notFound('Vente');
       if (sale.status === 'voided') throw new AppError('SALE_ALREADY_VOIDED', 'Cette vente est annulée', 409);
@@ -460,20 +493,14 @@ export class SalesService {
       const amount = lines.reduce((t, l) => t + l.amount, 0);
       const cost = lines.reduce((t, l) => t + l.cost, 0);
 
-      // La dette de cette vente baisse d'abord (sans dépasser ce que le client doit encore)
+      // La dette restante de cette vente baisse d'abord (ce qui a été remboursé est rendu en argent)
       let debtReduction = 0;
       if (sale.customerId && sale.total > sale.paid) {
-        const [{ reduced }] = (
-          await tx.execute(sql`
-            SELECT coalesce(sum(debt_reduction), 0)::bigint AS reduced FROM sales.sale_returns WHERE sale_id = ${saleId}`)
-        ).rows as { reduced: string }[];
-        const [{ balance }] = (
-          await tx.execute(sql`
-            SELECT coalesce(sum(amount), 0)::bigint AS balance FROM sales.customer_ledger
-            WHERE customer_id = ${sale.customerId}`)
-        ).rows as { balance: string }[];
-        const saleDebt = sale.total - sale.paid - Number(reduced);
-        debtReduction = Math.max(0, Math.min(amount, saleDebt, Number(balance)));
+        await resyncSettled(tx, sale.customerId);
+        const [{ settled }] = (await tx.execute(sql`SELECT settled FROM sales.sales WHERE id = ${saleId}`)).rows as {
+          settled: string;
+        }[];
+        debtReduction = Math.max(0, Math.min(amount, sale.total - sale.paid - Number(settled)));
       }
       const refund = amount - debtReduction;
       const method = refund > 0 ? (input.method ?? 'cash') : null;
@@ -522,7 +549,10 @@ export class SalesService {
           createdBy: actorId,
           warehouseId: sale.warehouseId,
         });
+        await resyncSettled(tx, sale.customerId);
       }
+      // Points de fidélité gagnés sur les articles rendus : retirés
+      await this.loyalty.reverseReturn(tx, businessId, saleId, number, actorId);
       await this.outbox.record(tx, {
         type: 'sale.returned',
         businessId,
@@ -544,7 +574,41 @@ export class SalesService {
         },
       });
       return (await this.findFull(tx, saleId))!;
-    });
+    }
+  }
+
+  /** Lignes d'une vente avec la quantité qu'il reste à rendre (> 0). */
+  private async remainingLines(tx: Tx, saleId: string) {
+    const rows = (
+      await tx.execute(sql`
+        SELECT i.id, i.quantity::float - coalesce((SELECT sum(ri.quantity) FROM sales.sale_return_items ri
+                                                   WHERE ri.sale_item_id = i.id), 0)::float AS left
+        FROM sales.sale_items i WHERE i.sale_id = ${saleId}`)
+    ).rows as { id: string; left: number }[];
+    return rows
+      .filter((r) => Number(r.left) > 1e-9)
+      .map((r) => ({ saleItemId: r.id, quantity: Math.round(Number(r.left) * 1000) / 1000 }));
+  }
+
+  /** Le vendeur qui avait demandé l'annulation est prévenu. */
+  private async notifyVoidAccepted(
+    tx: Tx,
+    businessId: string,
+    actorId: string,
+    sale: { id: string; number: string; voidRequestStatus: string | null; voidRequestedBy: string | null },
+  ) {
+    if (sale.voidRequestStatus === 'pending' && sale.voidRequestedBy && sale.voidRequestedBy !== actorId) {
+      await this.notifications.push(tx, businessId, {
+        kind: 'void_accepted',
+        title: `Annulation de ${sale.number} acceptée`,
+        body: 'La vente est annulée et la marchandise est revenue en stock.',
+        link: `/sales/${sale.id}`,
+        audience: 'sales:read',
+        userId: sale.voidRequestedBy,
+        actorId,
+        dedupeKey: `void_accepted:${sale.id}`,
+      });
+    }
   }
 
   /**
@@ -643,6 +707,8 @@ export class SalesService {
         createdBy: actorId,
         warehouseId,
       });
+      // Le remboursement règle d'abord les plus anciennes ventes à crédit
+      await resyncSettled(tx, customerId);
       await this.outbox.record(tx, {
         type: 'customer.repayment_recorded',
         businessId,
@@ -659,13 +725,13 @@ export class SalesService {
     actorId: string,
     input: { category: string; amount: number; method?: string | null; note?: string | null; spentAt: string },
     warehouseId: string | null = null,
+    dayStart: Date = new Date(new Date().toISOString().slice(0, 10) + 'T00:00:00Z'),
   ) {
     return this.dbs.withTenant(businessId, async (tx) => {
-      // Une dépense en espèces sort de la caisse : pas plus que ce qu'il y a dedans aujourd'hui
-      // (fonds de caisse + espèces encaissées − espèces déjà sorties).
-      const day = new Date().toISOString().slice(0, 10);
-      if ((input.method ?? 'cash') === 'cash' && input.spentAt === day) {
-        const start = new Date(`${day}T00:00:00Z`);
+      // Une dépense en espèces sort de la caisse aujourd'hui, même datée d'un autre jour (la date
+      // sert au bénéfice de ce jour-là) : pas plus que ce qu'il y a dans la caisse du jour.
+      if ((input.method ?? 'cash') === 'cash') {
+        const start = dayStart;
         const { cashOnHand } = await dayCash(tx, start, new Date(start.getTime() + 24 * 3600 * 1000));
         if (input.amount > cashOnHand) {
           const left = Math.max(0, cashOnHand);
@@ -825,6 +891,8 @@ export class SalesService {
     return {
       ...sale,
       due: sale.total - sale.paid,
+      // Ce que le client doit encore sur cette vente (après remboursements et retours)
+      outstanding: Math.max(0, sale.total - sale.paid - sale.settled),
       customer: customer[0] ?? null,
       cashierName: cashier[0]?.fullName ?? null,
       items: items.map(({ businessId: _b, saleId: _s, ...i }) => i),

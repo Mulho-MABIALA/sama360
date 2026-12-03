@@ -84,8 +84,13 @@ void main() {
     await tester.tap(find.byKey(const Key('cart_price_p1')));
     await tester.pumpAndSettle();
     expect(find.textContaining('Prix normal : 3'), findsOneWidget);
+    // Sous le prix d'achat (2 000 F) : vente à perte signalée
+    await tester.enterText(find.byKey(const Key('line_price_value')), '1500');
+    await tester.pump();
+    expect(find.byKey(const Key('line_price_loss')), findsOneWidget);
     await tester.enterText(find.byKey(const Key('line_price_value')), '3000');
     await tester.pump();
+    expect(find.byKey(const Key('line_price_loss')), findsNothing);
     expect(find.byKey(const Key('line_price_preview')), findsOneWidget);
     await tester.tap(find.byKey(const Key('line_price_apply')));
     await tester.pumpAndSettle();

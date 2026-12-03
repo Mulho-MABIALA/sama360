@@ -56,7 +56,8 @@ String receiptText(SaleDetail s, CurrentBusiness b, {String? shopUrl}) {
   for (final p in s.payments) {
     out.writeln('Payé (${paymentLabel(p.method)}) : ${receiptMoney(p.amount)}');
   }
-  if (s.due > 0) out.writeln('*Reste à payer : ${receiptMoney(s.due)}*');
+  if (s.outstanding > 0) out.writeln('*Reste à payer : ${receiptMoney(s.outstanding)}*');
+  if (s.creditSettled) out.writeln('Crédit remboursé : soldé');
   final pts = loyaltyLine(s.loyalty);
   if (pts != null) {
     out
@@ -189,7 +190,8 @@ Future<List<int>> buildReceiptPdf(
           row('TOTAL', receiptMoney(s.total), style: bold.copyWith(fontSize: 11)),
           pw.SizedBox(height: 3),
           for (final p in s.payments) row('Payé (${paymentLabel(p.method)})', receiptMoney(p.amount)),
-          if (s.due > 0) row('Reste à payer', receiptMoney(s.due), style: bold),
+          if (s.outstanding > 0) row('Reste à payer', receiptMoney(s.outstanding), style: bold),
+          if (s.creditSettled) row('Crédit remboursé', 'Soldé', style: bold),
           if (loyaltyLine(s.loyalty) != null) ...[
             pw.SizedBox(height: 3),
             pw.Text('Fidélité : ${loyaltyLine(s.loyalty)}', style: base),

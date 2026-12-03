@@ -161,6 +161,27 @@ export class LoyaltyService {
     }
   }
 
+  /**
+   * Retour d'articles : les points gagnés sur la part rendue sont retirés (au prorata de la valeur
+   * rendue, tous retours de la vente compris). Les points utilisés en remise ne sont pas rendus.
+   */
+  async reverseReturn(tx: Tx, businessId: string, saleId: string, number: string, by: string) {
+    const [r] = (
+      await tx.execute(sql`
+        SELECT l.customer_id,
+               coalesce(sum(l.points) FILTER (WHERE l.kind = 'earn'), 0)::int AS earned,
+               coalesce(-sum(l.points) FILTER (WHERE l.kind = 'reverse'), 0)::int AS reversed,
+               (SELECT total FROM sales.sales WHERE id = ${saleId}) AS total,
+               (SELECT coalesce(sum(amount), 0) FROM sales.sale_returns WHERE sale_id = ${saleId}) AS returned
+        FROM sales.loyalty_ledger l WHERE l.sale_id = ${saleId} GROUP BY l.customer_id`)
+    ).rows as { customer_id: string; earned: number; reversed: number; total: string; returned: string }[];
+    if (!r || Number(r.earned) <= 0 || Number(r.total) <= 0) return;
+    const share = Math.min(1, Number(r.returned) / Number(r.total));
+    const target = Math.min(Number(r.earned), Math.round(Number(r.earned) * share));
+    const remove = target - Number(r.reversed);
+    if (remove > 0) await this.entry(tx, businessId, r.customer_id, 'reverse', -remove, saleId, `Retour ${number}`, by);
+  }
+
   /** Points d'une vente (reçu) : gagnés, utilisés, solde du client. */
   async forSale(tx: Tx, saleId: string, customerId: string | null) {
     if (!customerId) return null;

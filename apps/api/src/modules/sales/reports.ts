@@ -6,6 +6,20 @@ export const MAX_REPORT_DAYS = 400;
 export const dayStart = (d: string) => new Date(`${d}T00:00:00Z`);
 export const toDay = (d: Date) => d.toISOString().slice(0, 10);
 
+/** Fuseau du pays de la boutique : Sénégal et Côte d'Ivoire à UTC, Congo à UTC+1. */
+export const TIME_ZONE: Record<string, string> = { SN: 'Africa/Dakar', CI: 'Africa/Abidjan', CG: 'Africa/Brazzaville' };
+const OFFSET_MIN: Record<string, number> = { SN: 0, CI: 0, CG: 60 };
+export const timeZoneOf = (country: string) => TIME_ZONE[country] ?? 'Africa/Dakar';
+
+/** Minuit (heure de la boutique) du jour [d], en instant UTC. */
+export const localStart = (d: string, country: string) =>
+  new Date(dayStart(d).getTime() - (OFFSET_MIN[country] ?? 0) * 60_000);
+/** Minuit à la fin du jour [d] (heure de la boutique). */
+export const localEnd = (d: string, country: string) => new Date(localStart(d, country).getTime() + DAY_MS);
+/** Aujourd'hui, à l'heure de la boutique (AAAA-MM-JJ). */
+export const localToday = (country: string, now = new Date()) =>
+  toDay(new Date(now.getTime() + (OFFSET_MIN[country] ?? 0) * 60_000));
+
 /** Nombre de jours de la période, bornes comprises. */
 export function spanDays(from: string, to: string): number {
   return Math.round((dayStart(to).getTime() - dayStart(from).getTime()) / DAY_MS) + 1;

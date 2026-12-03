@@ -246,7 +246,7 @@ class _SalesHistoryScreenState extends ConsumerState<SalesHistoryScreen> {
                               Padding(
                                 padding: const EdgeInsets.only(top: 6, left: 4),
                                 child: Text(
-                                  'Dont ${moneyShort(page.due)} à crédit',
+                                  'Dont ${moneyShort(page.due)} encore dû',
                                   key: const Key('history_due'),
                                   style: TextStyle(color: AppColors.warnText, fontWeight: FontWeight.w700),
                                 ),
@@ -423,10 +423,15 @@ class _SaleTile extends StatelessWidget {
                   decoration: s.status == 'voided' ? TextDecoration.lineThrough : null,
                 ),
               ),
-              if (s.due > 0 && s.status != 'voided')
+              if (s.outstanding > 0 && s.status != 'voided')
                 Text(
-                  'Crédit ${moneyShort(s.due)}',
+                  'Reste ${moneyShort(s.outstanding)}',
                   style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: AppColors.warnText),
+                )
+              else if (s.due > 0 && s.status != 'voided')
+                Text(
+                  'Crédit soldé',
+                  style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: AppColors.green),
                 ),
             ],
           ),

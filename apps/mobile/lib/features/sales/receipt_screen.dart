@@ -71,8 +71,8 @@ class _ReceiptScreenState extends ConsumerState<ReceiptScreen> {
           mainAxisSize: MainAxisSize.min,
           children: [
             Text(
-              'Les articles reviennent en stock et la vente reste visible, marquée « Annulée ». '
-              'Pensez à rendre l’argent au client.',
+              'Les articles reviennent en stock et l’argent rendu au client sort de la caisse d’aujourd’hui. '
+              'Une vente d’un autre jour, ou déjà en partie remboursée, est enregistrée comme un retour complet.',
               style: TextStyle(color: AppColors.muted),
             ),
             const SizedBox(height: 12),
@@ -103,7 +103,19 @@ class _ReceiptScreenState extends ConsumerState<ReceiptScreen> {
       await ref.read(repoProvider).voidSale(s.id, reason.text.trim());
       ref.invalidate(saleProvider(s.id));
       refreshBusinessData(ref);
-      if (mounted) showInfo(context, 'Vente annulée');
+      final after = await ref.read(saleProvider(s.id).future);
+      final r = after.voided || after.returns.isEmpty ? null : after.returns.last;
+      if (!mounted) return;
+      if (r == null) {
+        showInfo(context, s.paid > 0 ? 'Vente annulée : rendez ${money(s.paid)} au client' : 'Vente annulée');
+      } else {
+        showInfo(
+          context,
+          r.refund > 0
+              ? 'Enregistrée comme retour aujourd’hui : rendez ${money(r.refund)} au client (${r.method?.label ?? 'Espèces'})'
+              : 'Enregistrée comme retour aujourd’hui : dette effacée',
+        );
+      }
     });
   }
 
@@ -496,15 +508,29 @@ class ReceiptPaper extends StatelessWidget {
               row('TOTAL', moneyShort(s.total), style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
               const SizedBox(height: 4),
               for (final p in s.payments) row('Payé (${paymentLabel(p.method)})', moneyShort(p.amount)),
-              if (s.due > 0)
+              if (s.due > 0 && s.outstanding < s.due && s.outstanding > 0)
+                row('Déjà remboursé', moneyShort(s.due - s.outstanding)),
+              if (s.outstanding > 0)
                 Container(
                   margin: const EdgeInsets.only(top: 6),
                   padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                   decoration: BoxDecoration(color: AppColors.warnBg, borderRadius: BorderRadius.circular(8)),
                   child: row(
                     'Reste à payer',
-                    moneyShort(s.due),
+                    moneyShort(s.outstanding),
                     style: TextStyle(fontWeight: FontWeight.w800, color: AppColors.warnText),
+                  ),
+                )
+              else if (s.creditSettled)
+                Container(
+                  key: const Key('receipt_credit_settled'),
+                  margin: const EdgeInsets.only(top: 6),
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                  decoration: BoxDecoration(color: AppColors.greenSoft, borderRadius: BorderRadius.circular(8)),
+                  child: row(
+                    'Crédit remboursé',
+                    'Soldé',
+                    style: TextStyle(fontWeight: FontWeight.w800, color: AppColors.greenDark),
                   ),
                 ),
               if (loyaltyLine(s.loyalty) != null)

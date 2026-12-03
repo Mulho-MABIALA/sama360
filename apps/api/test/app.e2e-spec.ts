@@ -764,26 +764,33 @@ describe('Socle XIM (e2e)', () => {
       );
     });
 
-    it('annule une vente : stock remis et dette annulée', async () => {
+    it('annule une vente à crédit déjà en partie remboursée : retour complet, l’argent payé est rendu', async () => {
       const res = await http
         .post(`/v1/sales/${creditSaleId}/void`)
         .set(A())
         .send({ reason: 'Client a rendu la marchandise' })
         .expect(200);
-      expect(res.body).toMatchObject({ status: 'voided', voidReason: 'Client a rendu la marchandise' });
+      // 5 000 payés + 5 000 remboursés : rendus au client ; les 10 000 encore dus sont effacés
+      expect(res.body.status).toBe('completed');
+      expect(res.body.returns).toEqual([
+        expect.objectContaining({ amount: 20000, debtReduction: 10000, refund: 10000, method: 'wave' }),
+      ]);
 
       await settle(
         () => stockOf(huile),
         (q) => q === 9,
       );
-      // 10 000 dus − 15 000 annulés : la boutique doit 5 000 à la cliente (déjà payés)
-      expect(await balanceOf(aminata)).toBe(-5000);
+      expect(await balanceOf(aminata)).toBe(0);
 
-      const twice = await http.post(`/v1/sales/${creditSaleId}/void`).set(A()).send({ reason: 'encore' }).expect(409);
-      expect(twice.body.error.code).toBe('SALE_ALREADY_VOIDED');
+      const twice = await http
+        .post(`/v1/sales/${creditSaleId}/void`)
+        .set(A())
+        .send({ reason: 'encore une fois' })
+        .expect(409);
+      expect(twice.body.error.message).toBe('Tous les articles de cette vente ont déjà été rendus');
 
       const summary = (await http.get('/v1/sales/summary').set(A()).expect(200)).body;
-      expect(summary).toMatchObject({ salesCount: 2, revenue: 11700 }); // 11 600 + 100 (vente annulée exclue)
+      expect(summary).toMatchObject({ salesCount: 3, revenue: 11700, returns: 20000 }); // 11 600 + 100 + 20 000 − 20 000
     });
 
     it('enregistre une vente faite hors ligne à sa vraie date, une seule fois', async () => {
@@ -802,7 +809,7 @@ describe('Socle XIM (e2e)', () => {
       expect(again.body.number).toBe(first.body.number);
       // Elle ne compte pas dans le résumé d'aujourd'hui
       const today = (await http.get('/v1/sales/summary').set(A()).expect(200)).body;
-      expect(today).toMatchObject({ salesCount: 2, revenue: 11700 });
+      expect(today).toMatchObject({ salesCount: 3, revenue: 11700 });
 
       const tooOld = await http
         .post('/v1/sales')
@@ -815,7 +822,7 @@ describe('Socle XIM (e2e)', () => {
     it('ventes par vendeur : classement du gérant, « ma journée » du vendeur', async () => {
       const s = (await http.get('/v1/sales/summary').set(A()).expect(200)).body;
       expect(s.bySeller).toEqual([
-        expect.objectContaining({ name: 'Awa Diallo', salesCount: 1, revenue: 11600 }),
+        expect.objectContaining({ name: 'Awa Diallo', salesCount: 2, revenue: 11600 }),
         expect.objectContaining({ name: CAISSIER, salesCount: 1, revenue: 100 }),
       ]);
 
@@ -858,23 +865,27 @@ describe('Socle XIM (e2e)', () => {
           .set(A())
           .expect(200)
       ).body;
-      // Aujourd'hui : 11 600 + 100 ; il y a 2 jours : 500 (vente hors ligne) ; la vente annulée ne compte pas
+      // Aujourd'hui : 11 600 + 100 ; il y a 2 jours : 500 (vente hors ligne) ; la vente rendue ne compte pas
       expect(r).toMatchObject({
         period: { from: d(-6), to: d(0), days: 7, granularity: 'day' },
-        salesCount: 3,
-        voidedCount: 1,
+        salesCount: 4,
+        voidedCount: 0,
+        returnsCount: 1,
         revenue: 12200,
         expenses: 2000,
-        averageBasket: Math.round(12200 / 3),
+        averageBasket: Math.round(12200 / 4),
         change: { revenue: null },
       });
       expect(r.grossProfit).toBe(r.revenue - r.cost);
       expect(r.netProfit).toBe(r.grossProfit - 2000);
       expect(r.series).toHaveLength(7);
       expect(r.series.map((p: { revenue: number }) => p.revenue)).toEqual([0, 0, 0, 0, 500, 0, 11700]);
-      expect(r.byMethod).toEqual([{ method: 'cash', amount: 12200, salesCount: 3 }]);
+      expect(r.byMethod).toEqual([
+        { method: 'cash', amount: 12200, salesCount: 3 },
+        { method: 'wave', amount: 5000, salesCount: 1 },
+      ]);
       expect(r.topProducts[0]).toMatchObject({ name: 'Beurre de karité 250 g', quantity: 2 });
-      expect(r.bySeller.map((v: { salesCount: number }) => v.salesCount)).toEqual([2, 1]);
+      expect(r.bySeller.map((v: { salesCount: number }) => v.salesCount)).toEqual([3, 1]);
       expect(r.expensesByCategory).toEqual([{ category: 'transport', amount: 2000, count: 1 }]);
 
       // Hier seul : la vente hors ligne n'y est pas, et aujourd'hui est comparé à hier
@@ -5144,7 +5155,6 @@ describe('Socle XIM (e2e)', () => {
         .send({ items: [{ saleItemId: line, quantity: 4 }] })
         .expect(422);
       expect(tooMany.body.error.message).toBe('« Savon » : 3 au plus peut être rendu');
-      await http.post(`/v1/sales/${sale.id}/void`).set(O()).send({ reason: 'Erreur de saisie' }).expect(409);
 
       let day = (await http.get('/v1/sales/summary').set(O()).expect(200)).body;
       expect(day).toMatchObject({ revenue: 3000, returns: 2000, returnsCount: 1, grossProfit: 3000 - 1200 });
@@ -5208,6 +5218,82 @@ describe('Socle XIM (e2e)', () => {
       );
       day = (await http.get('/v1/sales/summary').set(O()).expect(200)).body;
       expect(day.cash).toMatchObject({ refunds: 3000 });
+    });
+  });
+
+  describe('Logique boutique', () => {
+    it('remboursements imputés aux plus anciennes ventes ; annulation d’un autre jour ou déjà remboursée = retour du jour ; coût moyen', async () => {
+      const biz = (
+        await http.post('/v1/businesses').set(auth(awa.accessToken)).send({ name: 'Chez Astou' }).expect(201)
+      ).body.business.id;
+      const O = () => auth(awa.accessToken, biz);
+      const p = (
+        await http
+          .post('/v1/catalog/products')
+          .set(O())
+          .send({ name: 'Sucre 1 kg', price: 1000, cost: 400 })
+          .expect(201)
+      ).body.id;
+      await http
+        .post('/v1/inventory/movements')
+        .set(O())
+        .send({ productId: p, type: 'purchase', quantity: 20 })
+        .expect(201);
+      // Entrée rapide avec un autre prix d'achat : coût moyen (20 × 400 + 10 × 700) / 30 = 500
+      await http
+        .post('/v1/inventory/movements')
+        .set(O())
+        .send({ productId: p, type: 'purchase', quantity: 10, unitCost: 700 })
+        .expect(201);
+      expect((await http.get(`/v1/catalog/products/${p}`).set(O()).expect(200)).body.cost).toBe(500);
+
+      const client = (await http.post('/v1/contacts').set(O()).send({ name: 'Ndeye Sarr' }).expect(201)).body.id;
+      const sell = (body: Record<string, unknown>) => http.post('/v1/sales').set(O()).send(body).expect(201);
+      const detail = async (id: string) => (await http.get(`/v1/sales/${id}`).set(O()).expect(200)).body;
+
+      // Deux ventes à crédit (3 000 puis 2 000), le client rembourse 4 000 : la première est soldée
+      const s1 = (await sell({ customerId: client, items: [{ productId: p, quantity: 3 }], payments: [] })).body;
+      const s2 = (await sell({ customerId: client, items: [{ productId: p, quantity: 2 }], payments: [] })).body;
+      await http
+        .post(`/v1/sales/customers/${client}/repayments`)
+        .set(O())
+        .send({ amount: 4000, method: 'cash' })
+        .expect(201);
+      expect(await detail(s1.id)).toMatchObject({ due: 3000, outstanding: 0 });
+      expect(await detail(s2.id)).toMatchObject({ due: 2000, outstanding: 1000 });
+
+      // Annuler la vente déjà soldée : retour du jour, l'argent remboursé est rendu au client
+      const back = (
+        await http.post(`/v1/sales/${s1.id}/void`).set(O()).send({ reason: 'Erreur de client' }).expect(200)
+      ).body;
+      expect(back.status).toBe('completed');
+      expect(back.returns).toEqual([
+        expect.objectContaining({
+          amount: 3000,
+          debtReduction: 0,
+          refund: 3000,
+          reason: 'Annulation : Erreur de client',
+        }),
+      ]);
+      // La dette de 1 000 reste sur la vente récente
+      expect(await detail(s2.id)).toMatchObject({ outstanding: 1000 });
+      expect((await http.get(`/v1/sales/customers/${client}/ledger`).set(O()).expect(200)).body.balance).toBe(1000);
+
+      // Vente d'hier annulée aujourd'hui : l'argent sort de la caisse d'aujourd'hui
+      await sell({ items: [{ productId: p, quantity: 5 }], payments: [{ method: 'cash', amount: 5000 }] });
+      const old = (
+        await sell({
+          items: [{ productId: p, quantity: 2 }],
+          payments: [{ method: 'wave', amount: 2000 }],
+          soldAt: new Date(Date.now() - 26 * 3600_000).toISOString(),
+        })
+      ).body;
+      const v = (await http.post(`/v1/sales/${old.id}/void`).set(O()).send({ reason: 'Client revenu' }).expect(200))
+        .body;
+      expect(v.returns).toEqual([expect.objectContaining({ amount: 2000, refund: 2000, method: 'wave' })]);
+      const day = (await http.get('/v1/sales/summary').set(O()).expect(200)).body;
+      expect(day.cash).toMatchObject({ refunds: 5000 });
+      await http.post(`/v1/sales/${old.id}/void`).set(O()).send({ reason: 'Encore une fois' }).expect(409);
     });
   });
 

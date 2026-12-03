@@ -2,6 +2,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:sama360/router.dart';
 
+import 'package:sama360/core/models.dart';
+
 import 'helpers.dart';
 
 /// Une dépense ajoutée depuis l'accueil apparaît dans les rapports (ils sont rechargés).
@@ -19,9 +21,13 @@ void main() {
     await tester.tap(find.text('Dépense').first);
     await tester.pumpAndSettle();
     await tester.enterText(find.widgetWithText(TextField, 'Montant'), '2000');
+    // Payée par Wave : elle ne sort pas des espèces de la caisse
+    await tester.tap(find.byKey(const Key('expense_method_wave')));
+    await tester.pump();
     await tester.tap(find.text('Enregistrer'));
     await tester.pumpAndSettle();
     expect(repo.expenses.single.$2, 2000);
+    expect(repo.expenseMethods.single, PayMethod.wave);
 
     c.read(routerProvider).go('/reports');
     await tester.pumpAndSettle();

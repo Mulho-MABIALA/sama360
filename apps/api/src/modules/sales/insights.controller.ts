@@ -18,7 +18,7 @@ import {
   weeklyReportText,
   weekOf,
 } from './insights';
-import { changePct, DAY_MS, dayStart, toDay } from './reports';
+import { changePct, DAY_MS, localEnd, localStart, toDay } from './reports';
 
 type Row = Record<string, string | number | null>;
 const n = (v: unknown) => Number(v ?? 0);
@@ -65,8 +65,8 @@ export class InsightsController {
   weekly(@CurrentTenant() t: TenantContext, @Query() query: unknown) {
     const { week } = parse(WeeklyQuery, query);
     const { from, to } = weekOf(week);
-    const start = dayStart(from);
-    const end = new Date(dayStart(to).getTime() + DAY_MS);
+    const start = localStart(from, t.country);
+    const end = localEnd(to, t.country);
     const prevStart = new Date(start.getTime() - 7 * DAY_MS);
     return this.dbs.withTenant(t.businessId, async (tx) => {
       const biz = (await tx.execute(sql`SELECT name FROM core.businesses WHERE id = ${t.businessId}`)).rows[0] as Row;

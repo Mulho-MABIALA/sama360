@@ -12,7 +12,9 @@ import {
   bucketsOf,
   changePct,
   DAY_MS,
-  dayStart,
+  localEnd,
+  localStart,
+  timeZoneOf,
   granularity,
   MAX_REPORT_DAYS,
   previousPeriod,
@@ -52,9 +54,12 @@ export class ReportsController {
 
     return this.dbs.withTenant(t.businessId, async (tx) => {
       const [cur, before] = await Promise.all([this.totals(tx, from, to, t), this.totals(tx, prev.from, prev.to, t)]);
-      const start = dayStart(from);
-      const end = new Date(dayStart(to).getTime() + DAY_MS);
-      const bucket = g === 'day' ? sql`to_char(sold_at, 'YYYY-MM-DD')` : sql`to_char(sold_at, 'YYYY-MM')`;
+      const start = localStart(from, t.country);
+      const end = localEnd(to, t.country);
+      const bucket =
+        g === 'day'
+          ? sql`to_char(sold_at AT TIME ZONE ${timeZoneOf(t.country)}, 'YYYY-MM-DD')`
+          : sql`to_char(sold_at AT TIME ZONE ${timeZoneOf(t.country)}, 'YYYY-MM')`;
 
       const seriesRows = (
         await tx.execute(sql`
@@ -65,10 +70,29 @@ export class ReportsController {
           WHERE status = 'completed' AND sold_at >= ${start} AND sold_at < ${end} ${atLocation(t, 'warehouse_id')}
           GROUP BY 1`)
       ).rows as Row[];
+      const rbucket =
+        g === 'day'
+          ? sql`to_char(created_at AT TIME ZONE ${timeZoneOf(t.country)}, 'YYYY-MM-DD')`
+          : sql`to_char(created_at AT TIME ZONE ${timeZoneOf(t.country)}, 'YYYY-MM')`;
+      const returnRows = (
+        await tx.execute(sql`
+          SELECT ${rbucket} AS bucket, coalesce(sum(amount), 0)::bigint AS amount,
+                 coalesce(sum(amount - cost), 0)::bigint AS profit
+          FROM sales.sale_returns
+          WHERE created_at >= ${start} AND created_at < ${end} ${atLocation(t, 'warehouse_id')}
+          GROUP BY 1`)
+      ).rows as Row[];
       const byBucket = new Map(seriesRows.map((r) => [String(r.bucket), r]));
+      const returnsBy = new Map(returnRows.map((r) => [String(r.bucket), r]));
       const series = bucketsOf(from, to, g).map((b) => {
         const r = byBucket.get(b);
-        return { period: b, salesCount: n(r?.count), revenue: n(r?.revenue), grossProfit: n(r?.profit) };
+        const x = returnsBy.get(b);
+        return {
+          period: b,
+          salesCount: n(r?.count),
+          revenue: n(r?.revenue) - n(x?.amount),
+          grossProfit: n(r?.profit) - n(x?.profit),
+        };
       });
 
       const byMethod = (
@@ -81,17 +105,29 @@ export class ReportsController {
 
       const topProducts = (
         await tx.execute(sql`
-          SELECT i.product_id, i.name, sum(i.quantity) AS quantity, sum(i.total)::bigint AS revenue,
-                 sum(i.total - round(i.quantity * i.unit_cost))::bigint AS profit
-          FROM sales.sale_items i JOIN sales.sales s ON s.id = i.sale_id
-          WHERE s.status = 'completed' AND s.sold_at >= ${start} AND s.sold_at < ${end} ${atLocation(t, 's.warehouse_id')}
-          GROUP BY i.product_id, i.name ORDER BY revenue DESC LIMIT 10`)
+          SELECT product_id, name, sum(quantity) AS quantity, sum(revenue)::bigint AS revenue,
+                 sum(profit)::bigint AS profit
+          FROM (
+            SELECT i.product_id, i.name, i.quantity, i.total AS revenue,
+                   i.total - round(i.quantity * i.unit_cost) AS profit
+            FROM sales.sale_items i JOIN sales.sales s ON s.id = i.sale_id
+            WHERE s.status = 'completed' AND s.sold_at >= ${start} AND s.sold_at < ${end} ${atLocation(t, 's.warehouse_id')}
+            UNION ALL
+            -- Articles rendus pendant la période : retirés
+            SELECT ri.product_id, ri.name, -ri.quantity, -ri.amount, -(ri.amount - round(ri.quantity * ri.unit_cost))
+            FROM sales.sale_return_items ri JOIN sales.sale_returns r ON r.id = ri.return_id
+            WHERE r.created_at >= ${start} AND r.created_at < ${end} ${atLocation(t, 'r.warehouse_id')}
+          ) x
+          GROUP BY product_id, name HAVING sum(quantity) > 0 ORDER BY revenue DESC LIMIT 10`)
       ).rows as Row[];
 
       const sellers = (
         await tx.execute(sql`
           SELECT s.cashier_id, coalesce(u.full_name, u.phone) AS name, count(*)::int AS count,
-                 coalesce(sum(s.total), 0)::bigint AS revenue
+                 (coalesce(sum(s.total), 0)
+                   - coalesce((SELECT sum(r.amount) FROM sales.sale_returns r JOIN sales.sales x ON x.id = r.sale_id
+                               WHERE x.cashier_id = s.cashier_id AND r.created_at >= ${start} AND r.created_at < ${end}), 0)
+                 )::bigint AS revenue
           FROM sales.sales s JOIN core.users u ON u.id = s.cashier_id
           WHERE s.status = 'completed' AND s.sold_at >= ${start} AND s.sold_at < ${end} ${atLocation(t, 's.warehouse_id')}
           GROUP BY s.cashier_id, u.full_name, u.phone ORDER BY revenue DESC`)
@@ -147,9 +183,9 @@ export class ReportsController {
   }
 
   /** Totaux d'une période : chiffre d'affaires, coût, bénéfices, dépenses, encaissé, crédit. */
-  private async totals(tx: Tx, from: string, to: string, t: Pick<TenantContext, 'locationFilter'>) {
-    const start = dayStart(from);
-    const end = new Date(dayStart(to).getTime() + DAY_MS);
+  private async totals(tx: Tx, from: string, to: string, t: Pick<TenantContext, 'locationFilter' | 'country'>) {
+    const start = localStart(from, t.country);
+    const end = localEnd(to, t.country);
     const s = (
       await tx.execute(sql`
         SELECT count(*)::int AS count,
@@ -171,13 +207,22 @@ export class ReportsController {
         SELECT coalesce(sum(amount), 0)::bigint AS total FROM sales.expenses
         WHERE spent_at >= ${from}::date AND spent_at <= ${to}::date ${atLocation(t, 'warehouse_id')}`)
     ).rows[0] as Row;
-    const revenue = n(s.revenue);
-    const cost = n(s.cost);
+    // Retours de la période (le jour où la marchandise revient) : ils ne comptent plus dans les ventes
+    const ret = (
+      await tx.execute(sql`
+        SELECT count(*)::int AS count, coalesce(sum(amount), 0)::bigint AS amount, coalesce(sum(cost), 0)::bigint AS cost
+        FROM sales.sale_returns
+        WHERE created_at >= ${start} AND created_at < ${end} ${atLocation(t, 'warehouse_id')}`)
+    ).rows[0] as Row;
+    const revenue = n(s.revenue) - n(ret.amount);
+    const cost = n(s.cost) - n(ret.cost);
     const expenses = n(e.total);
     const salesCount = n(s.count);
     return {
       salesCount,
       voidedCount: n(voided.count),
+      returnsCount: n(ret.count),
+      returns: n(ret.amount),
       revenue,
       cost,
       grossProfit: revenue - cost,

@@ -55,8 +55,7 @@ class _ReturnSheetState extends State<ReturnSheet> {
   /// Dette encore due sur cette vente : elle baisse d'abord.
   int get _debtLeft {
     if (s.customer == null) return 0;
-    final reduced = s.returns.fold<int>(0, (t, r) => t + r.debtReduction);
-    return (s.due - reduced).clamp(0, s.due);
+    return s.outstanding;
   }
 
   void _set(ReceiptLine l, double q) => setState(() => _qty[l.id!] = q.clamp(0, s.leftToReturn(l)));

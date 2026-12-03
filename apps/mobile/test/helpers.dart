@@ -2121,8 +2121,14 @@ class FakeRepo extends SamaRepository {
   final expenses = <(String, int)>[];
 
   @override
-  Future<void> addExpense({required String category, required int amount, String? key}) async {
+  Future<void> addExpense({
+    required String category,
+    required int amount,
+    PayMethod method = PayMethod.cash,
+    String? key,
+  }) async {
     expenseKeys.add(key);
+    expenseMethods.add(method);
     if (failExpense) {
       failExpense = false;
       throw const ApiException('NETWORK', 'Pas de connexion');
@@ -2132,6 +2138,7 @@ class FakeRepo extends SamaRepository {
 
   /// Clés d'idempotence reçues pour les dépenses ; [failExpense] : le prochain envoi échoue (réseau).
   final expenseKeys = <String?>[];
+  final expenseMethods = <PayMethod>[];
   bool failExpense = false;
 
   // ---------- Réservation ----------

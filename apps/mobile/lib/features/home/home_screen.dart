@@ -1615,6 +1615,7 @@ class _ExpenseSheet extends ConsumerStatefulWidget {
 class _ExpenseSheetState extends ConsumerState<_ExpenseSheet> {
   final _amount = TextEditingController();
   String _category = _expenseCategories.first;
+  PayMethod _method = PayMethod.cash;
   bool _busy = false;
   final _op = OpKey(); // une seule dépense si l'envoi est répété
 
@@ -1631,7 +1632,12 @@ class _ExpenseSheetState extends ConsumerState<_ExpenseSheet> {
     try {
       await ref
           .read(repoProvider)
-          .addExpense(category: _category.toLowerCase(), amount: amount, key: _op.of([_category, amount]));
+          .addExpense(
+            category: _category.toLowerCase(),
+            amount: amount,
+            method: _method,
+            key: _op.of([_category, amount, _method.api]),
+          );
       if (mounted) Navigator.pop(context, true);
     } catch (e) {
       if (mounted) showError(context, e);
@@ -1665,6 +1671,23 @@ class _ExpenseSheetState extends ConsumerState<_ExpenseSheet> {
           keyboardType: TextInputType.number,
           inputFormatters: [FilteringTextInputFormatter.digitsOnly],
           decoration: const InputDecoration(labelText: 'Montant', suffixText: 'F'),
+        ),
+        const SizedBox(height: 12),
+        // D'où sort l'argent : la caisse (espèces) ou un compte mobile
+        const Text('Payée avec', style: TextStyle(fontWeight: FontWeight.w700)),
+        const SizedBox(height: 6),
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            for (final m in [PayMethod.cash, ...?ref.watch(currentBusinessProvider).value?.country.mobileMoney])
+              Pill(
+                key: Key('expense_method_${m.api}'),
+                label: m == PayMethod.cash ? 'Espèces (caisse)' : m.label,
+                selected: _method == m,
+                onTap: () => setState(() => _method = m),
+              ),
+          ],
         ),
         const SizedBox(height: 16),
         BusyButton(label: 'Enregistrer', busy: _busy, onPressed: _save),

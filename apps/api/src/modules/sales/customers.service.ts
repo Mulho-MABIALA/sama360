@@ -1,3 +1,4 @@
+import { resyncSettled } from './settlement';
 import { Injectable } from '@nestjs/common';
 import { sql } from 'drizzle-orm';
 import { DbService, Tx } from '../../shared/db/db.service';
@@ -164,7 +165,7 @@ export class CustomersService {
       ).rows as Record<string, unknown>[];
       const recentSales = (
         await tx.execute(sql`
-          SELECT id, number, total, paid, status, sold_at,
+          SELECT id, number, total, paid, settled, status, sold_at,
                  (SELECT count(*)::int FROM sales.sale_items i WHERE i.sale_id = s.id) AS item_count
           FROM sales.sales s WHERE customer_id = ${customerId}
           ORDER BY sold_at DESC, id DESC LIMIT 20`)
@@ -224,6 +225,7 @@ export class CustomersService {
           total: Number(s.total),
           paid: Number(s.paid),
           due: Number(s.total) - Number(s.paid),
+          outstanding: Math.max(0, Number(s.total) - Number(s.paid) - Number(s.settled)),
           status: s.status,
           soldAt: s.sold_at,
           itemCount: Number(s.item_count),
@@ -270,6 +272,7 @@ export class CustomersService {
         occurredAt: new Date(),
         createdBy: actorId,
       });
+      await resyncSettled(tx, customerId);
       await this.outbox.record(tx, {
         type: 'customer.balance_adjusted',
         businessId,

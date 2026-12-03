@@ -1,3 +1,4 @@
+import { weightedCost } from '../purchasing/purchasing.service';
 import { Body, Controller, Get, Param, ParseUUIDPipe, Post, Query } from '@nestjs/common';
 import { and, asc, desc, eq, lt, sql, SQL } from 'drizzle-orm';
 import { z } from 'zod';
@@ -172,6 +173,13 @@ export class InventoryController {
         note: input.note ?? null,
         createdBy: user.id,
       });
+      // Entrée avec un prix d'achat : le coût moyen de l'article est recalculé, comme pour une réception
+      if (input.type === 'purchase' && input.unitCost != null && input.unitCost !== product.cost) {
+        const cost = weightedCost(res.before, product.cost, input.quantity, input.unitCost);
+        await tx.execute(sql`
+          UPDATE catalog.products SET cost = ${cost}, updated_at = now(), version = version + 1
+          WHERE id = ${product.id}`);
+      }
       return { productId: product.id, name: product.name, before: res.before, onHand: res.after };
     });
   }

@@ -617,8 +617,10 @@ class _CustomerScreenState extends ConsumerState<CustomerScreen> {
                   '${dateTime(s.soldAt)} · ${s.itemCount} article${s.itemCount > 1 ? 's' : ''}'
                   '${s.status == 'voided'
                       ? ' · annulée'
+                      : s.outstanding > 0
+                      ? ' · reste ${moneyShort(s.outstanding)}'
                       : s.due > 0
-                      ? ' · ${moneyShort(s.due)} à crédit'
+                      ? ' · crédit soldé'
                       : ''}',
                   style: const TextStyle(fontSize: 12),
                 ),

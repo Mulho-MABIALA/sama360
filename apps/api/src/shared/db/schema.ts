@@ -321,6 +321,8 @@ export const sales = salesSchema.table('sales', {
   discount: money('discount').notNull().default(0),
   total: money('total').notNull(),
   paid: money('paid').notNull().default(0),
+  // Part de la dette déjà réglée (remboursements imputés aux plus anciennes ventes, retours)
+  settled: money('settled').notNull().default(0),
   due: money('due').generatedAlwaysAs(sql`total - paid`),
   costTotal: money('cost_total').notNull().default(0),
   note: text('note'),

@@ -38,7 +38,8 @@ List<int> receiptEscPos(SaleDetail s, CurrentBusiness b, {int width = 32, String
   for (final pay in s.payments) {
     p.row('Payé (${paymentLabel(pay.method)})', receiptMoney(pay.amount));
   }
-  if (s.due > 0) p.row('Reste à payer', receiptMoney(s.due), bold: true);
+  if (s.outstanding > 0) p.row('Reste à payer', receiptMoney(s.outstanding), bold: true);
+  if (s.creditSettled) p.row('Credit rembourse', 'Solde', bold: true);
   final pts = loyaltyLine(s.loyalty);
   if (pts != null) p.text('Fidélité : $pts');
   p.dashes();

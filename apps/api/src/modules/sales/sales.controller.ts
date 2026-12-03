@@ -13,6 +13,7 @@ import { PageQuery, parse } from '../../shared/http/zod';
 import { freeHistoryStart } from '../../shared/plans';
 import { SalesService } from './sales.service';
 import { dayCash } from './cash-flows';
+import { localEnd, localStart, localToday, timeZoneOf } from './reports';
 
 const amount = z.coerce.number().int().min(0).max(1_000_000_000_000);
 const positive = z.coerce.number().int().min(1).max(1_000_000_000_000);
@@ -85,9 +86,10 @@ const ListSales = PageQuery.extend({
 });
 const Period = z.object({ from: day.optional(), to: day.optional() });
 
-const today = () => new Date().toISOString().slice(0, 10); // Dakar = UTC+0
-const startOf = (d: string) => new Date(`${d}T00:00:00Z`);
-const endOf = (d: string) => new Date(startOf(d).getTime() + 24 * 3600 * 1000);
+// Jours à l'heure de la boutique (Congo : UTC+1)
+const today = (t: { country: string }) => localToday(t.country);
+const startOf = (d: string, t: { country: string }) => localStart(d, t.country);
+const endOf = (d: string, t: { country: string }) => localEnd(d, t.country);
 
 @Controller('v1/sales')
 @RequireModule('sales')
@@ -131,10 +133,10 @@ export class SalesController {
       const where: SQL[] = [];
       if (q.cashierId) where.push(eq(sales.cashierId, q.cashierId));
       if (q.mine === 'true') where.push(eq(sales.cashierId, user.id));
-      if (q.from) where.push(gte(sales.soldAt, startOf(q.from)));
+      if (q.from) where.push(gte(sales.soldAt, startOf(q.from, t)));
       // Gratuit : la liste des ventes s'arrête aux 30 derniers jours (les crédits restent tous visibles ailleurs)
-      if (!t.pro) where.push(gte(sales.soldAt, startOf(freeHistoryStart())));
-      if (q.to) where.push(lt(sales.soldAt, endOf(q.to)));
+      if (!t.pro) where.push(gte(sales.soldAt, startOf(freeHistoryStart(), t)));
+      if (q.to) where.push(lt(sales.soldAt, endOf(q.to, t)));
       if (q.customerId) where.push(eq(sales.customerId, q.customerId));
       if (q.status) where.push(eq(sales.status, q.status));
       if (q.voidRequest) where.push(and(eq(sales.voidRequestStatus, 'pending'), eq(sales.status, 'completed'))!);
@@ -157,7 +159,8 @@ export class SalesController {
                 .select({
                   count: sql<number>`count(*) FILTER (WHERE ${sales.status} = 'completed')::int`,
                   amount: sql<number>`coalesce(sum(${sales.total}) FILTER (WHERE ${sales.status} = 'completed'), 0)::int`,
-                  due: sql<number>`coalesce(sum(${sales.total} - ${sales.paid}) FILTER (WHERE ${sales.status} = 'completed'), 0)::int`,
+                  // Encore dû sur ces ventes (après remboursements et retours)
+                  due: sql<number>`coalesce(sum(${sales.total} - ${sales.paid} - ${sales.settled}) FILTER (WHERE ${sales.status} = 'completed'), 0)::int`,
                 })
                 .from(sales)
                 .where(where.length ? and(...where) : undefined)
@@ -175,6 +178,7 @@ export class SalesController {
           cashierName: sql<string | null>`coalesce(${users.fullName}, ${users.phone})`,
           total: sales.total,
           paid: sales.paid,
+          settled: sales.settled,
           soldAt: sales.soldAt,
           locationId: sales.warehouseId,
           voidRequestStatus: sales.voidRequestStatus,
@@ -192,7 +196,11 @@ export class SalesController {
         .orderBy(desc(sales.id))
         .limit(q.limit + 1);
       const hasMore = rows.length > q.limit;
-      const data = rows.slice(0, q.limit).map((r) => ({ ...r, due: r.total - r.paid }));
+      const data = rows.slice(0, q.limit).map((r) => ({
+        ...r,
+        due: r.total - r.paid,
+        outstanding: Math.max(0, r.total - r.paid - r.settled),
+      }));
       return { data, nextCursor: hasMore ? data[data.length - 1].id : null, ...(totals ? { totals } : {}) };
     });
   }
@@ -235,11 +243,11 @@ export class SalesController {
   @RequirePermission('reports:read')
   summary(@CurrentTenant() t: TenantContext, @Query() query: unknown) {
     const q = parse(Period, query);
-    const from = q.from ?? today();
+    const from = q.from ?? today(t);
     const to = q.to ?? from;
-    if (startOf(to) < startOf(from))
+    if (startOf(to, t) < startOf(from, t))
       throw new AppError('VALIDATION_FAILED', 'La date de fin précède la date de début', 422);
-    const [start, end] = [startOf(from), endOf(to)];
+    const [start, end] = [startOf(from, t), endOf(to, t)];
 
     return this.dbs.withTenant(t.businessId, async (tx) => {
       const totals = (
@@ -279,7 +287,11 @@ export class SalesController {
       const sellers = (
         await tx.execute(sql`
           SELECT s.cashier_id, coalesce(u.full_name, u.phone) AS name, u.avatar_file_id,
-                 count(*)::int AS count, coalesce(sum(s.total), 0)::bigint AS revenue
+                 count(*)::int AS count,
+                 (coalesce(sum(s.total), 0)
+                   - coalesce((SELECT sum(r.amount) FROM sales.sale_returns r JOIN sales.sales x ON x.id = r.sale_id
+                               WHERE x.cashier_id = s.cashier_id AND r.created_at >= ${start} AND r.created_at < ${end}), 0)
+                 )::bigint AS revenue
           FROM sales.sales s JOIN core.users u ON u.id = s.cashier_id
           WHERE s.status = 'completed' AND s.sold_at >= ${start} AND s.sold_at < ${end} ${atLocation(t, 's.warehouse_id')}
           GROUP BY s.cashier_id, u.full_name, u.phone, u.avatar_file_id ORDER BY revenue DESC`)
@@ -296,14 +308,15 @@ export class SalesController {
           SELECT to_char(d, 'YYYY-MM-DD') AS day, coalesce(sum(s.total), 0)::bigint AS revenue
           FROM generate_series(${to}::date - 6, ${to}::date, interval '1 day') d
           LEFT JOIN sales.sales s
-            ON s.status = 'completed' AND s.sold_at >= d AND s.sold_at < d + interval '1 day'
+            ON s.status = 'completed' AND (s.sold_at AT TIME ZONE ${timeZoneOf(t.country)})::date = d::date
               ${atLocation(t, 's.warehouse_id')}
           GROUP BY d ORDER BY d`)
       ).rows as { day: string; revenue: string }[];
       const prevWeek = (
         await tx.execute(sql`
           SELECT coalesce(sum(total), 0)::bigint AS revenue FROM sales.sales
-          WHERE status = 'completed' AND sold_at >= ${to}::date - 13 AND sold_at < ${to}::date - 6
+          WHERE status = 'completed' AND (sold_at AT TIME ZONE ${timeZoneOf(t.country)})::date >= ${to}::date - 13
+            AND (sold_at AT TIME ZONE ${timeZoneOf(t.country)})::date < ${to}::date - 6
             ${atLocation(t, 'warehouse_id')}`)
       ).rows[0] as { revenue: string };
 
@@ -379,7 +392,7 @@ export class SalesController {
   @Get('my-day')
   @RequirePermission('sales:create')
   myDay(@CurrentTenant() t: TenantContext, @CurrentUser() user: AuthUser) {
-    const [start, end] = [startOf(today()), endOf(today())];
+    const [start, end] = [startOf(today(t), t), endOf(today(t), t)];
     return this.dbs.withTenant(t.businessId, async (tx) => {
       const row = (
         await tx.execute(sql`
@@ -390,7 +403,7 @@ export class SalesController {
           WHERE status = 'completed' AND cashier_id = ${user.id} AND sold_at >= ${start} AND sold_at < ${end}`)
       ).rows[0] as { count: number; revenue: string; collected: string };
       return {
-        date: today(),
+        date: today(t),
         salesCount: Number(row.count),
         revenue: Number(row.revenue),
         collected: Number(row.collected),
@@ -403,7 +416,7 @@ export class SalesController {
   @RequirePermission('sales:read')
   repayments(@CurrentTenant() t: TenantContext, @CurrentUser() user: AuthUser, @Query() query: unknown) {
     const q = parse(Period, query);
-    const from = q.from ?? today();
+    const from = q.from ?? today(t);
     const to = q.to ?? from;
     const mine = !hasPermission(t.permissions, 'reports:read');
     return this.dbs.withTenant(t.businessId, async (tx) => {
@@ -414,7 +427,7 @@ export class SalesController {
           FROM sales.customer_ledger l
           JOIN contacts.contacts c ON c.id = l.customer_id
           LEFT JOIN core.users u ON u.id = l.created_by
-          WHERE l.entry_type = 'repayment' AND l.occurred_at >= ${startOf(from)} AND l.occurred_at < ${endOf(to)}
+          WHERE l.entry_type = 'repayment' AND l.occurred_at >= ${startOf(from, t)} AND l.occurred_at < ${endOf(to, t)}
             ${mine ? sql`AND l.created_by = ${user.id}` : sql``}
           ORDER BY l.occurred_at DESC
           LIMIT 300`)
@@ -516,8 +529,9 @@ export class SalesController {
     return this.salesService.recordExpense(
       t.businessId,
       user.id,
-      { ...input, spentAt: input.spentAt ?? today() },
+      { ...input, spentAt: input.spentAt ?? today(t) },
       t.warehouseId,
+      startOf(today(t), t),
     );
   }
 
@@ -542,7 +556,7 @@ export class SalesController {
     @Param('id', ParseUUIDPipe) id: string,
     @Body() body: unknown,
   ) {
-    return this.salesService.void(t.businessId, user.id, id, parse(VoidSale, body).reason);
+    return this.salesService.void(t.businessId, user.id, id, parse(VoidSale, body).reason, startOf(today(t), t));
   }
 
   /** Retour de marchandise : stock remis, dette réduite d'abord, puis argent rendu au client. */
@@ -554,7 +568,7 @@ export class SalesController {
     @Param('id', ParseUUIDPipe) id: string,
     @Body() body: unknown,
   ) {
-    return this.salesService.returnItems(t.businessId, user.id, id, parse(ReturnItems, body), startOf(today()));
+    return this.salesService.returnItems(t.businessId, user.id, id, parse(ReturnItems, body), startOf(today(t), t));
   }
 
   /** Le vendeur demande l'annulation d'une de ses ventes (le gérant décide). */

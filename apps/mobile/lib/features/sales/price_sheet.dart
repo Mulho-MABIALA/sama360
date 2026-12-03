@@ -91,6 +91,24 @@ class _PriceSheetState extends State<_PriceSheet> {
                 textAlign: TextAlign.center,
                 style: TextStyle(fontWeight: FontWeight.w800, color: AppColors.green),
               ),
+            // Sous le prix d'achat : vente à perte
+            if (ok && l.product.cost > 0 && p < l.product.cost) ...[
+              const SizedBox(height: 10),
+              Container(
+                key: const Key('line_price_loss'),
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                decoration: BoxDecoration(
+                  color: AppColors.danger.withValues(alpha: 0.1),
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Text(
+                  'Attention : en dessous du prix d’achat (${moneyShort(l.product.cost)}). '
+                  'Vous perdez ${moneyShort(l.product.cost - p)} par unité.',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(color: AppColors.danger, fontWeight: FontWeight.w700, fontSize: 12.5),
+                ),
+              ),
+            ],
             if (!widget.manager && ok && p != l.catalogPrice) ...[
               const SizedBox(height: 10),
               Row(

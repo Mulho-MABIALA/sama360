@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:sama360/core/models.dart';
+import 'package:sama360/features/sales/receipt.dart';
 
 import 'helpers.dart';
 
@@ -51,6 +52,29 @@ void main() {
     // L'annulation n'est plus proposée ; il reste un beurre à rendre
     expect(find.byTooltip('Annuler la vente'), findsNothing);
     expect(find.byKey(const Key('sale_return')), findsOneWidget);
+  });
+
+  test('crédit remboursé : reçu « soldé », plus de reste à payer', () {
+    final paidOff = SaleDetail(
+      id: 's9',
+      number: 'VEN-2026-0050',
+      status: 'completed',
+      soldAt: DateTime(2026, 11, 10),
+      subtotal: 9000,
+      discount: 0,
+      total: 9000,
+      paid: 5000,
+      due: 4000,
+      outstanding: 0,
+      lines: demoSale.lines,
+      payments: demoSale.payments,
+      customer: demoSale.customer,
+    );
+    expect(paidOff.creditSettled, isTrue);
+    final text = receiptText(paidOff, demoBusiness);
+    expect(text, isNot(contains('Reste à payer')));
+    expect(text, contains('Crédit remboursé : soldé'));
+    expect(demoSale.outstanding, 4000);
   });
 
   test('quantité restante à rendre', () {
