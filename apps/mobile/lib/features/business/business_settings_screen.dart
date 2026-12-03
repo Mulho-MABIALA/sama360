@@ -78,6 +78,21 @@ class _BusinessSettingsScreenState extends ConsumerState<BusinessSettingsScreen>
     }
   }
 
+  Future<void> _setSupport(bool allow) async {
+    try {
+      await ref.read(repoProvider).setSupportAccess(allow);
+      ref.invalidate(currentBusinessProvider);
+      if (mounted) {
+        showInfo(
+          context,
+          allow ? 'L’équipe XIM peut regarder votre boutique pendant 24 h' : 'Accès de l’équipe XIM retiré',
+        );
+      }
+    } catch (e) {
+      if (mounted) showError(context, e);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final auth = ref.watch(authProvider).value;
@@ -284,6 +299,26 @@ class _BusinessSettingsScreenState extends ConsumerState<BusinessSettingsScreen>
                   ),
                 ],
               ),
+              if (link?.role == 'owner')
+                SettingsSection(
+                  title: 'Aide de XIM',
+                  children: [
+                    SettingsRow(
+                      key: const Key('support_row'),
+                      icon: Icons.support_agent_rounded,
+                      color: const Color(0xFF2E90FA),
+                      label: 'Autoriser l’aide de XIM',
+                      value: b.supportAllowed ? 'Autorisé jusqu’au ${dateTime(b.supportUntil!)}' : 'Non',
+                      hint: 'L’équipe XIM voit votre boutique comme vous, sans rien pouvoir modifier (24 h)',
+                      trailing: Switch(
+                        key: const Key('support_switch'),
+                        value: b.supportAllowed,
+                        onChanged: (v) => _setSupport(v),
+                      ),
+                      onTap: () => _setSupport(!b.supportAllowed),
+                    ),
+                  ],
+                ),
               if (link?.role == 'owner')
                 SettingsSection(
                   title: 'Supprimer',

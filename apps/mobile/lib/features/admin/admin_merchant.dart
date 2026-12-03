@@ -40,6 +40,22 @@ class _AdminMerchantScreenState extends ConsumerState<AdminMerchantScreen> {
     }
   }
 
+  /// Ouvre la boutique dans l'app web, en lecture seule (30 min), avec l'accord du commerçant.
+  Future<void> _supportView(AdminBusiness b) async {
+    if (!await confirmSensitive(context, ref, action: 'Voir la boutique ${b.name}')) return;
+    setState(() => _busy = true);
+    try {
+      final token = await ref.read(repoProvider).adminSupportView(b.id);
+      final url = Uri.base.resolve('/app/').replace(queryParameters: {'support': token, 'b': b.id});
+      await ref.read(adminOpenUrlProvider)(url);
+      ref.invalidate(adminBusinessProvider(b.id));
+    } catch (e) {
+      if (mounted) showError(context, e);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
   Future<void> _gift(AdminBusiness b) async {
     final r = await showDialog<(int, String?)>(
       context: context,
@@ -215,6 +231,28 @@ class _AdminMerchantScreenState extends ConsumerState<AdminMerchantScreen> {
               onRestore: () => _restore(b),
             ),
             AdminCard(
+              key: const Key('support_card'),
+              title: 'Aide au commerçant',
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Text(
+                    b.supportUntil != null
+                        ? 'Le commerçant autorise l’aide de XIM jusqu’au ${DateFormat('d MMM, HH:mm', 'fr').format(b.supportUntil!)}.'
+                        : 'Pour voir sa boutique, le propriétaire doit l’autoriser : Ma boutique → Aide de XIM.',
+                    style: TextStyle(color: AppColors.muted, fontSize: 13),
+                  ),
+                  const SizedBox(height: 10),
+                  FilledButton.tonalIcon(
+                    key: const Key('admin_support_view'),
+                    onPressed: b.supportUntil == null || _busy ? null : () => _supportView(b),
+                    icon: const Icon(Icons.visibility_rounded),
+                    label: const Text('Voir comme le commerçant'),
+                  ),
+                ],
+              ),
+            ),
+            AdminCard(
               title: 'Équipe (${d.members.length})',
               child: Column(
                 children: [
@@ -258,6 +296,10 @@ class _AdminMerchantScreenState extends ConsumerState<AdminMerchantScreen> {
                 children: [
                   if (d.referralCode != null)
                     Text('Code : ${d.referralCode}', style: const TextStyle(fontWeight: FontWeight.w700)),
+                  if (b.agent != null)
+                    Text('Apportée par ${b.agent} (commercial)', style: const TextStyle(fontWeight: FontWeight.w700)),
+                  if (b.promoCode != null)
+                    Text('Remise en attente : code ${b.promoCode}', style: TextStyle(color: AppColors.muted)),
                   if (d.referredBy != null)
                     TextButton.icon(
                       style: TextButton.styleFrom(minimumSize: const Size(0, 40), padding: EdgeInsets.zero),

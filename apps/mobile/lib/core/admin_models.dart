@@ -262,6 +262,9 @@ class AdminBusiness {
     required this.products,
     required this.customers,
     this.logoFileId,
+    this.agent,
+    this.promoCode,
+    this.supportUntil,
   });
 
   final String id, name, slug;
@@ -277,6 +280,12 @@ class AdminBusiness {
   final int members, sales30, revenue30, sales7, products, customers;
   final DateTime? lastSaleAt;
   final String? logoFileId;
+
+  /// Commercial de terrain qui a apporté la boutique, code promo en attente.
+  final String? agent, promoCode;
+
+  /// Le commerçant autorise la vue support jusqu'à cette heure.
+  final DateTime? supportUntil;
 
   factory AdminBusiness.fromJson(Map<String, dynamic> j) {
     final o = j['owner'] as Map<String, dynamic>;
@@ -303,6 +312,9 @@ class AdminBusiness {
       products: _int(s['products']),
       customers: _int(s['customers']),
       logoFileId: j['logoFileId'] as String?,
+      agent: j['agent'] as String?,
+      promoCode: j['promoCode'] as String?,
+      supportUntil: _date(j['supportUntil']),
     );
   }
 }
@@ -333,6 +345,7 @@ class AdminAction {
     'suspend' => 'Suspendue · ${details['reason'] ?? ''}',
     'unsuspend' => 'Réactivée',
     'restore' => 'Restaurée après suppression',
+    'support_view' => 'Vue support ouverte (lecture seule, 30 min)',
     _ => action,
   };
 }
@@ -578,6 +591,35 @@ enum FeedbackStatus {
   static FeedbackStatus of(String? v) => values.firstWhere((k) => k.api == v, orElse: () => fresh);
 }
 
+/// Mes suggestions (profil), avec la réponse de l'équipe XIM.
+class MyFeedback {
+  const MyFeedback({
+    required this.id,
+    required this.kind,
+    required this.message,
+    required this.status,
+    required this.createdAt,
+    this.reply,
+    this.repliedAt,
+  });
+  final String id, message;
+  final FeedbackKind kind;
+  final FeedbackStatus status;
+  final DateTime createdAt;
+  final String? reply;
+  final DateTime? repliedAt;
+
+  factory MyFeedback.fromJson(Map<String, dynamic> j) => MyFeedback(
+    id: j['id'] as String,
+    kind: FeedbackKind.of(j['kind'] as String?),
+    message: j['message'] as String,
+    status: FeedbackStatus.of(j['status'] as String?),
+    createdAt: DateTime.parse(j['createdAt'] as String).toLocal(),
+    reply: j['reply'] as String?,
+    repliedAt: j['repliedAt'] == null ? null : DateTime.parse(j['repliedAt'] as String).toLocal(),
+  );
+}
+
 /// Une suggestion reçue (back office).
 class AdminFeedback {
   const AdminFeedback({
@@ -592,7 +634,11 @@ class AdminFeedback {
     this.businessName,
     this.category,
     this.appVersion,
+    this.reply,
   });
+
+  /// Réponse de l'équipe, visible par le commerçant dans « Mes messages ».
+  final String? reply;
 
   factory AdminFeedback.fromJson(Map<String, dynamic> j) => AdminFeedback(
     id: j['id'] as String,
@@ -606,6 +652,7 @@ class AdminFeedback {
     businessName: j['businessName'] as String?,
     category: j['category'] as String?,
     appVersion: j['appVersion'] as String?,
+    reply: j['reply'] as String?,
   );
 
   final String id;
@@ -804,15 +851,20 @@ class AdminOrders {
 
   factory AdminOrders.fromJson(Map<String, dynamic> j) => AdminOrders(
     items: [for (final o in (j['items'] as List).cast<Map<String, dynamic>>()) AdminOrder.fromJson(o)],
-    counts: {
-      for (final e in ((j['counts'] as Map?) ?? const {}).entries) OrderState.of(e.key): _int(e.value),
-    },
+    counts: {for (final e in ((j['counts'] as Map?) ?? const {}).entries) OrderState.of(e.key): _int(e.value)},
     amount: _int(j['amount']),
   );
 }
 
 class TeamMember {
-  const TeamMember({required this.id, required this.phone, required this.name, required this.fixed, this.addedBy, this.addedAt});
+  const TeamMember({
+    required this.id,
+    required this.phone,
+    required this.name,
+    required this.fixed,
+    this.addedBy,
+    this.addedAt,
+  });
   final String? id;
   final String phone;
   final String? name;
@@ -927,4 +979,152 @@ class AdminFinances {
       expensesByCategory: pairs('expensesByCategory'),
     );
   }
+}
+
+/// Codes de connexion envoyés : coût estimé et fraude (back office).
+class AdminOtpStats {
+  const AdminOtpStats({
+    required this.sent,
+    required this.used,
+    required this.cost,
+    required this.usedRate,
+    required this.byDay,
+    required this.byChannel,
+    required this.byCountry,
+    required this.suspects,
+    required this.blocks,
+  });
+  final int sent, used, cost, usedRate;
+  final List<({DateTime day, int sent, int used, int cost})> byDay;
+  final Map<String, ({int sent, int used, int cost})> byChannel, byCountry;
+  final List<({String prefix, int sent, int used, int numbers})> suspects;
+  final List<({String prefix, String reason, bool auto, String? byName, DateTime? expiresAt})> blocks;
+
+  static ({int sent, int used, int cost}) _t(Object? v) {
+    final m = v as Map;
+    return (sent: _int(m['sent']), used: _int(m['used']), cost: _int(m['cost']));
+  }
+
+  factory AdminOtpStats.fromJson(Map<String, dynamic> j) {
+    final t = j['total'] as Map;
+    return AdminOtpStats(
+      sent: _int(t['sent']),
+      used: _int(t['used']),
+      cost: _int(t['cost']),
+      usedRate: _int(t['usedRate']),
+      byDay: [
+        for (final d in j['byDay'] as List)
+          (
+            day: DateTime.parse((d as Map)['day'] as String),
+            sent: _int(d['sent']),
+            used: _int(d['used']),
+            cost: _int(d['cost']),
+          ),
+      ],
+      byChannel: {for (final e in (j['byChannel'] as Map).entries) e.key as String: _t(e.value)},
+      byCountry: {for (final e in (j['byCountry'] as Map).entries) e.key as String: _t(e.value)},
+      suspects: [
+        for (final s in j['suspects'] as List)
+          (
+            prefix: (s as Map)['prefix'] as String,
+            sent: _int(s['sent']),
+            used: _int(s['used']),
+            numbers: _int(s['numbers']),
+          ),
+      ],
+      blocks: [
+        for (final b in j['blocks'] as List)
+          (
+            prefix: (b as Map)['prefix'] as String,
+            reason: b['reason'] as String? ?? '',
+            auto: b['auto'] == true,
+            byName: b['byName'] as String?,
+            expiresAt: _date(b['expiresAt']),
+          ),
+      ],
+    );
+  }
+}
+
+/// Commercial de terrain : boutiques apportées et commission.
+class SalesAgent {
+  const SalesAgent({
+    required this.id,
+    required this.name,
+    required this.code,
+    required this.perActive,
+    required this.perPro,
+    required this.active,
+    required this.signups,
+    required this.selling,
+    required this.pro,
+    required this.earned,
+    required this.paid,
+    required this.due,
+    required this.shops,
+    this.phone,
+    this.zone,
+  });
+  final String id, name, code;
+  final String? phone, zone;
+  final int perActive, perPro, signups, selling, pro, earned, paid, due;
+  final bool active;
+  final List<({String id, String name, bool sold, bool pro})> shops;
+
+  factory SalesAgent.fromJson(Map<String, dynamic> j) => SalesAgent(
+    id: j['id'] as String,
+    name: j['name'] as String,
+    code: j['code'] as String,
+    phone: j['phone'] as String?,
+    zone: j['zone'] as String?,
+    perActive: _int(j['perActive']),
+    perPro: _int(j['perPro']),
+    active: j['active'] == true,
+    signups: _int(j['signups']),
+    selling: _int(j['selling']),
+    pro: _int(j['pro']),
+    earned: _int(j['earned']),
+    paid: _int(j['paid']),
+    due: _int(j['due']),
+    shops: [
+      for (final s in (j['shops'] as List? ?? const []))
+        (id: (s as Map)['id'] as String, name: s['name'] as String, sold: s['sold'] == true, pro: s['pro'] == true),
+    ],
+  );
+}
+
+/// Code promo : jours de Pro offerts ou remise.
+class PromoCode {
+  const PromoCode({
+    required this.code,
+    required this.label,
+    required this.kind,
+    required this.active,
+    required this.uses,
+    required this.paying,
+    this.days,
+    this.percent,
+    this.maxUses,
+    this.endsAt,
+  });
+  final String code, label, kind;
+  final int? days, percent, maxUses;
+  final DateTime? endsAt;
+  final bool active;
+  final int uses, paying;
+
+  String get offer => kind == 'days' ? '$days jours de Pro offerts' : '-$percent % au prochain paiement';
+
+  factory PromoCode.fromJson(Map<String, dynamic> j) => PromoCode(
+    code: j['code'] as String,
+    label: j['label'] as String? ?? '',
+    kind: j['kind'] as String,
+    days: (j['days'] as num?)?.toInt(),
+    percent: (j['percent'] as num?)?.toInt(),
+    maxUses: (j['maxUses'] as num?)?.toInt(),
+    endsAt: _date(j['endsAt']),
+    active: j['active'] == true,
+    uses: _int(j['uses']),
+    paying: _int(j['paying']),
+  );
 }

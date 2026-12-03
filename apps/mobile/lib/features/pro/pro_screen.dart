@@ -279,6 +279,8 @@ class _ProScreenState extends ConsumerState<ProScreen> with WidgetsBindingObserv
                     style: TextStyle(color: AppColors.muted),
                   ),
                 )
+              else if (s.promo != null)
+                _PromoPay(status: s, cycle: _cycle)
               else if (s.online && s.onlineCycles.contains(_cycle)) ...[
                 if (!_paid) _onlineForm(s),
               ] else
@@ -294,6 +296,7 @@ class _ProScreenState extends ConsumerState<ProScreen> with WidgetsBindingObserv
                     style: TextStyle(color: AppColors.muted),
                   ),
                 ),
+              if (canPay && !_lifetime(s) && s.promo == null) ...[const SizedBox(height: 10), const _PromoEntry()],
               const SizedBox(height: 14),
               Glass(
                 key: const Key('open_referral'),
@@ -838,4 +841,199 @@ class _MethodChip extends StatelessWidget {
       ],
     ),
   );
+}
+
+/// « J'ai un code promo » : jours offerts tout de suite, ou remise sur le prochain paiement.
+class _PromoEntry extends ConsumerStatefulWidget {
+  const _PromoEntry();
+
+  @override
+  ConsumerState<_PromoEntry> createState() => _PromoEntryState();
+}
+
+class _PromoEntryState extends ConsumerState<_PromoEntry> {
+  final _code = TextEditingController();
+  bool _open = false;
+  bool _busy = false;
+
+  @override
+  void dispose() {
+    _code.dispose();
+    super.dispose();
+  }
+
+  Future<void> _apply() async {
+    final code = _code.text.trim().toUpperCase();
+    if (code.length < 3) return;
+    setState(() => _busy = true);
+    try {
+      final r = await ref.read(repoProvider).redeemPromo(code);
+      ref.invalidate(subscriptionProvider);
+      ref.invalidate(currentBusinessProvider);
+      if (!mounted) return;
+      showInfo(
+        context,
+        r.kind == 'days'
+            ? '${r.days} jours de Pro offerts. Merci !'
+            : 'Remise de ${r.percent} % sur votre prochain paiement',
+      );
+      setState(() => _open = false);
+    } catch (e) {
+      if (mounted) showError(context, e);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (!_open) {
+      return Center(
+        child: TextButton.icon(
+          key: const Key('promo_open'),
+          onPressed: () => setState(() => _open = true),
+          icon: const Icon(Icons.local_offer_rounded, size: 18),
+          label: const Text('J’ai un code promo'),
+        ),
+      );
+    }
+    return Glass(
+      key: const Key('promo_card'),
+      radius: 20,
+      padding: const EdgeInsets.fromLTRB(14, 8, 8, 8),
+      child: Row(
+        children: [
+          Expanded(
+            child: TextField(
+              key: const Key('promo_code'),
+              controller: _code,
+              autofocus: true,
+              textCapitalization: TextCapitalization.characters,
+              onSubmitted: (_) => _apply(),
+              decoration: const InputDecoration(labelText: 'Code promo', hintText: 'ex. TABASKI30'),
+            ),
+          ),
+          const SizedBox(width: 8),
+          SizedBox(
+            width: 110,
+            child: FilledButton(
+              key: const Key('promo_apply'),
+              onPressed: _busy ? null : _apply,
+              child: Text(_busy ? '…' : 'Valider'),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Remise d'un code promo : payée par Wave / Orange Money, vérifiée par l'équipe XIM.
+class _PromoPay extends ConsumerStatefulWidget {
+  const _PromoPay({required this.status, required this.cycle});
+  final ProStatus status;
+  final String cycle;
+
+  @override
+  ConsumerState<_PromoPay> createState() => _PromoPayState();
+}
+
+class _PromoPayState extends ConsumerState<_PromoPay> {
+  final _ref = TextEditingController();
+  PayMethod? _method;
+  bool _busy = false;
+
+  @override
+  void dispose() {
+    _ref.dispose();
+    super.dispose();
+  }
+
+  Future<void> _send() async {
+    final method = _method ?? widget.status.methods.firstOrNull;
+    if (method == null || _ref.text.trim().length < 4) {
+      showInfo(context, 'Entrez la référence de la transaction (reçue par SMS)');
+      return;
+    }
+    setState(() => _busy = true);
+    try {
+      await ref.read(repoProvider).requestProPayment(cycle: widget.cycle, method: method, reference: _ref.text.trim());
+      ref.invalidate(subscriptionProvider);
+      if (mounted) showInfo(context, 'Paiement envoyé : l’équipe XIM le vérifie, en général dans l’heure');
+    } catch (e) {
+      if (mounted) showError(context, e);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final s = widget.status;
+    final promo = s.promo!;
+    return Glass(
+      key: const Key('promo_pay_card'),
+      radius: 22,
+      padding: const EdgeInsets.all(16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              const Icon(Icons.local_offer_rounded, color: Color(0xFFDB2777)),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  'Code ${promo.code} : -${promo.percent} %',
+                  style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 16),
+                ),
+              ),
+            ],
+          ),
+          if (promo.label.isNotEmpty) Text(promo.label, style: TextStyle(color: AppColors.muted)),
+          const SizedBox(height: 10),
+          Text.rich(
+            TextSpan(
+              children: [
+                const TextSpan(text: 'À payer : '),
+                TextSpan(
+                  text: moneyShort(s.priceOf(widget.cycle)),
+                  style: const TextStyle(fontWeight: FontWeight.w900),
+                ),
+              ],
+            ),
+            key: const Key('promo_amount'),
+          ),
+          if (s.payTo != null) ...[
+            const SizedBox(height: 6),
+            Text('Envoyez le montant : ${s.payTo}', style: TextStyle(color: AppColors.muted)),
+          ],
+          const SizedBox(height: 10),
+          Wrap(
+            spacing: 6,
+            runSpacing: 6,
+            children: [
+              for (final m in s.methods)
+                ChoiceChip(
+                  label: Text(m.label),
+                  selected: (_method ?? s.methods.firstOrNull) == m,
+                  onSelected: (_) => setState(() => _method = m),
+                ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          TextField(
+            key: const Key('promo_reference'),
+            controller: _ref,
+            decoration: const InputDecoration(
+              labelText: 'Référence de la transaction',
+              hintText: 'Reçue par SMS après le paiement',
+            ),
+          ),
+          const SizedBox(height: 12),
+          BusyButton(key: const Key('promo_paid'), label: 'J’ai payé', busy: _busy, accent: true, onPressed: _send),
+        ],
+      ),
+    );
+  }
 }

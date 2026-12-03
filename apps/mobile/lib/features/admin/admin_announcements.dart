@@ -6,9 +6,21 @@ import '../../core/format.dart';
 import '../../core/glass.dart';
 import '../../core/providers.dart';
 import '../../core/theme.dart';
+import '../../core/trades.dart';
 import '../../core/widgets.dart';
 import '../auth/pin_screen.dart' show confirmSensitive;
 import 'admin_widgets.dart';
+
+typedef _Target = ({String? country, String? plan, String? category, int? inactiveDays});
+
+/// Nombre de boutiques touchées par une annonce ciblée.
+final _audienceProvider = FutureProvider.autoDispose.family<int, _Target>(
+  (ref, t) => ref
+      .watch(repoProvider)
+      .adminAudience(country: t.country, plan: t.plan, category: t.category, inactiveDays: t.inactiveDays),
+);
+
+const _plans = {'trial': 'En essai', 'active': 'Pro', 'expired': 'Pro terminé', 'free': 'Gratuit'};
 
 /// Back office : annonces envoyées dans les notifications de toutes les boutiques (ou d'un pays).
 class AdminAnnouncementsScreen extends ConsumerStatefulWidget {
@@ -22,15 +34,23 @@ class _AdminAnnouncementsScreenState extends ConsumerState<AdminAnnouncementsScr
   final _title = TextEditingController();
   final _body = TextEditingController();
   Country? _country;
+  String? _plan;
+  String? _category;
+  int? _inactive;
   bool _busy = false;
 
+  _Target get _target => (country: _country?.code, plan: _plan, category: _category, inactiveDays: _inactive);
+
   Future<void> _send() async {
-    final where = _country == null ? 'toutes les boutiques' : 'les boutiques du ${_country!.name}';
+    final n = ref.read(_audienceProvider(_target)).value;
+    final where = n == null ? 'les boutiques choisies' : '$n boutique${n > 1 ? 's' : ''}';
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
         title: const Text('Envoyer l’annonce ?'),
-        content: Text('« ${_title.text.trim()} » sera envoyée à $where, dans leurs notifications et sur leur téléphone.'),
+        content: Text(
+          '« ${_title.text.trim()} » sera envoyée à $where, dans leurs notifications et sur leur téléphone.',
+        ),
         actions: dialogActions([
           CancelButton(onPressed: () => Navigator.pop(ctx, false)),
           ConfirmButton(label: 'Envoyer', onPressed: () => Navigator.pop(ctx, true)),
@@ -41,7 +61,16 @@ class _AdminAnnouncementsScreenState extends ConsumerState<AdminAnnouncementsScr
     if (!await confirmSensitive(context, ref, action: 'Envoyer une annonce')) return;
     setState(() => _busy = true);
     try {
-      final n = await ref.read(repoProvider).adminAnnounce(_title.text.trim(), _body.text.trim(), country: _country?.code);
+      final n = await ref
+          .read(repoProvider)
+          .adminAnnounce(
+            _title.text.trim(),
+            _body.text.trim(),
+            country: _country?.code,
+            plan: _plan,
+            category: _category,
+            inactiveDays: _inactive,
+          );
       _title.clear();
       _body.clear();
       ref.invalidate(adminAnnouncementsProvider);
@@ -81,15 +110,92 @@ class _AdminAnnouncementsScreenState extends ConsumerState<AdminAnnouncementsScr
             decoration: const InputDecoration(labelText: 'Message'),
           ),
           const SizedBox(height: 6),
-          Text('Destinataires', style: TextStyle(color: AppColors.muted, fontSize: 12.5, fontWeight: FontWeight.w700)),
+          Text(
+            'Destinataires',
+            style: TextStyle(color: AppColors.muted, fontSize: 12.5, fontWeight: FontWeight.w700),
+          ),
           const SizedBox(height: 6),
           Wrap(
             spacing: 6,
             runSpacing: 6,
             children: [
-              Pill(key: const Key('ann_all'), label: 'Tous les pays', selected: _country == null, onTap: () => setState(() => _country = null)),
+              Pill(
+                key: const Key('ann_all'),
+                label: 'Tous les pays',
+                selected: _country == null,
+                onTap: () => setState(() => _country = null),
+              ),
               for (final c in Country.values)
-                Pill(key: Key('ann_${c.code}'), label: c.name, selected: _country == c, onTap: () => setState(() => _country = c)),
+                Pill(
+                  key: Key('ann_${c.code}'),
+                  label: c.name,
+                  selected: _country == c,
+                  onTap: () => setState(() => _country = c),
+                ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Wrap(
+            spacing: 6,
+            runSpacing: 6,
+            children: [
+              Pill(
+                key: const Key('ann_plan_all'),
+                label: 'Toutes formules',
+                selected: _plan == null,
+                onTap: () => setState(() => _plan = null),
+              ),
+              for (final p in _plans.entries)
+                Pill(
+                  key: Key('ann_plan_${p.key}'),
+                  label: p.value,
+                  selected: _plan == p.key,
+                  onTap: () => setState(() => _plan = p.key),
+                ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Wrap(
+            spacing: 6,
+            runSpacing: 6,
+            children: [
+              Pill(
+                key: const Key('ann_active_all'),
+                label: 'Actives ou non',
+                selected: _inactive == null,
+                onTap: () => setState(() => _inactive = null),
+              ),
+              for (final d in const [7, 14, 30])
+                Pill(
+                  key: Key('ann_inactive_$d'),
+                  label: 'Sans vente depuis $d j',
+                  selected: _inactive == d,
+                  onTap: () => setState(() => _inactive = d),
+                ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          DropdownButtonFormField<String?>(
+            key: const Key('ann_category'),
+            initialValue: _category,
+            decoration: const InputDecoration(labelText: 'Métier'),
+            items: [
+              const DropdownMenuItem(value: null, child: Text('Tous les métiers')),
+              for (final t in tradeLabels.entries) DropdownMenuItem(value: t.key, child: Text(t.value)),
+            ],
+            onChanged: (v) => setState(() => _category = v),
+          ),
+          const SizedBox(height: 8),
+          Row(
+            key: const Key('ann_audience'),
+            children: [
+              Icon(Icons.groups_rounded, size: 18, color: AppColors.muted),
+              const SizedBox(width: 6),
+              Text(switch (ref.watch(_audienceProvider(_target))) {
+                AsyncData(:final value) => '$value boutique${value > 1 ? 's' : ''} recevront l’annonce',
+                AsyncError() => 'Nombre de boutiques indisponible',
+                _ => 'Calcul des destinataires…',
+              }, style: TextStyle(color: AppColors.muted, fontWeight: FontWeight.w700)),
             ],
           ),
           const SizedBox(height: 14),
@@ -108,7 +214,8 @@ class _AdminAnnouncementsScreenState extends ConsumerState<AdminAnnouncementsScr
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(_title.text.trim(), style: const TextStyle(fontWeight: FontWeight.w800)),
-                        if (_body.text.trim().isNotEmpty) Text(_body.text.trim(), style: TextStyle(color: AppColors.muted)),
+                        if (_body.text.trim().isNotEmpty)
+                          Text(_body.text.trim(), style: TextStyle(color: AppColors.muted)),
                       ],
                     ),
                   ),

@@ -2,12 +2,16 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/admin_models.dart';
+import '../../core/format.dart';
 import '../../core/glass.dart';
 import '../../core/providers.dart';
 import '../../core/theme.dart';
 import '../../core/widgets.dart';
 import '../auth/auth_controller.dart';
 import 'profile_screen.dart' show appVersion;
+
+/// Mes suggestions et les réponses de l'équipe XIM.
+final myFeedbackProvider = FutureProvider.autoDispose<List<MyFeedback>>((ref) => ref.read(repoProvider).myFeedback());
 
 /// Profil → Suggestions : une idée, un problème… L'équipe XIM les lit dans son back office.
 class FeedbackScreen extends ConsumerStatefulWidget {
@@ -40,6 +44,7 @@ class _FeedbackScreenState extends ConsumerState<FeedbackScreen> {
       await ref
           .read(repoProvider)
           .sendFeedback(_kind, text, businessId: ref.read(authProvider).value?.business?.id, appVersion: appVersion);
+      ref.invalidate(myFeedbackProvider);
       if (mounted) setState(() => _sent = true);
     } catch (e) {
       if (mounted) showError(context, e);
@@ -132,6 +137,76 @@ class _FeedbackScreenState extends ConsumerState<FeedbackScreen> {
       ),
       const SizedBox(height: 16),
       BusyButton(key: const Key('fb_send'), label: 'Envoyer', busy: _busy, accent: true, onPressed: _send),
+      ...switch (ref.watch(myFeedbackProvider).value) {
+        null || [] => const <Widget>[],
+        final mine => [
+          const SizedBox(height: 26),
+          Text(
+            'Mes messages',
+            style: TextStyle(fontWeight: FontWeight.w900, fontSize: 16, color: AppColors.ink),
+          ),
+          const SizedBox(height: 8),
+          for (final f in mine) _Mine(f),
+        ],
+      },
     ],
+  );
+}
+
+/// Un de mes messages et, dessous, la réponse de l'équipe XIM.
+class _Mine extends StatelessWidget {
+  const _Mine(this.f);
+  final MyFeedback f;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(bottom: 10),
+    child: Glass(
+      key: Key('mine_${f.id}'),
+      radius: 18,
+      padding: const EdgeInsets.all(14),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(f.kind.icon, size: 16, color: AppColors.muted),
+              const SizedBox(width: 6),
+              Text(dateTime(f.createdAt), style: TextStyle(color: AppColors.muted, fontSize: 12)),
+              const Spacer(),
+              Text(
+                f.reply != null ? 'Répondu' : (f.status == FeedbackStatus.fresh ? 'Envoyé' : 'Lu par l’équipe'),
+                style: TextStyle(
+                  color: f.reply != null ? AppColors.green : AppColors.muted,
+                  fontSize: 12,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          Text(f.message),
+          if (f.reply != null) ...[
+            const SizedBox(height: 10),
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(color: AppColors.greenSoft, borderRadius: BorderRadius.circular(14)),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Réponse de l’équipe XIM',
+                    style: TextStyle(color: AppColors.green, fontWeight: FontWeight.w900, fontSize: 12.5),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(f.reply!, key: Key('reply_${f.id}')),
+                ],
+              ),
+            ),
+          ],
+        ],
+      ),
+    ),
   );
 }

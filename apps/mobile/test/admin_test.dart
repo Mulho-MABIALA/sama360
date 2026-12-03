@@ -10,62 +10,69 @@ import 'package:sama360/features/admin/admin_widgets.dart';
 import 'package:sama360/features/team/team_screen.dart' show openUrlProvider;
 import 'helpers.dart';
 
-AdminBusinessDetail detailOf(AdminBusiness b, {String? suspendedReason, String status = 'active'}) =>
-    AdminBusinessDetail.fromJson({
-      'id': b.id,
-      'name': b.name,
-      'slug': b.slug,
-      'country': b.country.code,
-      'createdAt': '2026-10-02T09:00:00Z',
-      'status': status,
-      'owner': {'id': 'u', 'name': b.ownerName, 'phone': b.ownerPhone},
-      'plan': {'state': b.plan.name, 'endsAt': '2026-12-20T00:00:00Z', 'daysLeft': 27},
-      'everPaid': b.everPaid,
-      'stats': {
-        'sales30': b.sales30,
-        'revenue30': b.revenue30,
-        'sales7': b.sales7,
-        'lastSaleAt': b.lastSaleAt?.toUtc().toIso8601String(),
-        'products': 35,
-        'customers': 18,
-      },
-      'currency': 'XOF',
-      'suspendedReason': suspendedReason,
-      'referralCode': 'AWA7K2',
-      'referrals': [
-        {'id': 'b2', 'name': 'Chez Maman Mav', 'createdAt': '2026-11-01T09:00:00Z'},
-      ],
-      'members': [
-        {'name': b.ownerName, 'phone': b.ownerPhone, 'role': 'Propriétaire', 'roleKey': 'owner'},
-        {'name': 'Fatou', 'phone': '+221770000002', 'role': 'Caissier', 'roleKey': 'cashier'},
-      ],
-      'locations': [
-        {'name': 'Boutique principale', 'main': true},
-        {'name': 'Dépôt Pikine', 'main': false},
-      ],
-      'payments': [
-        {
-          'id': 'p1',
-          'source': 'online',
-          'businessId': b.id,
-          'businessName': b.name,
-          'cycle': 'monthly',
-          'amount': 5000,
-          'method': 'chariow',
-          'status': 'paid',
-          'createdAt': '2026-11-02T09:00:00Z',
-          'settledAt': '2026-11-02T09:01:00Z',
-        },
-      ],
-      'actions': [
-        {
-          'action': 'gift',
-          'details': {'days': 15, 'reason': 'Panne réseau'},
-          'at': '2026-11-10T12:00:00Z',
-          'by': 'Mulho',
-        },
-      ],
-    });
+AdminBusinessDetail detailOf(
+  AdminBusiness b, {
+  String? suspendedReason,
+  String status = 'active',
+  String? supportUntil,
+  String? agent,
+}) => AdminBusinessDetail.fromJson({
+  'supportUntil': supportUntil,
+  'agent': agent,
+  'id': b.id,
+  'name': b.name,
+  'slug': b.slug,
+  'country': b.country.code,
+  'createdAt': '2026-10-02T09:00:00Z',
+  'status': status,
+  'owner': {'id': 'u', 'name': b.ownerName, 'phone': b.ownerPhone},
+  'plan': {'state': b.plan.name, 'endsAt': '2026-12-20T00:00:00Z', 'daysLeft': 27},
+  'everPaid': b.everPaid,
+  'stats': {
+    'sales30': b.sales30,
+    'revenue30': b.revenue30,
+    'sales7': b.sales7,
+    'lastSaleAt': b.lastSaleAt?.toUtc().toIso8601String(),
+    'products': 35,
+    'customers': 18,
+  },
+  'currency': 'XOF',
+  'suspendedReason': suspendedReason,
+  'referralCode': 'AWA7K2',
+  'referrals': [
+    {'id': 'b2', 'name': 'Chez Maman Mav', 'createdAt': '2026-11-01T09:00:00Z'},
+  ],
+  'members': [
+    {'name': b.ownerName, 'phone': b.ownerPhone, 'role': 'Propriétaire', 'roleKey': 'owner'},
+    {'name': 'Fatou', 'phone': '+221770000002', 'role': 'Caissier', 'roleKey': 'cashier'},
+  ],
+  'locations': [
+    {'name': 'Boutique principale', 'main': true},
+    {'name': 'Dépôt Pikine', 'main': false},
+  ],
+  'payments': [
+    {
+      'id': 'p1',
+      'source': 'online',
+      'businessId': b.id,
+      'businessName': b.name,
+      'cycle': 'monthly',
+      'amount': 5000,
+      'method': 'chariow',
+      'status': 'paid',
+      'createdAt': '2026-11-02T09:00:00Z',
+      'settledAt': '2026-11-02T09:01:00Z',
+    },
+  ],
+  'actions': [
+    {
+      'action': 'gift',
+      'details': {'days': 15, 'reason': 'Panne réseau'},
+      'at': '2026-11-10T12:00:00Z',
+      'by': 'Mulho',
+    },
+  ],
+});
 
 FakeRepo adminRepo() {
   final awa = fakeAdminBusiness('b1', 'Boutique Awa', plan: 'active', revenue30: 2450000);
@@ -327,7 +334,10 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('GESTION'), findsOneWidget);
     expect(find.textContaining('Nouvelle boutique', findRichText: true), findsOneWidget);
-    expect(find.text('Aujourd’hui').evaluate().isNotEmpty || find.textContaining('novembre').evaluate().isNotEmpty, isTrue);
+    expect(
+      find.text('Aujourd’hui').evaluate().isNotEmpty || find.textContaining('novembre').evaluate().isNotEmpty,
+      isTrue,
+    );
     await tester.tap(find.byKey(const Key('act_payment')));
     await tester.pumpAndSettle();
     expect(find.textContaining('Nouvelle boutique', findRichText: true), findsNothing);
@@ -389,6 +399,8 @@ void main() {
     await tester.enterText(find.byKey(const Key('ann_body')), 'Vos reçus montrent votre boutique en ligne.');
     await tester.tap(find.byKey(const Key('ann_SN')));
     await tester.pumpAndSettle();
+    await tester.ensureVisible(find.byKey(const Key('ann_send')));
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('ann_send')));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Envoyer').last);
@@ -428,6 +440,135 @@ void main() {
     await tester.pumpAndSettle();
     expect(repo.exported, ['businesses']);
     expect(saved.single, startsWith('xim-commercants-'));
+  });
+
+  testWidgets('croissance : codes de connexion, commerciaux, codes promo', (tester) async {
+    desktopSize(tester);
+    final repo = adminRepo();
+    final (c, _) = await pumpAdmin(tester, repo: repo, location: '/admin/otp');
+    // Coût et fraude
+    expect(find.text('Codes de connexion'), findsWidgets);
+    expect(find.text('420'), findsOneWidget);
+    expect(find.text('71 %'), findsOneWidget);
+    expect(find.text('+2346123…'), findsOneWidget);
+    expect(find.text('Autres pays'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('block_+2346123')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Bloquer').last);
+    await tester.pumpAndSettle();
+    expect(repo.blockedPrefixes, ['+2346123']);
+    await tester.tap(find.byKey(const Key('unblock_+2217644')));
+    await tester.pumpAndSettle();
+    expect(repo.unblockedPrefixes, ['+2217644']);
+
+    // Commerciaux : commission due, versement, nouveau commercial
+    c.read(adminRouterProvider).go('/admin/agents');
+    await tester.pumpAndSettle();
+    expect(find.text('NDEY123'), findsOneWidget);
+    expect(find.text('Quincaillerie Sandaga'), findsOneWidget);
+    expect(find.text('Reste à verser'), findsOneWidget);
+    await tester.tap(find.byTooltip('Actions'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Enregistrer un versement'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Enregistrer').last);
+    await tester.pumpAndSettle();
+    expect(repo.agentPayouts, [('ag1', 4000)]);
+    await tester.tap(find.byKey(const Key('agent_add')));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const Key('agent_name')), 'Modou Sarr');
+    await tester.tap(find.text('Enregistrer').last);
+    await tester.pumpAndSettle();
+    expect(repo.savedAgents, ['Modou Sarr']);
+    expect(find.textContaining('MODO456'), findsOneWidget);
+
+    // Codes promo : liste et création d'une remise
+    c.read(adminRouterProvider).go('/admin/promos');
+    await tester.pumpAndSettle();
+    expect(find.text('TABASKI30 · 30 jours de Pro offerts'), findsOneWidget);
+    expect(find.textContaining('41 / 200 utilisations'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('promo_add')));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const Key('promo_new_code')), 'rentree');
+    await tester.enterText(find.byKey(const Key('promo_new_label')), 'Rentrée scolaire');
+    await tester.tap(find.byKey(const Key('promo_kind_discount')));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const Key('promo_new_max')), '100');
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Créer'));
+    await tester.pumpAndSettle();
+    expect(repo.createdPromos, [('RENTREE', 'discount', 20, 100)]);
+  });
+
+  testWidgets('répondre à une suggestion, annonce ciblée, voir comme le commerçant', (tester) async {
+    desktopSize(tester);
+    final awa = fakeAdminBusiness('b1', 'Boutique Awa', plan: 'active', revenue30: 2450000);
+    final repo = adminRepo()
+      ..adminDetails['b1'] = detailOf(awa, supportUntil: '2026-12-31T18:00:00Z', agent: 'Ndèye Fall')
+      ..feedbackInbox.add(
+        AdminFeedback(
+          id: 'f1',
+          kind: FeedbackKind.idea,
+          message: 'Vendre au kilo',
+          status: FeedbackStatus.fresh,
+          createdAt: DateTime(2026, 12, 1, 10),
+          userPhone: '+221771234567',
+          userName: 'Awa',
+          businessId: 'b1',
+          businessName: 'Boutique Awa',
+        ),
+      );
+    final opened = <Uri>[];
+    final (c, _) = await pumpAdmin(
+      tester,
+      repo: repo,
+      location: '/admin/feedback',
+      overrides: [
+        openUrlProvider.overrideWithValue((uri) async {
+          opened.add(uri);
+          return true;
+        }),
+      ],
+    );
+    await tester.tap(find.byKey(const Key('fb_reply_f1')));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const Key('fb_reply_text')), 'Merci, c’est prévu en janvier !');
+    await tester.tap(find.text('Envoyer').last);
+    await tester.pumpAndSettle();
+    expect(repo.feedbackReplies, [('f1', 'Merci, c’est prévu en janvier !')]);
+    expect(find.text('Réponse envoyée au commerçant'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 6)); // le message se referme
+    await tester.pumpAndSettle();
+
+    // Annonce aux boutiques qui ne vendent plus
+    c.read(adminRouterProvider).go('/admin/announcements');
+    await tester.pumpAndSettle();
+    expect(find.text('40 boutiques recevront l’annonce'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('ann_inactive_7')));
+    await tester.pumpAndSettle();
+    expect(find.text('3 boutiques recevront l’annonce'), findsOneWidget);
+    await tester.enterText(find.byKey(const Key('ann_title')), 'On vous attend');
+    await tester.enterText(find.byKey(const Key('ann_body')), 'Revenez vendre avec XIM');
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.byKey(const Key('ann_send')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('ann_send')));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('3 boutiques'), findsWidgets);
+    await tester.tap(find.text('Envoyer').last);
+    await tester.pumpAndSettle();
+    expect(repo.announcedTargets.single.inactiveDays, 7);
+
+    // Vue support : la boutique a donné son accord
+    c.read(adminRouterProvider).go('/admin/merchants/b1');
+    await tester.pumpAndSettle();
+    expect(find.text('Apportée par Ndèye Fall (commercial)'), findsOneWidget);
+    await tester.ensureVisible(find.byKey(const Key('admin_support_view')));
+    await tester.tap(find.byKey(const Key('admin_support_view')));
+    await tester.pumpAndSettle();
+    expect(repo.supportViews, ['b1']);
+    expect(opened.single.path, '/app/');
+    expect(opened.single.queryParameters, {'support': 'jeton-support-lecture-seule-0123456789', 'b': 'b1'});
   });
 
   testWidgets('back office sur téléphone : « Plus » ouvre les autres rubriques', (tester) async {

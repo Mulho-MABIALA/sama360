@@ -21,6 +21,7 @@ import 'features/admin/admin_finances.dart';
 import 'features/admin/admin_orders.dart';
 import 'features/admin/admin_team.dart';
 import 'features/admin/admin_feedback.dart';
+import 'features/admin/admin_growth.dart';
 import 'features/admin/admin_system.dart';
 import 'features/admin/admin_users.dart';
 import 'features/admin/admin_dashboard.dart';
@@ -116,6 +117,9 @@ final adminRouterProvider = Provider<GoRouter>((ref) {
       GoRoute(path: '/admin/orders', builder: (_, _) => const AdminOrdersScreen()),
       GoRoute(path: '/admin/announcements', builder: (_, _) => const AdminAnnouncementsScreen()),
       GoRoute(path: '/admin/team', builder: (_, _) => const AdminTeamScreen()),
+      GoRoute(path: '/admin/otp', builder: (_, _) => const AdminOtpScreen()),
+      GoRoute(path: '/admin/agents', builder: (_, _) => const AdminAgentsScreen()),
+      GoRoute(path: '/admin/promos', builder: (_, _) => const AdminPromosScreen()),
     ],
   );
 });

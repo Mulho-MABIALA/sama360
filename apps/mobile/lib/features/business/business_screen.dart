@@ -296,9 +296,9 @@ class _BusinessScreenState extends ConsumerState<BusinessScreen> {
                   controller: _referral,
                   textCapitalization: TextCapitalization.characters,
                   decoration: const InputDecoration(
-                    labelText: 'Code de parrainage',
+                    labelText: 'Code (parrainage, promo ou commercial XIM)',
                     hintText: 'ex. AWA7K2',
-                    helperText: 'Facultatif : le code du commerçant qui vous a invité.',
+                    helperText: 'Facultatif : le code qu’on vous a donné (commerçant, promo, agent XIM).',
                   ),
                 )
               else
@@ -308,7 +308,7 @@ class _BusinessScreenState extends ConsumerState<BusinessScreen> {
                     key: const Key('show_referral'),
                     onPressed: () => setState(() => _showReferral = true),
                     icon: const Icon(Icons.card_giftcard_rounded, size: 18),
-                    label: const Text('J’ai un code de parrainage'),
+                    label: const Text('J’ai un code (parrainage, promo…)'),
                   ),
                 ),
               const SizedBox(height: 20),

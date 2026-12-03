@@ -409,7 +409,11 @@ class FakeRepo extends SamaRepository {
     permissions: demoBusiness.permissions,
     modules: shopOpen ? [...demoBusiness.modules, 'shop'] : demoBusiness.modules,
     shopOpen: shopOpen,
+    supportUntil: supportUntil,
   );
+
+  /// Accès de l'équipe XIM (vue support) autorisé jusqu'à…
+  DateTime? supportUntil;
 
   /// Boutique en ligne ouverte (QR code sur les reçus).
   bool shopOpen = false;
@@ -682,10 +686,160 @@ class FakeRepo extends SamaRepository {
   final announced = <(String, String, String?)>[];
   @override
   Future<List<AdminAnnouncement>> adminAnnouncements() async => announcements;
+  final announcedTargets = <({String? plan, String? category, int? inactiveDays})>[];
   @override
-  Future<int> adminAnnounce(String title, String body, {String? country}) async {
+  Future<int> adminAnnounce(
+    String title,
+    String body, {
+    String? country,
+    String? plan,
+    String? category,
+    int? inactiveDays,
+  }) async {
     announced.add((title, body, country));
+    announcedTargets.add((plan: plan, category: category, inactiveDays: inactiveDays));
     return 6;
+  }
+
+  @override
+  Future<int> adminAudience({String? country, String? plan, String? category, int? inactiveDays}) async =>
+      inactiveDays != null ? 3 : (country != null ? 12 : 40);
+
+  // ── Croissance et sécurité (back office)
+  AdminOtpStats otpStats = AdminOtpStats.fromJson({
+    'total': {'sent': 420, 'used': 300, 'cost': 28350, 'usedRate': 71},
+    'byDay': [
+      {'day': '2026-12-01', 'sent': 200, 'used': 150, 'cost': 14000},
+      {'day': '2026-12-02', 'sent': 220, 'used': 150, 'cost': 14350},
+    ],
+    'byChannel': {
+      'sms': {'sent': 300, 'used': 200, 'cost': 22500},
+      'whatsapp': {'sent': 120, 'used': 100, 'cost': 5400},
+    },
+    'byCountry': {
+      'SN': {'sent': 380, 'used': 290, 'cost': 25000},
+      'autre': {'sent': 40, 'used': 0, 'cost': 3000},
+    },
+    'suspects': [
+      {'prefix': '+2346123', 'sent': 38, 'used': 0, 'numbers': 35},
+    ],
+    'blocks': [
+      {
+        'prefix': '+2217644',
+        'reason': 'Automatique : 15 codes en 1 h',
+        'auto': true,
+        'expiresAt': '2026-12-04T10:00:00Z',
+      },
+    ],
+  });
+  final blockedPrefixes = <String>[];
+  final unblockedPrefixes = <String>[];
+  @override
+  Future<AdminOtpStats> adminOtp({int days = 30}) async => otpStats;
+  @override
+  Future<void> adminBlockPrefix(String prefix, String reason) async => blockedPrefixes.add(prefix);
+  @override
+  Future<void> adminUnblockPrefix(String prefix) async => unblockedPrefixes.add(prefix);
+
+  final agentList = <SalesAgent>[
+    SalesAgent.fromJson({
+      'id': 'ag1',
+      'name': 'Ndèye Fall',
+      'code': 'NDEY123',
+      'zone': 'Sandaga',
+      'perActive': 1000,
+      'perPro': 2000,
+      'active': true,
+      'signups': 12,
+      'selling': 8,
+      'pro': 3,
+      'earned': 14000,
+      'paid': 10000,
+      'due': 4000,
+      'shops': [
+        {'id': 'b1', 'name': 'Quincaillerie Sandaga', 'sold': true, 'pro': true},
+      ],
+    }),
+  ];
+  final savedAgents = <String>[];
+  final agentPayouts = <(String, int)>[];
+  @override
+  Future<List<SalesAgent>> adminAgents() async => agentList;
+  @override
+  Future<String> adminSaveAgent({
+    String? id,
+    required String name,
+    String? phone,
+    String? zone,
+    required int perActive,
+    required int perPro,
+  }) async {
+    savedAgents.add(name);
+    return 'MODO456';
+  }
+
+  @override
+  Future<void> adminAgentActive(String id, bool active) async {}
+  @override
+  Future<void> adminPayAgent(String id, int amount, {String? note}) async => agentPayouts.add((id, amount));
+
+  final promoList = <PromoCode>[
+    PromoCode.fromJson({
+      'code': 'TABASKI30',
+      'label': 'Offre Tabaski',
+      'kind': 'days',
+      'days': 30,
+      'maxUses': 200,
+      'active': true,
+      'uses': 41,
+      'paying': 9,
+    }),
+  ];
+  final createdPromos = <(String, String, int?, int?)>[];
+  @override
+  Future<List<PromoCode>> adminPromos() async => promoList;
+  @override
+  Future<void> adminAddPromo({
+    required String code,
+    required String label,
+    required String kind,
+    int? days,
+    int? percent,
+    int? maxUses,
+    DateTime? endsAt,
+  }) async => createdPromos.add((code, kind, days ?? percent, maxUses));
+  @override
+  Future<void> adminPromoActive(String code, bool active) async {}
+
+  final feedbackReplies = <(String, String)>[];
+  @override
+  Future<void> adminReplyFeedback(String id, String reply) async => feedbackReplies.add((id, reply));
+
+  final supportViews = <String>[];
+  @override
+  Future<String> adminSupportView(String businessId) async {
+    supportViews.add(businessId);
+    return 'jeton-support-lecture-seule-0123456789';
+  }
+
+  // ── Côté commerçant
+  final myFeedbackList = <MyFeedback>[];
+  @override
+  Future<List<MyFeedback>> myFeedback() async => myFeedbackList;
+
+  final supportAccess = <bool>[];
+  @override
+  Future<void> setSupportAccess(bool allow) async {
+    supportAccess.add(allow);
+    supportUntil = allow ? DateTime.now().add(const Duration(hours: 24)) : null;
+  }
+
+  final redeemed = <String>[];
+  @override
+  Future<({String kind, int? days, int? percent, String label})> redeemPromo(String code) async {
+    redeemed.add(code);
+    if (code == 'MOITIE') return (kind: 'discount', days: null, percent: 50, label: 'Moitié prix');
+    return (kind: 'days', days: 30, percent: null, label: 'Tabaski');
   }
 
   @override

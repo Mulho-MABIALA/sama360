@@ -257,13 +257,108 @@ class SamaRepository {
   ];
 
   /// Envoie une annonce ; renvoie le nombre de boutiques qui l'ont reçue.
-  Future<int> adminAnnounce(String title, String body, {String? country}) async {
+  Future<int> adminAnnounce(
+    String title,
+    String body, {
+    String? country,
+    String? plan,
+    String? category,
+    int? inactiveDays,
+  }) async {
     final j = await api.post<Map<String, dynamic>>(
       '/v1/admin/announcements',
-      data: {'title': title, 'body': body, 'country': ?country},
+      data: {
+        'title': title,
+        'body': body,
+        'country': ?country,
+        'plan': ?plan,
+        'category': ?category,
+        'inactiveDays': ?inactiveDays,
+      },
     );
     return (j['recipients'] as num).toInt();
   }
+
+  // ── Croissance et sécurité (back office)
+  Future<AdminOtpStats> adminOtp({int days = 30}) async =>
+      AdminOtpStats.fromJson(await api.get<Map<String, dynamic>>('/v1/admin/otp', query: {'days': days}));
+
+  Future<void> adminBlockPrefix(String prefix, String reason) =>
+      api.post<void>('/v1/admin/otp/blocks', data: {'prefix': prefix, 'reason': reason});
+
+  Future<void> adminUnblockPrefix(String prefix) =>
+      api.delete<void>('/v1/admin/otp/blocks/${Uri.encodeComponent(prefix)}');
+
+  Future<List<SalesAgent>> adminAgents() async => [
+    for (final a in (await api.get<Map<String, dynamic>>('/v1/admin/agents'))['items'] as List)
+      SalesAgent.fromJson(a as Map<String, dynamic>),
+  ];
+
+  Future<String> adminSaveAgent({
+    String? id,
+    required String name,
+    String? phone,
+    String? zone,
+    required int perActive,
+    required int perPro,
+  }) async {
+    final j = await api.post<Map<String, dynamic>>(
+      id == null ? '/v1/admin/agents' : '/v1/admin/agents/$id',
+      data: {'name': name, 'phone': ?phone, 'zone': ?zone, 'perActive': perActive, 'perPro': perPro},
+    );
+    return j['code'] as String? ?? '';
+  }
+
+  Future<void> adminAgentActive(String id, bool active) =>
+      api.post<void>('/v1/admin/agents/$id/active', data: {'active': active});
+
+  Future<void> adminPayAgent(String id, int amount, {String? note}) =>
+      api.post<void>('/v1/admin/agents/$id/payouts', data: {'amount': amount, 'note': ?note});
+
+  Future<List<PromoCode>> adminPromos() async => [
+    for (final p in (await api.get<Map<String, dynamic>>('/v1/admin/promos'))['items'] as List)
+      PromoCode.fromJson(p as Map<String, dynamic>),
+  ];
+
+  Future<void> adminAddPromo({
+    required String code,
+    required String label,
+    required String kind,
+    int? days,
+    int? percent,
+    int? maxUses,
+    DateTime? endsAt,
+  }) => api.post<void>(
+    '/v1/admin/promos',
+    data: {
+      'code': code,
+      'label': label,
+      'kind': kind,
+      'days': ?days,
+      'percent': ?percent,
+      'maxUses': ?maxUses,
+      'endsAt': ?endsAt?.toUtc().toIso8601String(),
+    },
+  );
+
+  Future<void> adminPromoActive(String code, bool active) =>
+      api.post<void>('/v1/admin/promos/$code/active', data: {'active': active});
+
+  Future<void> adminReplyFeedback(String id, String reply) =>
+      api.post<void>('/v1/admin/feedback/$id/reply', data: {'reply': reply});
+
+  /// Nombre de boutiques touchées par une annonce ciblée.
+  Future<int> adminAudience({String? country, String? plan, String? category, int? inactiveDays}) async =>
+      ((await api.post<Map<String, dynamic>>(
+                '/v1/admin/announcements/audience',
+                data: {'country': ?country, 'plan': ?plan, 'category': ?category, 'inactiveDays': ?inactiveDays},
+              ))['count']
+              as num)
+          .toInt();
+
+  /// Vue support : jeton de lecture seule (30 min) pour ouvrir la boutique comme le commerçant.
+  Future<String> adminSupportView(String businessId) async =>
+      (await api.post<Map<String, dynamic>>('/v1/admin/businesses/$businessId/support-view'))['accessToken'] as String;
 
   Future<AdminOrders> adminOrders({OrderState? status, int days = 30}) async => AdminOrders.fromJson(
     await api.get<Map<String, dynamic>>('/v1/admin/orders', query: {'status': ?status?.api, 'days': days}),
@@ -423,6 +518,26 @@ class SamaRepository {
   /// Logo de l'entreprise (factures, devis, reçus).
   Future<void> uploadBusinessLogo(List<int> bytes, {String filename = 'logo.png'}) =>
       api.upload<void>('/v1/business/logo', bytes, filename: filename);
+
+  /// « Autoriser l'aide de XIM » (24 h, lecture seule) ou retirer l'accès.
+  Future<void> setSupportAccess(bool allow) => api.post<void>('/v1/business/support-access', data: {'allow': allow});
+
+  /// Code promo saisi sur l'écran Pro : jours offerts ou remise sur le prochain paiement.
+  Future<({String kind, int? days, int? percent, String label})> redeemPromo(String code) async {
+    final j = await api.post<Map<String, dynamic>>('/v1/subscription/promo', data: {'code': code});
+    return (
+      kind: j['kind'] as String,
+      days: (j['days'] as num?)?.toInt(),
+      percent: (j['percent'] as num?)?.toInt(),
+      label: j['label'] as String? ?? '',
+    );
+  }
+
+  /// Mes suggestions et les réponses de l'équipe XIM.
+  Future<List<MyFeedback>> myFeedback() async {
+    final j = await api.get<Map<String, dynamic>>('/v1/feedback/mine');
+    return [for (final f in j['items'] as List) MyFeedback.fromJson(f as Map<String, dynamic>)];
+  }
 
   Future<void> deleteBusinessLogo() => api.delete<void>('/v1/business/logo');
 

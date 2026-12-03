@@ -36,8 +36,11 @@ enum AdminSection {
   users('Comptes', Icons.people_alt_rounded, '/admin/users', 'GESTION'),
   orders('Commandes en ligne', Icons.shopping_bag_rounded, '/admin/orders', 'GESTION'),
   payments('Paiements', Icons.payments_rounded, '/admin/payments', 'GESTION'),
+  agents('Commerciaux', Icons.badge_rounded, '/admin/agents', 'CROISSANCE'),
+  promos('Codes promo', Icons.local_offer_rounded, '/admin/promos', 'CROISSANCE'),
   announcements('Annonces', Icons.campaign_rounded, '/admin/announcements', 'COMMUNICATION'),
   feedback('Suggestions', Icons.lightbulb_rounded, '/admin/feedback', 'COMMUNICATION'),
+  otp('Codes de connexion', Icons.sms_rounded, '/admin/otp', 'ADMINISTRATION'),
   team('Équipe XIM', Icons.admin_panel_settings_rounded, '/admin/team', 'ADMINISTRATION'),
   system('Système', Icons.monitor_heart_rounded, '/admin/system', 'ADMINISTRATION');
 
@@ -473,35 +476,38 @@ class _Sidebar extends ConsumerWidget {
                     Divider(color: Colors.white.withValues(alpha: 0.14), height: 1),
                     const SizedBox(height: 12),
                     Expanded(
-                      child: ListView(
-                        padding: EdgeInsets.zero,
-                        children: [
-                          for (final (i, s) in AdminSection.values.indexed) ...[
-                            if (i == 0 || AdminSection.values[i - 1].group != s.group) ...[
-                              if (i > 0) const SizedBox(height: 8),
-                              _SideLabel(s.group, compact: compact),
-                            ],
-                            Padding(
-                              padding: const EdgeInsets.only(bottom: 2),
-                              child: _SideItem(
-                                section: s,
-                                selected: s == current,
-                                badge: badgeOf(s),
-                                compact: compact,
-                                onTap: () => onOpen(s),
+                      // Toutes les rubriques construites (pas de liste paresseuse) : la sélection reste visible
+                      child: SingleChildScrollView(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            for (final (i, s) in AdminSection.values.indexed) ...[
+                              if (i == 0 || AdminSection.values[i - 1].group != s.group) ...[
+                                if (i > 0) const SizedBox(height: 8),
+                                _SideLabel(s.group, compact: compact),
+                              ],
+                              Padding(
+                                padding: const EdgeInsets.only(bottom: 2),
+                                child: _SideItem(
+                                  section: s,
+                                  selected: s == current,
+                                  badge: badgeOf(s),
+                                  compact: compact,
+                                  onTap: () => onOpen(s),
+                                ),
                               ),
+                            ],
+                            const SizedBox(height: 8),
+                            _SideLabel('RACCOURCIS', compact: compact),
+                            _SideLink(
+                              key: const Key('admin_open_app'),
+                              icon: Icons.open_in_new_rounded,
+                              label: 'Ouvrir l’app XIM',
+                              compact: compact,
+                              onTap: openApp,
                             ),
                           ],
-                          const SizedBox(height: 8),
-                          _SideLabel('RACCOURCIS', compact: compact),
-                          _SideLink(
-                            key: const Key('admin_open_app'),
-                            icon: Icons.open_in_new_rounded,
-                            label: 'Ouvrir l’app XIM',
-                            compact: compact,
-                            onTap: openApp,
-                          ),
-                        ],
+                        ),
                       ),
                     ),
                     const SizedBox(height: 10),

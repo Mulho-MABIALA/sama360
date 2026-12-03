@@ -33,6 +33,58 @@ class _AdminFeedbackScreenState extends ConsumerState<AdminFeedbackScreen> {
     }
   }
 
+  /// Répondre : le commerçant voit la réponse dans « Mes messages » et reçoit une notification.
+  Future<void> _reply(AdminFeedback f) async {
+    final text = TextEditingController(text: f.reply);
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text('Répondre à ${f.userName ?? intlPhone(f.userPhone)}'),
+        content: SizedBox(
+          width: 460,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(
+                '« ${f.message} »',
+                maxLines: 4,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(color: AppColors.muted),
+              ),
+              const SizedBox(height: 10),
+              TextField(
+                key: const Key('fb_reply_text'),
+                controller: text,
+                autofocus: true,
+                minLines: 3,
+                maxLines: 8,
+                maxLength: 1000,
+                textCapitalization: TextCapitalization.sentences,
+                decoration: const InputDecoration(labelText: 'Votre réponse', hintText: 'Merci ! C’est prévu pour…'),
+              ),
+            ],
+          ),
+        ),
+        actions: dialogActions([
+          CancelButton(onPressed: () => Navigator.pop(ctx, false)),
+          ConfirmButton(label: 'Envoyer', onPressed: () => Navigator.pop(ctx, true)),
+        ]),
+      ),
+    );
+    if (ok != true || text.text.trim().length < 2 || !mounted) return;
+    try {
+      await ref.read(repoProvider).adminReplyFeedback(f.id, text.text.trim());
+      ref.invalidate(adminFeedbackProvider);
+      ref.invalidate(adminOverviewProvider);
+      if (mounted) {
+        showInfo(context, f.businessId == null ? 'Réponse enregistrée' : 'Réponse envoyée au commerçant');
+      }
+    } catch (e) {
+      if (mounted) showError(context, e);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final wide = MediaQuery.sizeOf(context).width >= adminWide;
@@ -96,7 +148,7 @@ class _AdminFeedbackScreenState extends ConsumerState<AdminFeedbackScreen> {
                         for (final f in d.items)
                           Padding(
                             padding: const EdgeInsets.only(bottom: 10),
-                            child: _FeedbackCard(f: f, onSet: (s) => _set(f, s)),
+                            child: _FeedbackCard(f: f, onSet: (s) => _set(f, s), onReply: () => _reply(f)),
                           ),
                       ],
                     ),
@@ -109,9 +161,10 @@ class _AdminFeedbackScreenState extends ConsumerState<AdminFeedbackScreen> {
 }
 
 class _FeedbackCard extends StatelessWidget {
-  const _FeedbackCard({required this.f, required this.onSet});
+  const _FeedbackCard({required this.f, required this.onSet, required this.onReply});
   final AdminFeedback f;
   final void Function(FeedbackStatus) onSet;
+  final VoidCallback onReply;
 
   @override
   Widget build(BuildContext context) {
@@ -153,10 +206,25 @@ class _FeedbackCard extends StatelessWidget {
           const SizedBox(height: 10),
           Text(who, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13)),
           if (shop.isNotEmpty) Text(shop, style: TextStyle(color: AppColors.muted, fontSize: 12.5)),
+          if (f.reply != null) ...[
+            const SizedBox(height: 8),
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(10),
+              decoration: BoxDecoration(color: AppColors.greenSoft, borderRadius: BorderRadius.circular(12)),
+              child: Text('Notre réponse : ${f.reply}', style: TextStyle(color: AppColors.greenDark, fontSize: 13)),
+            ),
+          ],
           const SizedBox(height: 4),
           Wrap(
             spacing: 4,
             children: [
+              TextButton.icon(
+                key: Key('fb_reply_${f.id}'),
+                onPressed: onReply,
+                icon: const Icon(Icons.reply_rounded, size: 18),
+                label: Text(f.reply == null ? 'Répondre' : 'Modifier la réponse'),
+              ),
               if (f.businessId != null)
                 TextButton.icon(
                   onPressed: () => context.push('/admin/merchants/${f.businessId}'),

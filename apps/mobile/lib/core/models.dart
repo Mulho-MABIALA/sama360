@@ -106,6 +106,7 @@ class CurrentBusiness {
     this.country = Country.sn,
     this.proUntil,
     this.trial = false,
+    this.supportUntil,
     required this.role,
     required this.permissions,
     required this.modules,
@@ -146,6 +147,10 @@ class CurrentBusiness {
   /// Pro offert pour découvrir (15 jours à l'inscription).
   final bool trial;
 
+  /// Le propriétaire autorise l'équipe XIM à regarder la boutique (lecture seule) jusqu'à cette heure.
+  final DateTime? supportUntil;
+  bool get supportAllowed => supportUntil != null && supportUntil!.isAfter(DateTime.now());
+
   /// Pro actif : boutique en ligne, vendeurs, livraisons, assistant…
   bool get isPro => proUntil != null && proUntil!.isAfter(DateTime.now());
 
@@ -183,6 +188,9 @@ class CurrentBusiness {
       country: Country.fromCode(b['country'] as String?),
       proUntil: _proUntil(j['subscription'] as Map?),
       trial: (j['subscription'] as Map?)?['status'] == 'trialing',
+      supportUntil: b['supportAccessUntil'] == null
+          ? null
+          : DateTime.tryParse(b['supportAccessUntil'] as String)?.toLocal(),
       role: me['role'] as String,
       permissions: List<String>.from(me['permissions'] as List),
       modules: ((j['modules'] as List?) ?? const [])
@@ -308,7 +316,15 @@ class ProStatus {
     this.history = const [],
     this.referralCode,
     this.online = false,
+    this.promo,
+    this.fullMonthly,
   });
+
+  /// Code promo « remise » en attente : prix réduits pour le prochain paiement (Wave / Orange Money vérifié).
+  final ({String code, String label, int percent})? promo;
+
+  /// Prix du mois sans la remise (barré à côté du prix réduit).
+  final int? fullMonthly;
 
   final bool pro;
   final ProState state;
@@ -370,6 +386,14 @@ class ProStatus {
       ],
       referralCode: j['referralCode'] as String?,
       online: j['online'] == true,
+      promo: j['promo'] is Map
+          ? (
+              code: (j['promo'] as Map)['code'] as String,
+              label: (j['promo'] as Map)['label'] as String? ?? '',
+              percent: ((j['promo'] as Map)['percent'] as num).toInt(),
+            )
+          : null,
+      fullMonthly: ((j['fullPrices'] as Map?)?['monthly'] as num?)?.toInt(),
     );
   }
 }

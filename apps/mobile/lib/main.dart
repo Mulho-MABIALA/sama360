@@ -15,6 +15,7 @@ import 'core/offline/kv_store.dart';
 import 'core/offline/pending_sales.dart';
 import 'core/providers.dart';
 import 'core/responsive.dart';
+import 'core/support_view.dart';
 import 'core/push.dart';
 import 'core/theme.dart';
 import 'features/auth/auth_controller.dart';
@@ -31,10 +32,18 @@ Future<void> main() async {
     Motion.enabled = false;
   }
   await initializeDateFormatting('fr');
+  // Vue support XIM (lien du back office) : session à part, rien gardé dans le navigateur
+  if (kIsWeb) SupportView.readFrom(Uri.base);
+  SessionStore sessions = kIsWeb ? PrefsSessionStore() : SecureSessionStore();
+  if (SupportView.active) {
+    sessions = MemorySessionStore()
+      ..session = Session(accessToken: SupportView.token!, refreshToken: 'support-view')
+      ..businessId = SupportView.businessId;
+  }
   // Cache hors ligne et ventes en attente : gardés sur le téléphone entre deux lancements.
   KeyValueStore store;
   try {
-    store = PrefsStore(await SharedPreferences.getInstance());
+    store = SupportView.active ? MemoryStore() : PrefsStore(await SharedPreferences.getInstance());
   } catch (_) {
     store = MemoryStore();
   }
@@ -42,10 +51,7 @@ Future<void> main() async {
     () => runApp(
       ProviderScope(
         retry: samaRetry,
-        overrides: [
-          sessionStoreProvider.overrideWithValue(kIsWeb ? PrefsSessionStore() : SecureSessionStore()),
-          keyValueStoreProvider.overrideWithValue(store),
-        ],
+        overrides: [sessionStoreProvider.overrideWithValue(sessions), keyValueStoreProvider.overrideWithValue(store)],
         child: const SamaApp(),
       ),
     ),
@@ -57,7 +63,7 @@ final pushBootstrapProvider = Provider<void>((ref) {
   final push = ref.read(pushProvider.notifier);
   push.onOpenLink = (link) => ref.read(routerProvider).push(link);
   ref.listen(authProvider, (_, next) {
-    if (next.value?.signedIn ?? false) push.start();
+    if ((next.value?.signedIn ?? false) && !SupportView.active) push.start();
     setCrashUser(next.value?.me?.id);
   }, fireImmediately: true);
 });
@@ -86,8 +92,10 @@ class SamaApp extends ConsumerWidget {
         // Mode effectif (système, clair ou sombre) et couleur de la boutique → palette de l'app.
         syncPalette(Theme.of(context).brightness, brand);
         // Code secret par-dessus toute l'app (l'écran en cours reste monté dessous)
-        final gated = _Precache(
-          child: KeyboardShortcuts(child: PinGate(child: child!)),
+        final gated = SupportBanner(
+          child: _Precache(
+            child: KeyboardShortcuts(child: SupportView.active ? child! : PinGate(child: child!)),
+          ),
         );
         // Télé et grands écrans : toute l'interface agrandie (voir UiScale)
         if (!display.largeText) return UiScale(child: gated);
