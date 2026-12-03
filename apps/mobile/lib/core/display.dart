@@ -78,6 +78,26 @@ class DisplaySettingsNotifier extends Notifier<DisplaySettings> {
 
 final displaySettingsProvider = NotifierProvider<DisplaySettingsNotifier, DisplaySettings>(DisplaySettingsNotifier.new);
 
+/// Menu de côté (tablette, ordinateur) : ouvert avec les libellés, ou réduit aux icônes.
+/// null = automatique (ouvert sur grand écran, réduit sur tablette) ; gardé entre les lancements.
+class SideNavOpenNotifier extends Notifier<bool?> {
+  static const _key = 'display.sideNavOpen';
+
+  @override
+  bool? build() => switch (ref.watch(keyValueStoreProvider).getString(_key)) {
+    'open' => true,
+    'closed' => false,
+    _ => null,
+  };
+
+  Future<void> set(bool open) async {
+    state = open;
+    await ref.read(keyValueStoreProvider).setString(_key, open ? 'open' : 'closed');
+  }
+}
+
+final sideNavOpenProvider = NotifierProvider<SideNavOpenNotifier, bool?>(SideNavOpenNotifier.new);
+
 /// « #0A7E4F » → couleur ; null si absent ou invalide.
 Color? parseHexColor(String? hex) {
   if (hex == null) return null;

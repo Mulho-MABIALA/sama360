@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:sama360/core/offline/pending_sales.dart' show keyValueStoreProvider;
 import 'package:sama360/core/responsive.dart';
 import 'package:sama360/features/shell/shell.dart';
 
@@ -20,6 +21,29 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(SideNav), findsNothing);
     expect(find.byType(SellButton), findsOneWidget);
+  });
+
+  testWidgets('ordinateur : le menu se réduit aux icônes et se rouvre ; le choix est gardé', (tester) async {
+    await sized(tester, const Size(1440, 900));
+    final (c, _) = await pumpSama(tester);
+    await tester.pumpAndSettle();
+    SideNav nav() => tester.widget<SideNav>(find.byType(SideNav));
+    expect(nav().extended, isTrue);
+
+    await tester.tap(find.byKey(const Key('side_nav_toggle')));
+    await tester.pumpAndSettle();
+    expect(nav().extended, isFalse);
+    expect(find.byTooltip('Ouvrir le menu'), findsOneWidget);
+    expect(c.read(keyValueStoreProvider).getString('display.sideNavOpen'), 'closed');
+
+    // Sur tablette aussi, on peut l'ouvrir
+    await sized(tester, const Size(820, 1180));
+    await tester.pumpAndSettle();
+    expect(nav().extended, isFalse);
+    await tester.tap(find.byKey(const Key('side_nav_toggle')));
+    await tester.pumpAndSettle();
+    expect(nav().extended, isTrue);
+    expect(find.text('Mon compte'), findsOneWidget);
   });
 
   testWidgets('tablette : menu de côté replié ; ordinateur : déplié avec les noms', (tester) async {

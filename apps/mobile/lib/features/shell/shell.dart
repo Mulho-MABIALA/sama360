@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/splash_hold.dart';
+import '../../core/display.dart' show sideNavOpenProvider;
 import '../../core/glass.dart';
 import '../offline/offline_ui.dart';
 import '../../core/providers.dart';
@@ -16,23 +17,30 @@ import '../sales/cart.dart';
 
 /// Barre de navigation du bas : Accueil, Stock, gros bouton « Vendre » au centre, Clients, Ventes
 /// (le profil s'ouvre depuis l'avatar). Vendre est l'action principale : toujours à un pouce.
-class AppShell extends StatelessWidget {
+class AppShell extends ConsumerWidget {
   const AppShell({super.key, required this.shell});
   final StatefulNavigationShell shell;
 
   void _go(int branch) => shell.goBranch(branch, initialLocation: branch == shell.currentIndex);
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final width = MediaQuery.sizeOf(context).width;
     // Tablette, ordinateur, télé : menu sur le côté au lieu de la barre du bas.
     if (width >= Breakpoints.rail) {
+      // Ouvert ou réduit au choix du commerçant ; sinon ouvert sur grand écran seulement
+      final open = ref.watch(sideNavOpenProvider) ?? width >= Breakpoints.extended;
       return AuroraScaffold(
         padBottom: false,
         maxContentWidth: double.infinity,
         body: Row(
           children: [
-            SideNav(extended: width >= Breakpoints.extended, current: shell.currentIndex, onGo: _go),
+            SideNav(
+              extended: open,
+              current: shell.currentIndex,
+              onGo: _go,
+              onToggle: () => ref.read(sideNavOpenProvider.notifier).set(!open),
+            ),
             Expanded(child: SyncScheduler(child: shell)),
           ],
         ),
@@ -110,10 +118,13 @@ class AppShell extends StatelessWidget {
 /// Menu de côté (tablette, ordinateur, télé) : Vendre en tête, puis les mêmes onglets que la barre
 /// du bas, et le compte en pied. Replié (icônes) sur tablette, avec les noms sur grand écran.
 class SideNav extends ConsumerWidget {
-  const SideNav({super.key, required this.extended, required this.current, required this.onGo});
+  const SideNav({super.key, required this.extended, required this.current, required this.onGo, this.onToggle});
   final bool extended;
   final int current;
   final void Function(int branch) onGo;
+
+  /// Réduire / ouvrir le menu.
+  final VoidCallback? onToggle;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -135,14 +146,39 @@ class SideNav extends ConsumerWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                const SizedBox(height: 18),
+                const SizedBox(height: 14),
                 if (extended)
-                  const Padding(
-                    padding: EdgeInsets.symmetric(horizontal: 18),
-                    child: Row(children: [BrandMark(size: 34), SizedBox(width: 10), SamaLogo(size: 24)]),
+                  Padding(
+                    padding: const EdgeInsets.only(left: 18, right: 6),
+                    child: Row(
+                      children: [
+                        const BrandMark(size: 34),
+                        const SizedBox(width: 10),
+                        const Expanded(
+                          child: Align(alignment: Alignment.centerLeft, child: SamaLogo(size: 24)),
+                        ),
+                        if (onToggle != null)
+                          IconButton(
+                            key: const Key('side_nav_toggle'),
+                            tooltip: 'Réduire le menu',
+                            onPressed: onToggle,
+                            icon: Icon(Icons.keyboard_double_arrow_left_rounded, color: AppColors.muted),
+                          ),
+                      ],
+                    ),
                   )
-                else
+                else ...[
+                  if (onToggle != null)
+                    Center(
+                      child: IconButton(
+                        key: const Key('side_nav_toggle'),
+                        tooltip: 'Ouvrir le menu',
+                        onPressed: onToggle,
+                        icon: Icon(Icons.keyboard_double_arrow_right_rounded, color: AppColors.muted),
+                      ),
+                    ),
                   const Center(child: BrandMark(size: 38)),
+                ],
                 const SizedBox(height: 22),
                 if (extended)
                   Padding(
