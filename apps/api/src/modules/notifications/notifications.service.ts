@@ -1,3 +1,4 @@
+import { daySummary, summaryLine } from '../sales/day-summary';
 import { Injectable } from '@nestjs/common';
 import { hasPermission } from '@sama360/contracts';
 import { sql } from 'drizzle-orm';
@@ -107,6 +108,24 @@ export class NotificationsService {
           audience: 'sales:create',
           userId,
           dedupeKey: `cash_open:${s.id}:${today}`,
+        });
+      }
+    }
+
+    // 20 h : le résumé de la journée pour le propriétaire et le gérant
+    if (can('reports:read') && now.getUTCHours() >= 20) {
+      const start = new Date(`${today}T00:00:00Z`);
+      const d = await daySummary(tx, start, new Date(start.getTime() + 86_400_000));
+      if (d.salesCount > 0 || d.cash.net !== 0) {
+        const { title, body } = summaryLine(d);
+        await this.push(tx, businessId, {
+          kind: 'day_summary',
+          title,
+          body,
+          link: `/day?date=${today}`,
+          audience: 'reports:read',
+          userId,
+          dedupeKey: `day_summary:${today}:${userId}`,
         });
       }
     }

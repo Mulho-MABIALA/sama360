@@ -137,7 +137,13 @@ void main() {
     phoneSize(tester);
     await pumpSama(tester, location: '/stock');
     expect(find.text('Parfum Thiouraye'), findsOneWidget);
+    await tester.scrollUntilVisible(find.text('Savon noir'), 200, scrollable: find.byType(Scrollable).first);
     expect(find.text('Savon noir'), findsOneWidget);
+    await tester.scrollUntilVisible(
+      find.widgetWithText(InkWell, 'Stock bas').last,
+      -200,
+      scrollable: find.byType(Scrollable).first,
+    );
     await tester.tap(find.widgetWithText(InkWell, 'Stock bas').last);
     await tester.pumpAndSettle();
     expect(find.text('Savon noir'), findsNothing);

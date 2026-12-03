@@ -180,6 +180,30 @@ const _expenses = _Service(
   perm: 'sales:create',
   desc: 'Noter une dépense : transport, loyer, électricité…',
 );
+const _day = _Service(
+  'Ma journée',
+  Icons.today_rounded,
+  Color(0xFF0B7A75),
+  route: '/day',
+  perm: 'reports:read',
+  desc: 'Le résumé du jour : encaissé, bénéfice, crédits, caisse, stock',
+);
+const _inventory = _Service(
+  'Inventaire',
+  Icons.fact_check_rounded,
+  Color(0xFF7C3AED),
+  route: '/inventory/count',
+  perm: 'inventory:write',
+  desc: 'Compter le stock et voir ce qui manque, en francs',
+);
+const _reorder = _Service(
+  'À commander',
+  Icons.shopping_cart_checkout_rounded,
+  Color(0xFFB45309),
+  route: '/reorder',
+  perm: 'inventory:read',
+  desc: 'Ce qui va manquer cette semaine, et combien en reprendre',
+);
 const _reports = _Service(
   'Rapports',
   Icons.insights_rounded,
@@ -238,9 +262,9 @@ const _homeOrder = [_cash, _invoices, _purchases, _reports, _expenses, _reminder
 const _groups = <(String, List<_Service>)>[
   ('Vendre', [_sales, _cash, _invoices]),
   ('Clients', [_customers, _reminders, _loyalty]),
-  ('Stock et achats', [_stock, _purchases, _delivery]),
+  ('Stock et achats', [_stock, _reorder, _inventory, _purchases, _delivery]),
   ('En ligne', [_shop, _booking]),
-  ('Gestion', [_settings, _expenses, _reports, _team, _documents, _assistant]),
+  ('Gestion', [_day, _settings, _expenses, _reports, _team, _documents, _assistant]),
 ];
 
 /// Sous-titre de chaque famille : ce qu'on vient y faire.

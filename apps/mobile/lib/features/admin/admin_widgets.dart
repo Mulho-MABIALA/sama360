@@ -216,7 +216,10 @@ class AdminShell extends ConsumerWidget {
         body: Row(
           children: [
             _Sidebar(current: section, badgeOf: badgeOf, onOpen: (s) => _open(context, s)),
-            Expanded(child: content),
+            // Zone de travail sur fond uni : pas de halo coloré derrière l'en-tête
+            Expanded(
+              child: Material(color: AppColors.ground, child: content),
+            ),
           ],
         ),
       );

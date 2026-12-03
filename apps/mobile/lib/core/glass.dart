@@ -118,6 +118,8 @@ class _AuroraPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final rect = Offset.zero & size;
+    // Les halos sont plus grands que la zone : sans découpe, ils débordent sur ce qui est à côté
+    canvas.clipRect(rect);
     canvas.drawRect(
       rect,
       Paint()

@@ -4192,3 +4192,159 @@ class ImportSummary {
     ],
   );
 }
+
+/// « Ma journée » : l'essentiel d'un jour pour le propriétaire.
+class DayOverview {
+  const DayOverview({
+    required this.date,
+    this.salesCount = 0,
+    this.revenue = 0,
+    this.grossProfit = 0,
+    this.returns = 0,
+    this.newDebt = 0,
+    this.debtTotal = 0,
+    this.cashIn = 0,
+    this.cashOut = 0,
+    this.cashNet = 0,
+    this.cashOnHand = 0,
+    this.repayments = 0,
+    this.expenses = 0,
+    this.cashGaps = const [],
+    this.openCash = 0,
+    this.lowStockCount = 0,
+    this.lowStock = const [],
+    this.top = const [],
+  });
+  final String date;
+  final int salesCount;
+  final int revenue;
+  final int grossProfit;
+  final int returns;
+  final int newDebt;
+  final int debtTotal;
+  final int cashIn;
+  final int cashOut;
+  final int cashNet;
+  final int cashOnHand;
+  final int repayments;
+  final int expenses;
+
+  /// Caisses fermées avec un écart (difference) ou oubliées (difference null).
+  final List<({String name, int? difference})> cashGaps;
+  final int openCash;
+  final int lowStockCount;
+  final List<String> lowStock;
+  final List<({String name, double quantity, int revenue})> top;
+
+  factory DayOverview.fromJson(Map<String, dynamic> j) {
+    final c = (j['cash'] as Map?) ?? const {};
+    final low = (j['lowStock'] as Map?) ?? const {};
+    return DayOverview(
+      date: '${j['date']}',
+      salesCount: _int(j['salesCount']),
+      revenue: _int(j['revenue']),
+      grossProfit: _int(j['grossProfit']),
+      returns: _int(j['returns']),
+      newDebt: _int(j['newDebt']),
+      debtTotal: _int(j['debtTotal']),
+      cashIn: _int(c['received']),
+      cashOut: _int(c['spent']),
+      cashNet: _int(c['net']),
+      cashOnHand: _int(c['cashOnHand']),
+      repayments: _int(c['repayments']),
+      expenses: _int(c['expenses']),
+      cashGaps: [
+        for (final g in (j['cashGaps'] as List?) ?? const [])
+          (name: '${(g as Map)['name']}', difference: g['difference'] == null ? null : _int(g['difference'])),
+      ],
+      openCash: _int(j['openCash']),
+      lowStockCount: _int(low['count']),
+      lowStock: [for (final n in (low['names'] as List?) ?? const []) '$n'],
+      top: [
+        for (final t in (j['top'] as List?) ?? const [])
+          (name: '${(t as Map)['name']}', quantity: _num(t['quantity']), revenue: _int(t['revenue'])),
+      ],
+    );
+  }
+}
+
+/// Un article à recommander : ce qui reste, ce qui se vend, ce qu'il faut commander.
+class ReorderItem {
+  const ReorderItem({
+    required this.productId,
+    required this.name,
+    this.imageFileId,
+    required this.onHand,
+    required this.perDay,
+    this.daysLeft,
+    required this.suggested,
+    this.unitCost,
+  });
+  final String productId;
+  final String name;
+  final String? imageFileId;
+  final double onHand;
+  final double perDay;
+
+  /// Jours avant la rupture au rythme actuel (null : ne se vend pas en ce moment).
+  final int? daysLeft;
+  final int suggested;
+  final int? unitCost;
+
+  factory ReorderItem.fromJson(Map<String, dynamic> j) => ReorderItem(
+    productId: j['productId'] as String,
+    name: j['name'] as String,
+    imageFileId: j['imageFileId'] as String?,
+    onHand: _num(j['onHand']),
+    perDay: _num(j['perDay']),
+    daysLeft: j['daysLeft'] == null ? null : _int(j['daysLeft']),
+    suggested: _int(j['suggested']),
+    unitCost: j['unitCost'] == null ? null : _int(j['unitCost']),
+  );
+}
+
+/// Un inventaire fait : ce qui manquait, ce qui était en trop.
+class StockCount {
+  const StockCount({
+    required this.id,
+    required this.number,
+    required this.createdAt,
+    this.createdByName,
+    this.countedLines = 0,
+    this.adjusted = 0,
+    this.missingValue,
+    this.extraValue,
+    this.items = const [],
+  });
+  final String id;
+  final String number;
+  final DateTime createdAt;
+  final String? createdByName;
+  final int countedLines;
+  final int adjusted;
+  final int? missingValue;
+  final int? extraValue;
+  final List<({String name, double before, double counted, double delta})> items;
+
+  factory StockCount.fromJson(Map<String, dynamic> j) => StockCount(
+    id: j['id'] as String,
+    number: j['number'] as String,
+    createdAt: _date(j['createdAt']) ?? DateTime.now(),
+    createdByName: j['createdByName'] as String?,
+    countedLines: j['countedLines'] != null ? _int(j['countedLines']) : ((j['items'] as List?)?.length ?? 0),
+    adjusted: j['adjusted'] != null
+        ? _int(j['adjusted'])
+        : ((j['items'] as List?) ?? const []).where((i) => _num((i as Map)['delta']) != 0).length,
+    missingValue: j['missingValue'] == null ? null : _int(j['missingValue']),
+    extraValue: j['extraValue'] == null ? null : _int(j['extraValue']),
+    items: [
+      for (final i in (j['items'] as List?) ?? const [])
+        (
+          name: '${(i as Map)['name']}',
+          before: _num(i['before']),
+          counted: _num(i['counted']),
+          delta: _num(i['delta']),
+        ),
+    ],
+  );
+}

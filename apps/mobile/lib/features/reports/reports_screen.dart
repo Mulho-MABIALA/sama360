@@ -115,6 +115,29 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
         child: ListView(
           padding: const EdgeInsets.fromLTRB(16, 0, 16, 32),
           children: [
+            // Le résumé d'un jour, en clair
+            Padding(
+              padding: const EdgeInsets.only(bottom: 12),
+              child: Glass(
+                key: const Key('reports_day'),
+                radius: 18,
+                padding: const EdgeInsets.all(14),
+                onTap: () => context.push('/day'),
+                child: Row(
+                  children: [
+                    Icon(Icons.today_rounded, color: AppColors.green),
+                    const SizedBox(width: 12),
+                    const Expanded(
+                      child: Text(
+                        'Ma journée : le résumé du jour, à envoyer sur WhatsApp',
+                        style: TextStyle(fontWeight: FontWeight.w700),
+                      ),
+                    ),
+                    Icon(Icons.chevron_right_rounded, color: AppColors.muted),
+                  ],
+                ),
+              ),
+            ),
             SingleChildScrollView(
               scrollDirection: Axis.horizontal,
               child: Row(

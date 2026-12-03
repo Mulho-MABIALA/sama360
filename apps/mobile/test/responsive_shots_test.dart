@@ -42,6 +42,9 @@ const screens = {
   'nouveau_produit': '/products/new',
   'facture': '/invoices/new',
   'import': '/products/import',
+  'journee': '/day',
+  'commander': '/reorder',
+  'inventaire': '/inventory/count',
 };
 
 void main() {

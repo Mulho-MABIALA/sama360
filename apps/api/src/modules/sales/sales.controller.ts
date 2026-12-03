@@ -13,6 +13,7 @@ import { PageQuery, parse } from '../../shared/http/zod';
 import { freeHistoryStart } from '../../shared/plans';
 import { SalesService } from './sales.service';
 import { dayCash } from './cash-flows';
+import { daySummary } from './day-summary';
 import { localEnd, localStart, localToday, timeZoneOf } from './reports';
 
 const amount = z.coerce.number().int().min(0).max(1_000_000_000_000);
@@ -409,6 +410,26 @@ export class SalesController {
         collected: Number(row.collected),
       };
     });
+  }
+
+  /** Ma journée : l'essentiel d'un jour pour le propriétaire (ventes, argent, crédits, caisse, stock). */
+  @Get('day-summary')
+  @RequirePermission('reports:read')
+  dayOverview(@CurrentTenant() t: TenantContext, @Query() query: unknown) {
+    const day =
+      parse(
+        z.object({
+          date: z
+            .string()
+            .regex(/^\d{4}-\d{2}-\d{2}$/)
+            .optional(),
+        }),
+        query,
+      ).date ?? today(t);
+    return this.dbs.withTenant(t.businessId, async (tx) => ({
+      date: day,
+      ...(await daySummary(tx, startOf(day, t), endOf(day, t))),
+    }));
   }
 
   /** Dettes remboursées sur une période (aujourd'hui par défaut) : elles s'affichent avec les ventes du jour. */

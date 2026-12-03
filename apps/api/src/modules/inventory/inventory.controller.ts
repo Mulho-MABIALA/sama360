@@ -9,6 +9,9 @@ import { stockMovements, warehouses } from '../../shared/db/schema';
 import { AppError } from '../../shared/http/app-error';
 import { PageQuery, parse } from '../../shared/http/zod';
 import { InventoryService } from './inventory.service';
+import { NotificationsService } from '../notifications/notifications.service';
+import { newId } from '../../shared/ids';
+import { hasPermission } from '@sama360/contracts';
 
 const quantity = z.coerce.number().refine((n) => Number.isFinite(n) && Math.abs(n) < 1e9, 'quantité invalide');
 
@@ -47,6 +50,7 @@ export class InventoryController {
   constructor(
     private readonly dbs: DbService,
     private readonly inventory: InventoryService,
+    private readonly notifications: NotificationsService,
   ) {}
 
   @Get('warehouses')
@@ -184,7 +188,11 @@ export class InventoryController {
     });
   }
 
-  /** Inventaire physique : on saisit les quantités comptées, l'écart devient un mouvement. */
+  /**
+   * Inventaire physique : on saisit les quantités comptées, l'écart devient un mouvement. Le comptage
+   * est gardé avec la valeur (au prix d'achat) de ce qui manque et de ce qui était en trop ; le gérant
+   * est prévenu quand un vendeur trouve des manques.
+   */
   @Post('counts')
   @RequirePermission('inventory:write')
   count(@CurrentTenant() t: TenantContext, @CurrentUser() user: AuthUser, @Body() body: unknown) {
@@ -195,7 +203,14 @@ export class InventoryController {
     }
     return this.dbs.withTenant(t.businessId, async (tx) => {
       const warehouseId = await this.inventory.location(tx, t.businessId, t.warehouseId);
-      const results = [];
+      const results: {
+        productId: string;
+        name: string;
+        before: number;
+        counted: number;
+        delta: number;
+        unitCost: number;
+      }[] = [];
       for (const item of input.items) {
         const product = await this.inventory.trackedProduct(tx, item.productId);
         const current = await this.inventory.onHand(tx, product.id, warehouseId);
@@ -211,9 +226,180 @@ export class InventoryController {
             createdBy: user.id,
           });
         }
-        results.push({ productId: product.id, name: product.name, before: current, counted: item.counted, delta });
+        results.push({
+          productId: product.id,
+          name: product.name,
+          before: current,
+          counted: item.counted,
+          delta,
+          unitCost: product.cost ?? 0,
+        });
       }
-      return { items: results, adjusted: results.filter((r) => r.delta !== 0).length };
+      const missing = Math.round(results.reduce((v, r) => v + (r.delta < 0 ? -r.delta * r.unitCost : 0), 0));
+      const extra = Math.round(results.reduce((v, r) => v + (r.delta > 0 ? r.delta * r.unitCost : 0), 0));
+      const [{ n }] = (await tx.execute(sql`SELECT count(*)::int AS n FROM inventory.stock_counts`)).rows as {
+        n: number;
+      }[];
+      const id = newId();
+      const number = `INV-${new Date().getUTCFullYear()}-${String(n + 1).padStart(4, '0')}`;
+      await tx.execute(sql`
+        INSERT INTO inventory.stock_counts
+          (id, business_id, number, warehouse_id, note, items, counted_lines, missing_value, extra_value, created_by)
+        VALUES (${id}, ${t.businessId}, ${number}, ${warehouseId}, ${input.note ?? null}, ${JSON.stringify(results)}::jsonb,
+                ${results.length}, ${missing}, ${extra}, ${user.id})`);
+
+      // Des manques trouvés par un vendeur : le propriétaire et le gérant le savent tout de suite
+      const short = results.filter((r) => r.delta < 0);
+      if (short.length && !hasPermission(t.permissions, 'reports:read')) {
+        await this.notifications.push(tx, t.businessId, {
+          kind: 'inventory_missing',
+          title: `Inventaire ${number} : ${short.length} article${short.length > 1 ? 's' : ''} manquant${short.length > 1 ? 's' : ''}`,
+          body:
+            short
+              .slice(0, 4)
+              .map((r) => `${r.name} : ${-r.delta}`)
+              .join(' · ') +
+            (missing > 0 ? ` — ${new Intl.NumberFormat('fr-FR').format(missing)} F au prix d’achat` : ''),
+          link: `/inventory/counts/${id}`,
+          audience: 'reports:read',
+          actorId: user.id,
+          dedupeKey: `inventory_missing:${id}`,
+        });
+      }
+      const costs = seesCosts(t);
+      return {
+        id,
+        number,
+        items: results.map((r) => (costs ? r : { ...r, unitCost: undefined })),
+        adjusted: results.filter((r) => r.delta !== 0).length,
+        missingValue: costs ? missing : null,
+        extraValue: costs ? extra : null,
+      };
+    });
+  }
+
+  /** Inventaires passés, du plus récent au plus ancien. */
+  @Get('counts')
+  @RequirePermission('inventory:read')
+  counts(@CurrentTenant() t: TenantContext) {
+    return this.dbs.withTenant(t.businessId, async (tx) => {
+      const costs = seesCosts(t);
+      const rows = (
+        await tx.execute(sql`
+          SELECT c.id, c.number, c.note, c.counted_lines, c.missing_value, c.extra_value, c.created_at,
+                 coalesce(u.full_name, u.phone) AS by_name,
+                 (SELECT count(*) FROM jsonb_array_elements(c.items) e WHERE (e->>'delta')::numeric <> 0)::int AS adjusted
+          FROM inventory.stock_counts c LEFT JOIN core.users u ON u.id = c.created_by
+          ORDER BY c.created_at DESC LIMIT 50`)
+      ).rows as Record<string, unknown>[];
+      return rows.map((r) => ({
+        id: r.id,
+        number: r.number,
+        note: r.note ?? null,
+        countedLines: Number(r.counted_lines),
+        adjusted: Number(r.adjusted),
+        missingValue: costs ? Number(r.missing_value) : null,
+        extraValue: costs ? Number(r.extra_value) : null,
+        createdAt: r.created_at,
+        createdByName: r.by_name ?? null,
+      }));
+    });
+  }
+
+  @Get('counts/:id')
+  @RequirePermission('inventory:read')
+  countDetail(@CurrentTenant() t: TenantContext, @Param('id', ParseUUIDPipe) id: string) {
+    return this.dbs.withTenant(t.businessId, async (tx) => {
+      const [r] = (
+        await tx.execute(sql`
+          SELECT c.*, coalesce(u.full_name, u.phone) AS by_name
+          FROM inventory.stock_counts c LEFT JOIN core.users u ON u.id = c.created_by WHERE c.id = ${id}`)
+      ).rows as Record<string, unknown>[];
+      if (!r) throw AppError.notFound('Inventaire');
+      const costs = seesCosts(t);
+      type Line = {
+        productId: string;
+        name: string;
+        before: number;
+        counted: number;
+        delta: number;
+        unitCost?: number;
+      };
+      return {
+        id: r.id,
+        number: r.number,
+        note: r.note ?? null,
+        createdAt: r.created_at,
+        createdByName: r.by_name ?? null,
+        missingValue: costs ? Number(r.missing_value) : null,
+        extraValue: costs ? Number(r.extra_value) : null,
+        items: (r.items as Line[]).map((l) => (costs ? l : { ...l, unitCost: undefined })),
+      };
+    });
+  }
+
+  /**
+   * À commander : d'après les ventes des 30 derniers jours (retours déduits), ce qui va manquer
+   * dans moins de 7 jours ou est déjà sous le seuil d'alerte. Quantité proposée : de quoi tenir
+   * 14 jours (ou remonter à deux fois le seuil pour un article qui se vend peu).
+   */
+  @Get('reorder')
+  @RequirePermission('inventory:read')
+  reorder(@CurrentTenant() t: TenantContext) {
+    return this.dbs.withTenant(t.businessId, async (tx) => {
+      const warehouseId = await this.inventory.location(tx, t.businessId, t.warehouseId);
+      const rows = (
+        await tx.execute(sql`
+          WITH sold AS (
+            SELECT i.product_id, sum(i.quantity) AS q
+            FROM sales.sale_items i JOIN sales.sales s ON s.id = i.sale_id
+            WHERE s.status = 'completed' AND s.sold_at >= now() - interval '30 days'
+              AND s.warehouse_id = ${warehouseId} AND i.product_id IS NOT NULL
+            GROUP BY 1
+          ), back AS (
+            SELECT ri.product_id, sum(ri.quantity) AS q
+            FROM sales.sale_return_items ri JOIN sales.sale_returns r ON r.id = ri.return_id
+            WHERE r.created_at >= now() - interval '30 days' AND r.warehouse_id = ${warehouseId}
+            GROUP BY 1
+          )
+          SELECT p.id, p.name, p.cost, p.low_stock_threshold AS threshold, p.image_file_ids[1] AS image_file_id,
+                 coalesce(l.on_hand, 0)::float AS on_hand,
+                 greatest(coalesce(sold.q, 0) - coalesce(back.q, 0), 0)::float / 30 AS per_day
+          FROM catalog.products p
+          LEFT JOIN inventory.stock_levels l ON l.product_id = p.id AND l.warehouse_id = ${warehouseId}
+          LEFT JOIN sold ON sold.product_id = p.id
+          LEFT JOIN back ON back.product_id = p.id
+          WHERE p.deleted_at IS NULL AND p.track_stock AND p.type = 'product'`)
+      ).rows as Record<string, unknown>[];
+      const costs = seesCosts(t);
+      const items = rows
+        .map((r) => {
+          const onHand = Number(r.on_hand);
+          const perDay = Math.round(Number(r.per_day) * 100) / 100;
+          const threshold = Number(r.threshold);
+          const daysLeft = perDay > 0 ? Math.max(0, Math.floor(onHand / perDay)) : null;
+          const urgent = onHand <= threshold || (daysLeft !== null && daysLeft < 7);
+          const suggested = Math.max(1, Math.ceil(perDay > 0 ? perDay * 14 - onHand : threshold * 2 - onHand));
+          return {
+            productId: r.id as string,
+            name: r.name as string,
+            imageFileId: (r.image_file_id as string) ?? null,
+            onHand,
+            perDay,
+            daysLeft,
+            threshold,
+            suggested,
+            unitCost: costs ? Number(r.cost) : null,
+            urgent,
+          };
+        })
+        .filter((i) => i.urgent)
+        // Le plus pressé d'abord : rupture, puis ce qui part le plus vite
+        .sort((a, b) => (a.daysLeft ?? 999) - (b.daysLeft ?? 999) || b.perDay - a.perDay);
+      return {
+        items,
+        estimatedCost: costs ? items.reduce((v, i) => v + i.suggested * (i.unitCost ?? 0), 0) : null,
+      };
     });
   }
 }

@@ -109,6 +109,76 @@ class FakeRepo extends SamaRepository {
   final categoryOps = <String>[];
 
   @override
+  @override
+  Future<DayOverview> dayOverview({String? date}) async {
+    dayQueries.add(date);
+    return DayOverview(
+      date: date ?? '2026-11-16',
+      salesCount: 12,
+      revenue: 86500,
+      grossProfit: 23300,
+      newDebt: 10000,
+      debtTotal: 34000,
+      cashNet: 52500,
+      repayments: 2000,
+      expenses: 3000,
+      cashGaps: const [(name: 'Moussa Sow', difference: -500)],
+      lowStockCount: 2,
+      lowStock: const ['Parfum Thiouraye', 'Huile de coco'],
+      top: const [(name: 'Savon noir', quantity: 6, revenue: 15000)],
+    );
+  }
+
+  final dayQueries = <String?>[];
+
+  @override
+  Future<({List<ReorderItem> items, int? estimatedCost})> reorder() async => (
+    items: const [
+      ReorderItem(
+        productId: 'p6',
+        name: 'Parfum Thiouraye',
+        onHand: 2,
+        perDay: 1.2,
+        daysLeft: 1,
+        suggested: 15,
+        unitCost: 3000,
+      ),
+      ReorderItem(productId: 'p3', name: 'Huile de coco', onHand: 3, perDay: 0, suggested: 7, unitCost: 1500),
+    ],
+    estimatedCost: 55500,
+  );
+
+  /// Inventaires envoyés : quantités comptées par produit.
+  final counts = <Map<String, double>>[];
+
+  @override
+  Future<StockCount> countStock(Map<String, double> counted, {String? note}) async {
+    counts.add(Map.of(counted));
+    return StockCount(id: 'inv1', number: 'INV-2026-0001', createdAt: DateTime(2026, 11, 16, 18), missingValue: 4000);
+  }
+
+  @override
+  Future<List<StockCount>> stockCounts() async => [
+    StockCount(
+      id: 'inv1',
+      number: 'INV-2026-0001',
+      createdAt: DateTime(2026, 11, 16, 18),
+      countedLines: 2,
+      adjusted: 1,
+      missingValue: 4000,
+    ),
+  ];
+
+  @override
+  Future<StockCount> stockCount(String id) async => StockCount(
+    id: id,
+    number: 'INV-2026-0001',
+    createdAt: DateTime(2026, 11, 16, 18),
+    missingValue: 4000,
+    items: const [(name: 'Parfum Thiouraye', before: 2, counted: 0, delta: -2)],
+  );
+
+  @override
   Future<List<int>> importTemplate() async => [1, 2, 3];
 
   /// Imports reçus : (nom du fichier, aperçu seulement).

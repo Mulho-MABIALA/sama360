@@ -41,7 +41,10 @@ import 'features/purchasing/purchase_screen.dart';
 import 'features/purchasing/purchases_screen.dart';
 import 'features/customers/customers_screens.dart';
 import 'features/home/home_screen.dart';
+import 'features/inventory/count_screen.dart';
+import 'features/inventory/reorder_screen.dart';
 import 'features/inventory/stock_screen.dart';
+import 'features/reports/day_screen.dart';
 import 'core/models.dart';
 import 'features/catalog/categories_screen.dart';
 import 'features/catalog/import_screen.dart';
@@ -175,6 +178,7 @@ final routerProvider = Provider<GoRouter>((ref) {
           supplierId: s.uri.queryParameters['supplierId'],
           lowStock: s.uri.queryParameters['low'] == '1',
           prefill: s.extra is PurchasePrefill ? s.extra! as PurchasePrefill : null,
+          initialLines: s.extra is List<PurchaseLineDraft> ? s.extra! as List<PurchaseLineDraft> : const [],
         ),
       ),
       GoRoute(path: '/locations', builder: (_, _) => const LocationsScreen()),
@@ -219,6 +223,17 @@ final routerProvider = Provider<GoRouter>((ref) {
       ),
       GoRoute(path: '/categories', builder: (_, _) => const CategoriesScreen()),
       GoRoute(path: '/products/import', builder: (_, _) => const ImportProductsScreen()),
+      GoRoute(
+        path: '/day',
+        builder: (_, s) => DayScreen(date: s.uri.queryParameters['date']),
+      ),
+      GoRoute(path: '/reorder', builder: (_, _) => const ReorderScreen()),
+      GoRoute(path: '/inventory/count', builder: (_, _) => const StockCountScreen()),
+      GoRoute(path: '/inventory/counts', builder: (_, _) => const StockCountsScreen()),
+      GoRoute(
+        path: '/inventory/counts/:id',
+        builder: (_, s) => StockCountDetailScreen(id: s.pathParameters['id']!),
+      ),
       GoRoute(
         path: '/products/new',
         builder: (_, s) => ProductEditorScreen(

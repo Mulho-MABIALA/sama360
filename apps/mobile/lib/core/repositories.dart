@@ -493,6 +493,40 @@ class SamaRepository {
     ),
   );
 
+  /// « Ma journée » : ventes, argent, crédits, caisse, stock d'un jour (aujourd'hui par défaut).
+  Future<DayOverview> dayOverview({String? date}) async =>
+      DayOverview.fromJson(await api.get<Map<String, dynamic>>('/v1/sales/day-summary', query: {'date': ?date}));
+
+  /// Ce qu'il faut recommander bientôt, d'après le rythme des ventes.
+  Future<({List<ReorderItem> items, int? estimatedCost})> reorder() async {
+    final j = await api.get<Map<String, dynamic>>('/v1/inventory/reorder');
+    return (
+      items: [for (final i in (j['items'] as List?) ?? const []) ReorderItem.fromJson(i as Map<String, dynamic>)],
+      estimatedCost: (j['estimatedCost'] as num?)?.toInt(),
+    );
+  }
+
+  /// Inventaire : quantités comptées par produit ; les écarts corrigent le stock.
+  Future<StockCount> countStock(Map<String, double> counted, {String? note}) async => StockCount.fromJson(
+    await api.post<Map<String, dynamic>>(
+      '/v1/inventory/counts',
+      data: {
+        'items': [
+          for (final e in counted.entries) {'productId': e.key, 'counted': e.value},
+        ],
+        'note': ?note,
+      },
+    ),
+  );
+
+  Future<List<StockCount>> stockCounts() async => [
+    for (final c in await api.get<List<dynamic>>('/v1/inventory/counts'))
+      StockCount.fromJson(c as Map<String, dynamic>),
+  ];
+
+  Future<StockCount> stockCount(String id) async =>
+      StockCount.fromJson(await api.get<Map<String, dynamic>>('/v1/inventory/counts/$id'));
+
   /// Fichier Excel modèle pour importer des articles.
   Future<List<int>> importTemplate() => api.getBytes('/v1/catalog/import/template');
 

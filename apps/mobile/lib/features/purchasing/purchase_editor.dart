@@ -34,8 +34,18 @@ class PurchasePrefill {
 
 /// Création ou modification d'un bon de commande, ou achat direct (marchandise déjà reçue).
 class PurchaseEditorScreen extends ConsumerStatefulWidget {
-  const PurchaseEditorScreen({super.key, this.editId, this.supplierId, this.lowStock = false, this.prefill});
+  const PurchaseEditorScreen({
+    super.key,
+    this.editId,
+    this.supplierId,
+    this.lowStock = false,
+    this.prefill,
+    this.initialLines = const [],
+  });
   final String? editId;
+
+  /// Depuis « À commander » : les articles et quantités choisis (fournisseur à choisir).
+  final List<PurchaseLineDraft> initialLines;
   final String? supplierId;
   final PurchasePrefill? prefill;
 
@@ -81,6 +91,7 @@ class _PurchaseEditorScreenState extends ConsumerState<PurchaseEditorScreen> {
           if (widget.supplierId != null) {
             _supplier = (await ref.read(supplierProvider(widget.supplierId!).future)).supplier;
           }
+          _lines.addAll(widget.initialLines);
           if (widget.lowStock) await _addLowStock(silent: true);
         }
       } catch (e) {

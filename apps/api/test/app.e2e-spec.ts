@@ -5389,6 +5389,84 @@ describe('Socle XIM (e2e)', () => {
     });
   });
 
+  describe('Inventaire, à commander, ma journée', () => {
+    it('inventaire gardé avec la valeur des manques ; liste à commander ; résumé du jour', async () => {
+      const biz = (
+        await http.post('/v1/businesses').set(auth(awa.accessToken)).send({ name: 'Boutique Khady' }).expect(201)
+      ).body.business.id;
+      const O = () => auth(awa.accessToken, biz);
+      const mk = async (name: string, price: number, cost: number, qty: number, low = 5) => {
+        const id = (
+          await http
+            .post('/v1/catalog/products')
+            .set(O())
+            .send({ name, price, cost, lowStockThreshold: low })
+            .expect(201)
+        ).body.id;
+        await http
+          .post('/v1/inventory/movements')
+          .set(O())
+          .send({ productId: id, type: 'purchase', quantity: qty })
+          .expect(201);
+        return id as string;
+      };
+      const huile = await mk('Huile 1 L', 1500, 1200, 40);
+      const savon = await mk('Savon', 500, 300, 20);
+      const sucre = await mk('Sucre 1 kg', 800, 650, 3);
+
+      // Inventaire : 2 savons manquent, 1 huile en trop
+      const inv = (
+        await http
+          .post('/v1/inventory/counts')
+          .set(O())
+          .send({
+            items: [
+              { productId: savon, counted: 18 },
+              { productId: huile, counted: 41 },
+            ],
+          })
+          .expect(201)
+      ).body;
+      expect(inv).toMatchObject({ adjusted: 2, missingValue: 600, extraValue: 1200 });
+      expect(inv.number).toMatch(/^INV-\d{4}-0001$/);
+      const list = (await http.get('/v1/inventory/counts').set(O()).expect(200)).body;
+      expect(list[0]).toMatchObject({ id: inv.id, countedLines: 2, adjusted: 2, missingValue: 600 });
+      const one = (await http.get(`/v1/inventory/counts/${inv.id}`).set(O()).expect(200)).body;
+      expect(one.items).toEqual([
+        expect.objectContaining({ name: 'Savon', before: 20, counted: 18, delta: -2 }),
+        expect.objectContaining({ name: 'Huile 1 L', before: 40, counted: 41, delta: 1 }),
+      ]);
+
+      // Ventes : l'huile part vite (36 aujourd'hui) → à commander ; le sucre est sous le seuil
+      await http
+        .post('/v1/sales')
+        .set(O())
+        .send({ items: [{ productId: huile, quantity: 36 }], payments: [{ method: 'cash', amount: 54000 }] })
+        .expect(201);
+      await relay.relayOnce();
+      await waitFor(
+        async () => (await http.get('/v1/inventory/reorder').set(O()).expect(200)).body.items.length,
+        (n) => n === 2,
+      );
+      const re = (await http.get('/v1/inventory/reorder').set(O()).expect(200)).body;
+      expect(re.items.map((i: { name: string }) => i.name)).toEqual(['Huile 1 L', 'Sucre 1 kg']);
+      // 36 / 30 = 1,2 par jour, 5 en stock → 4 jours ; de quoi tenir 14 jours : 17 - 5 = 12
+      expect(re.items[0]).toMatchObject({ onHand: 5, perDay: 1.2, daysLeft: 4, suggested: 12, unitCost: 1200 });
+      expect(re.items[1]).toMatchObject({ onHand: 3, daysLeft: null, suggested: 7 });
+      expect(re.estimatedCost).toBe(12 * 1200 + 7 * 650);
+
+      const day = (await http.get('/v1/sales/day-summary').set(O()).expect(200)).body;
+      expect(day).toMatchObject({
+        salesCount: 1,
+        revenue: 54000,
+        grossProfit: 54000 - 36 * 1200,
+        lowStock: { count: 2, names: ['Sucre 1 kg', 'Huile 1 L'] },
+        top: [{ name: 'Huile 1 L', quantity: 36, revenue: 54000 }],
+      });
+      expect(day.cash.net).toBe(54000);
+    });
+  });
+
   describe('Back office XIM', () => {
     it('tableau de bord, commerçants, gestes de l’équipe, réservé aux admins', async () => {
       const A = () => auth(adminToken!);

@@ -121,6 +121,29 @@ class _StockScreenState extends ConsumerState<StockScreen> {
             child: ListView(
               padding: const EdgeInsets.fromLTRB(16, 0, 16, 120),
               children: [
+                // Les deux gestes du stock : recompter, recommander
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 10),
+                  child: Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: [
+                      ActionChip(
+                        key: const Key('stock_reorder'),
+                        avatar: Icon(Icons.shopping_cart_checkout_rounded, size: 18, color: AppColors.green),
+                        label: const Text('À commander'),
+                        onPressed: () => context.push('/reorder'),
+                      ),
+                      if (ref.can('inventory:write'))
+                        ActionChip(
+                          key: const Key('stock_count'),
+                          avatar: Icon(Icons.fact_check_rounded, size: 18, color: AppColors.green),
+                          label: const Text('Faire l’inventaire'),
+                          onPressed: () => context.push('/inventory/count'),
+                        ),
+                    ],
+                  ),
+                ),
                 // Tuiles de même hauteur, même si un libellé passe sur deux lignes
                 IntrinsicHeight(
                   child: Row(
