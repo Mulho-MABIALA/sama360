@@ -1383,10 +1383,22 @@ describe('Socle XIM (e2e)', () => {
           .expect(201)
       ).body.id;
 
-      // Changer le prix de vente est réservé au gérant
-      const priced = await sell(binta, 20000, 0, {}, cashier).expect(403);
-      expect(priced.body.error.message).toBe('Seuls le propriétaire et le gérant peuvent changer le prix de vente');
-      await sell(binta, 20000, 0).expect(201);
+      // Le vendeur peut changer le prix de vente : le gérant est averti (pas quand c'est lui qui le fait)
+      const priced = (await sell(binta, 20000, 0, {}, cashier).expect(201)).body;
+      const alerts = (await http.get('/v1/notifications?limit=50').set(A()).expect(200)).body.items as {
+        kind: string;
+        title: string;
+        body: string;
+        link: string;
+      }[];
+      const changed = alerts.filter((n) => n.kind === 'price_changed');
+      expect(changed).toEqual([
+        expect.objectContaining({
+          title: `Ibou Ndiaye a changé un prix (${priced.number})`,
+          body: 'Pagne wax : 20 000 F au lieu de 10 000 F',
+          link: `/sales/${priced.id}`,
+        }),
+      ]);
       const over = await sell(binta, 10000, 0).expect(422);
       expect(over.body.error).toMatchObject({
         code: 'CREDIT_LIMIT_EXCEEDED',

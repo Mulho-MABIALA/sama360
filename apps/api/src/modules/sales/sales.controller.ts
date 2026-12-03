@@ -112,17 +112,13 @@ export class SalesController {
     if (discounted && !hasPermission(t.permissions, 'catalog:write')) {
       throw AppError.forbidden('Seuls le propriétaire et le gérant peuvent accorder une remise');
     }
-    // Prix de vente changé pour un article du catalogue : même règle que les remises
-    if (
-      input.items.some((i) => i.productId && i.unitPrice !== undefined) &&
-      !hasPermission(t.permissions, 'catalog:write')
-    ) {
-      throw AppError.forbidden('Seuls le propriétaire et le gérant peuvent changer le prix de vente');
-    }
-    const result = await this.salesService.create(t.businessId, user.id, {
-      ...input,
-      locationId: locationFor(t, input.locationId),
-    });
+    // Un vendeur peut changer le prix de vente (client fidèle, marchandage…) : le gérant est averti
+    const result = await this.salesService.create(
+      t.businessId,
+      user.id,
+      { ...input, locationId: locationFor(t, input.locationId) },
+      { alertPriceChanges: !hasPermission(t.permissions, 'catalog:write') },
+    );
     res.status(result.created ? 201 : 200);
     return result.sale;
   }

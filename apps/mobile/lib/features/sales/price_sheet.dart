@@ -10,17 +10,20 @@ import 'cart.dart';
 typedef LinePriceChoice = ({int? price, bool percent});
 
 /// « Prix de vente » d'un article pour cette vente seulement (le prix de la fiche ne change pas).
-Future<LinePriceChoice?> pickLinePrice(BuildContext context, CartLine line) => showModalBottomSheet<LinePriceChoice>(
-  context: context,
-  useRootNavigator: true,
-  isScrollControlled: true,
-  showDragHandle: true,
-  builder: (_) => _PriceSheet(line: line),
-);
+/// [manager] : propriétaire ou gérant (remise possible, pas d'alerte) ; sinon le gérant est averti.
+Future<LinePriceChoice?> pickLinePrice(BuildContext context, CartLine line, {bool manager = true}) =>
+    showModalBottomSheet<LinePriceChoice>(
+      context: context,
+      useRootNavigator: true,
+      isScrollControlled: true,
+      showDragHandle: true,
+      builder: (_) => _PriceSheet(line: line, manager: manager),
+    );
 
 class _PriceSheet extends StatefulWidget {
-  const _PriceSheet({required this.line});
+  const _PriceSheet({required this.line, required this.manager});
   final CartLine line;
+  final bool manager;
 
   @override
   State<_PriceSheet> createState() => _PriceSheetState();
@@ -88,6 +91,23 @@ class _PriceSheetState extends State<_PriceSheet> {
                 textAlign: TextAlign.center,
                 style: TextStyle(fontWeight: FontWeight.w800, color: AppColors.green),
               ),
+            if (!widget.manager && ok && p != l.catalogPrice) ...[
+              const SizedBox(height: 10),
+              Row(
+                key: const Key('line_price_alert'),
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Icon(Icons.notifications_active_outlined, size: 16, color: AppColors.warnText),
+                  const SizedBox(width: 6),
+                  Flexible(
+                    child: Text(
+                      'Le propriétaire sera prévenu de ce changement de prix.',
+                      style: TextStyle(color: AppColors.warnText, fontSize: 12.5, fontWeight: FontWeight.w600),
+                    ),
+                  ),
+                ],
+              ),
+            ],
             const SizedBox(height: 14),
             SizedBox(
               height: 52,
@@ -109,14 +129,15 @@ class _PriceSheetState extends State<_PriceSheet> {
                       child: const Text('Prix normal'),
                     ),
                   ),
-                Expanded(
-                  child: TextButton.icon(
-                    key: const Key('line_price_percent'),
-                    onPressed: () => Navigator.pop<LinePriceChoice>(context, (price: null, percent: true)),
-                    icon: const Icon(Icons.percent_rounded, size: 18),
-                    label: const Text('Remise en %'),
+                if (widget.manager)
+                  Expanded(
+                    child: TextButton.icon(
+                      key: const Key('line_price_percent'),
+                      onPressed: () => Navigator.pop<LinePriceChoice>(context, (price: null, percent: true)),
+                      icon: const Icon(Icons.percent_rounded, size: 18),
+                      label: const Text('Remise en %'),
+                    ),
                   ),
-                ),
               ],
             ),
           ],

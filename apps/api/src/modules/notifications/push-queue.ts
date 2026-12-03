@@ -15,6 +15,7 @@ export const PUSH_KINDS = new Set([
   'credit_stale',
   'invoices_overdue',
   'sale_voided',
+  'price_changed',
   'cash_open',
   'cash_open_team',
   'cash_close_tonight',

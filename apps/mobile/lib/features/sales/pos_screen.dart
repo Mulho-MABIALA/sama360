@@ -757,32 +757,31 @@ class _CartLines extends ConsumerWidget {
                                   ),
                                 ),
                               ),
-                              // Prix de vente de cet article pour ce client (ou une remise en %)
-                              if (discounts)
-                                IconButton(
-                                  key: Key('cart_price_${l.key}'),
-                                  tooltip: 'Changer le prix',
-                                  visualDensity: VisualDensity.compact,
-                                  onPressed: () async {
-                                    final r = await pickLinePrice(context, l);
-                                    if (r == null || !context.mounted) return;
-                                    if (r.percent) {
-                                      final d = await pickDiscount(
-                                        context,
-                                        title: 'Remise sur ${l.name}',
-                                        base: l.gross,
-                                        current: l.discount,
-                                      );
-                                      if (d != null) ctrl.setLineDiscount(l.key, d);
-                                    } else {
-                                      ctrl.setLinePrice(l.key, r.price);
-                                    }
-                                  },
-                                  icon: Icon(
-                                    l.priceChanged || l.discountAmount > 0 ? Icons.sell_rounded : Icons.sell_outlined,
-                                    color: AppColors.strongOf(_discountTone.$1, _discountTone.$2),
-                                  ),
+                              // Prix de vente de cet article pour ce client (ou une remise en %, gérant)
+                              IconButton(
+                                key: Key('cart_price_${l.key}'),
+                                tooltip: 'Changer le prix',
+                                visualDensity: VisualDensity.compact,
+                                onPressed: () async {
+                                  final r = await pickLinePrice(context, l, manager: discounts);
+                                  if (r == null || !context.mounted) return;
+                                  if (r.percent) {
+                                    final d = await pickDiscount(
+                                      context,
+                                      title: 'Remise sur ${l.name}',
+                                      base: l.gross,
+                                      current: l.discount,
+                                    );
+                                    if (d != null) ctrl.setLineDiscount(l.key, d);
+                                  } else {
+                                    ctrl.setLinePrice(l.key, r.price);
+                                  }
+                                },
+                                icon: Icon(
+                                  l.priceChanged || l.discountAmount > 0 ? Icons.sell_rounded : Icons.sell_outlined,
+                                  color: AppColors.strongOf(_discountTone.$1, _discountTone.$2),
                                 ),
+                              ),
                               IconButton(
                                 tooltip: 'Retirer un',
                                 onPressed: () => ctrl.remove(l.key),

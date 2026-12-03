@@ -115,15 +115,25 @@ void main() {
     expect((l.unitPrice, l.total, l.normalGross, l.priceChanged, l.wholesale), (3000, 6000, 7000, true, false));
   });
 
-  testWidgets('caisse : le vendeur ne peut pas faire de remise', (tester) async {
+  testWidgets('caisse : le vendeur change le prix mais ne fait pas de remise', (tester) async {
     phoneSize(tester);
     final (c, _) = await pumpSama(tester, location: '/pos', repo: CashierRepo());
     c.read(cartProvider.notifier).add(demoProducts[0]);
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('sale_discount')), findsNothing);
+    // Il peut changer le prix (le propriétaire est prévenu), mais pas faire de remise
     await tester.tap(find.byKey(const Key('cart_lines_open')));
     await tester.pumpAndSettle();
-    expect(find.byKey(const Key('cart_price_p1')), findsNothing);
+    await tester.tap(find.byKey(const Key('cart_price_p1')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('line_price_percent')), findsNothing);
+    expect(find.byKey(const Key('line_price_alert')), findsNothing);
+    await tester.enterText(find.byKey(const Key('line_price_value')), '3000');
+    await tester.pump();
+    expect(find.byKey(const Key('line_price_alert')), findsOneWidget);
+    await tester.tap(find.byKey(const Key('line_price_apply')));
+    await tester.pumpAndSettle();
+    expect(c.read(cartProvider).total, 3000);
   });
 
   testWidgets('stock : les produits sans prix d’achat sont signalés et filtrés', (tester) async {

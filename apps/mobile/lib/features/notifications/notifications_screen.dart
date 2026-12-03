@@ -19,6 +19,7 @@ const tabRoutes = {'/', '/pos', '/stock', '/customers'};
   'shop_order' => (Icons.shopping_bag_rounded, AppColors.green),
   'sale_voided' => (Icons.receipt_long_rounded, const Color(0xFFC62828)),
   'void_request' => (Icons.undo_rounded, const Color(0xFFD9822B)),
+  'price_changed' => (Icons.sell_rounded, const Color(0xFFD9822B)),
   'void_accepted' => (Icons.check_circle_rounded, AppColors.green),
   'void_rejected' => (Icons.do_not_disturb_on_rounded, const Color(0xFFC62828)),
   'invoices_overdue' => (Icons.request_quote_rounded, const Color(0xFF7A5AF8)),

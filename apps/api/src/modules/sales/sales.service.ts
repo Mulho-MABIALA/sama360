@@ -58,7 +58,12 @@ export class SalesService {
    * puis émet sale.completed (le stock est décrémenté par le module inventory).
    * Renvoie { created: false } si une vente avec le même id existe déjà.
    */
-  async create(businessId: string, cashierId: string, input: CreateSaleInput, opts: { skipStockCheck?: boolean } = {}) {
+  async create(
+    businessId: string,
+    cashierId: string,
+    input: CreateSaleInput,
+    opts: { skipStockCheck?: boolean; alertPriceChanges?: boolean } = {},
+  ) {
     return this.dbs.withTenant(businessId, async (tx) => {
       if (input.id) {
         const existing = await this.findFull(tx, input.id);
@@ -88,6 +93,8 @@ export class SalesService {
             .where(and(inArray(products.id, ids), isNull(products.deletedAt)))
         : [];
       const byId = new Map(catalog.map((p) => [p.id, p]));
+      // Prix de vente changé à la caisse (prix de la fiche ≠ prix tapé) : le gérant en est averti
+      const priceChanges: { name: string; quantity: number; normal: number; sold: number }[] = [];
 
       const lines: LineInput[] = input.items.map((it, i) => {
         if (it.productId) {
@@ -120,6 +127,14 @@ export class SalesService {
                 return d.toISOString().slice(0, 10);
               })()
             : null;
+          if (it.unitPrice !== undefined && it.unitPrice !== catalogUnitPrice(p, it.quantity)) {
+            priceChanges.push({
+              name: p.name,
+              quantity: it.quantity,
+              normal: catalogUnitPrice(p, it.quantity),
+              sold: it.unitPrice,
+            });
+          }
           return {
             productId: p.id,
             name: chosen.length ? `${p.name} + ${chosen.map((e) => e.name).join(', ')}`.slice(0, 160) : p.name,
@@ -254,6 +269,25 @@ export class SalesService {
           redeemedPoints: reward.points,
           settings: reward.settings,
           by: cashierId,
+        });
+      }
+
+      if (opts.alertPriceChanges && priceChanges.length) {
+        const [who] = await tx.select({ name: users.fullName }).from(users).where(eq(users.id, cashierId));
+        const lower = priceChanges.some((c) => c.sold < c.normal);
+        await this.notifications.push(tx, businessId, {
+          kind: 'price_changed',
+          title: `${who?.name ?? 'Un vendeur'} a ${lower ? 'baissé' : 'changé'} un prix (${number})`,
+          body: priceChanges
+            .map(
+              (c) =>
+                `${c.name} : ${fcfa(c.sold)} au lieu de ${fcfa(c.normal)}${c.quantity !== 1 ? ` (× ${c.quantity})` : ''}`,
+            )
+            .join(' · '),
+          link: `/sales/${id}`,
+          audience: 'sales:void',
+          actorId: cashierId,
+          dedupeKey: `price_changed:${id}`,
         });
       }
 
