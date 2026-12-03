@@ -172,6 +172,7 @@ class SideNav extends ConsumerWidget {
                     Center(
                       child: IconButton(
                         key: const Key('side_nav_toggle'),
+                        visualDensity: VisualDensity.compact,
                         tooltip: 'Ouvrir le menu',
                         onPressed: onToggle,
                         icon: Icon(Icons.keyboard_double_arrow_right_rounded, color: AppColors.muted),
@@ -179,7 +180,7 @@ class SideNav extends ConsumerWidget {
                     ),
                   const Center(child: BrandMark(size: 38)),
                 ],
-                const SizedBox(height: 22),
+                SizedBox(height: extended ? 22 : 10),
                 if (extended)
                   Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 14),

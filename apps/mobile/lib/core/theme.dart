@@ -254,6 +254,8 @@ abstract final class AppTheme {
         enabledBorder: border,
         focusedBorder: border.copyWith(borderSide: BorderSide(color: p.green, width: 2)),
         contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+        // Exemple dans un champ vide : très pâle, pour ne pas croire le champ déjà rempli
+        hintStyle: TextStyle(color: p.muted.withValues(alpha: 0.45), fontWeight: FontWeight.w400),
       ),
       filledButtonTheme: FilledButtonThemeData(
         style: FilledButton.styleFrom(

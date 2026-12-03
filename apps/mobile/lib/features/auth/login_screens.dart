@@ -181,8 +181,15 @@ class _PhoneScreenState extends ConsumerState<PhoneScreen> {
                           style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700, letterSpacing: 0.5),
                           decoration: InputDecoration(
                             labelText: 'Numéro',
-                            hintText: ref.watch(loginCountryProvider).example,
+                            hintText: 'ex. ${ref.watch(loginCountryProvider).example}',
+                            hintStyle: TextStyle(
+                              fontSize: 17,
+                              fontWeight: FontWeight.w400,
+                              letterSpacing: 0.5,
+                              color: AppColors.muted.withValues(alpha: 0.4),
+                            ),
                             prefixText: '+${ref.watch(loginCountryProvider).dial}  ',
+                            prefixStyle: TextStyle(fontSize: 18, fontWeight: FontWeight.w700, color: AppColors.ink),
                             errorText: _error,
                             errorMaxLines: 3,
                           ),
