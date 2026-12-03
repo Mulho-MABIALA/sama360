@@ -44,6 +44,7 @@ import 'features/home/home_screen.dart';
 import 'features/inventory/stock_screen.dart';
 import 'core/models.dart';
 import 'features/catalog/categories_screen.dart';
+import 'features/catalog/import_screen.dart';
 import 'features/catalog/variants_screen.dart';
 import 'features/catalog/product_editor.dart';
 import 'features/invoicing/document_editor.dart';
@@ -217,6 +218,7 @@ final routerProvider = Provider<GoRouter>((ref) {
         builder: (_, s) => TeamScreen(openInvite: s.uri.queryParameters['invite'] == '1'),
       ),
       GoRoute(path: '/categories', builder: (_, _) => const CategoriesScreen()),
+      GoRoute(path: '/products/import', builder: (_, _) => const ImportProductsScreen()),
       GoRoute(
         path: '/products/new',
         builder: (_, s) => ProductEditorScreen(

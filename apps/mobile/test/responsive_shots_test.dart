@@ -41,6 +41,7 @@ const screens = {
   'code_secret': '/pin/change',
   'nouveau_produit': '/products/new',
   'facture': '/invoices/new',
+  'import': '/products/import',
 };
 
 void main() {

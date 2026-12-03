@@ -1,3 +1,4 @@
+import ExcelJS from 'exceljs';
 /**
  * Parcours de bout en bout du socle XIM :
  * OTP → profil → entreprise → événements (outbox → BullMQ → abonnés) → catalogue,
@@ -5294,6 +5295,97 @@ describe('Socle XIM (e2e)', () => {
       const day = (await http.get('/v1/sales/summary').set(O()).expect(200)).body;
       expect(day.cash).toMatchObject({ refunds: 5000 });
       await http.post(`/v1/sales/${old.id}/void`).set(O()).send({ reason: 'Encore une fois' }).expect(409);
+    });
+  });
+
+  describe('Import d’articles', () => {
+    it('modèle Excel, aperçu avec les lignes à corriger, puis import (catégories et stock de départ)', async () => {
+      const biz = (
+        await http.post('/v1/businesses').set(auth(awa.accessToken)).send({ name: 'Grand Magasin Diop' }).expect(201)
+      ).body.business.id;
+      const O = () => auth(awa.accessToken, biz);
+      await http.post('/v1/catalog/categories').set(O()).send({ name: 'Boissons' }).expect(201);
+      await http.post('/v1/catalog/products').set(O()).send({ name: 'Eau 1,5 L', price: 300 }).expect(201);
+
+      const tpl = await http
+        .get('/v1/catalog/import/template')
+        .set(O())
+        .buffer(true)
+        .parse((res, cb) => {
+          const chunks: Buffer[] = [];
+          res.on('data', (c: Buffer) => chunks.push(c));
+          res.on('end', () => cb(null, Buffer.concat(chunks)));
+        })
+        .expect(200);
+      expect(tpl.headers['content-type']).toContain('spreadsheetml');
+
+      // Le commerçant remplit le modèle (les deux lignes d'exemple restent : elles sont ignorées)
+      const wb = new ExcelJS.Workbook();
+      await wb.xlsx.load(Uint8Array.from(tpl.body as Buffer).buffer);
+      const ws = wb.getWorksheet('Articles')!;
+      ws.addRow(['Coca-Cola 33 cl', 500, 350, 48, 'boissons', '5449000000996']);
+      ws.addRow(['Riz parfumé 25 kg', '17 500 F', '15.000', '10', 'Alimentation', '']);
+      ws.addRow(['Lait en poudre 400 g', 2500, null, null, 'Alimentation', '']);
+      ws.addRow(['Sans prix', null, 100, 3, '', '']);
+      ws.addRow(['Eau 1,5 L', 300, 200, 5, 'Boissons', '']);
+      ws.addRow(['Coca-Cola 33 cl', 500, 350, 1, '', '']);
+      ws.addRow(['Biscuits', 'deux cents', 100, 3, '', '']);
+      const file = Buffer.from(await wb.xlsx.writeBuffer());
+
+      const preview = (
+        await http
+          .post('/v1/catalog/import')
+          .set(O())
+          .field('dryRun', '1')
+          .attach('file', file, 'articles.xlsx')
+          .expect(200)
+      ).body;
+      expect(preview).toMatchObject({
+        total: 7,
+        ready: 3,
+        created: 0,
+        stockUnits: 58,
+        newCategories: ['Alimentation'],
+      });
+      expect(preview.errors).toEqual([
+        { line: 7, name: 'Sans prix', message: 'Prix de vente manquant' },
+        { line: 8, name: 'Eau 1,5 L', message: 'Existe déjà dans votre stock' },
+        { line: 9, name: 'Coca-Cola 33 cl', message: 'En double dans le fichier' },
+        { line: 10, name: 'Biscuits', message: 'Prix de vente illisible : « deux cents »' },
+      ]);
+      expect(preview.preview[1]).toMatchObject({ name: 'Riz parfumé 25 kg', price: 17500, cost: 15000, stock: 10 });
+      expect((await http.get('/v1/catalog/products').set(O()).expect(200)).body.data).toHaveLength(1);
+
+      const done = (await http.post('/v1/catalog/import').set(O()).attach('file', file, 'articles.xlsx').expect(200))
+        .body;
+      expect(done.created).toBe(3);
+      const list = (await http.get('/v1/catalog/products?search=Coca').set(O()).expect(200)).body.data;
+      expect(list[0]).toMatchObject({ price: 500, cost: 350, barcode: '5449000000996' });
+      const cats = (await http.get('/v1/catalog/categories').set(O()).expect(200)).body as {
+        name: string;
+        productCount: number;
+      }[];
+      expect(cats.map((c) => [c.name, c.productCount]).sort()).toEqual([
+        ['Alimentation', 2],
+        ['Boissons', 1],
+      ]);
+      const stock = (await http.get('/v1/inventory/stock').set(O()).expect(200)).body.items as {
+        name: string;
+        onHand: number;
+      }[];
+      expect(stock.find((i) => i.name === 'Riz parfumé 25 kg')?.onHand).toBe(10);
+
+      // CSV d'Excel en français (« ; »), titres différents
+      const csv = Buffer.from('Désignation;Prix;Qté;Famille\nSavon Lux;400;12;Hygiène\n', 'utf8');
+      const viaCsv = (await http.post('/v1/catalog/import').set(O()).attach('file', csv, 'liste.csv').expect(200)).body;
+      expect(viaCsv).toMatchObject({ created: 1, newCategories: ['Hygiène'] });
+
+      const bad = await http
+        .post('/v1/catalog/import')
+        .set(O())
+        .attach('file', Buffer.from('a;b\n1;2\n'), 'x.csv')
+        .expect(422);
+      expect(bad.body.error.message).toContain('Colonnes « Nom » et « Prix de vente » introuvables');
     });
   });
 

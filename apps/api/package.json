@@ -24,6 +24,7 @@
     "@sentry/nestjs": "^11.21.0",
     "bullmq": "^5.30.0",
     "drizzle-orm": "^0.45.4",
+    "exceljs": "^4.4.0",
     "ioredis": "^5.4.1",
     "pg": "^8.13.0",
     "reflect-metadata": "^0.2.2",

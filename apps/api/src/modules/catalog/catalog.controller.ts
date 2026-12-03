@@ -10,9 +10,12 @@ import {
   Post,
   Put,
   Query,
+  Res,
+  StreamableFile,
   UploadedFile,
   UseInterceptors,
 } from '@nestjs/common';
+import type { Response } from 'express';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { and, asc, desc, eq, ilike, inArray, isNull, lt, or, SQL, sql } from 'drizzle-orm';
 import { z } from 'zod';
@@ -27,6 +30,11 @@ import { PageQuery, parse } from '../../shared/http/zod';
 import { newId } from '../../shared/ids';
 import { env } from '../../shared/config/env';
 import { FilesService } from '../files/files.service';
+import { InventoryService } from '../inventory/inventory.service';
+import { buildTemplate, norm, parseMoney, parseQty, readSheet } from './catalog-import';
+
+/** Import d'un fichier : au plus tant de lignes à la fois. */
+const MAX_IMPORT_ROWS = 2000;
 
 const amount = z.coerce.number().int().min(0).max(1_000_000_000_000);
 
@@ -173,7 +181,180 @@ export class CatalogController {
     private readonly dbs: DbService,
     private readonly outbox: OutboxService,
     private readonly filesService: FilesService,
+    private readonly inventory: InventoryService,
   ) {}
+
+  // ---------- Import depuis Excel ----------
+
+  /** Fichier modèle à remplir (Excel), avec les catégories de la boutique dans l'aide. */
+  @Get('import/template')
+  @RequirePermission('catalog:write')
+  async importTemplate(@CurrentTenant() t: TenantContext, @Res({ passthrough: true }) res: Response) {
+    const cats = await this.dbs.withTenant(t.businessId, (tx) =>
+      tx.select({ name: categories.name }).from(categories).orderBy(asc(categories.position), asc(categories.name)),
+    );
+    res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+    res.setHeader('Content-Disposition', 'attachment; filename="xim-articles.xlsx"');
+    return new StreamableFile(await buildTemplate(cats.map((c) => c.name)));
+  }
+
+  /**
+   * Import de nombreux articles d'un coup (Excel .xlsx ou CSV). Avec `dryRun` : rien n'est enregistré,
+   * on rend ce qui serait ajouté et les lignes à corriger. Sinon, les lignes correctes sont ajoutées
+   * (catégories créées au besoin, stock de départ au prix d'achat) ; les autres sont ignorées.
+   */
+  @Post('import')
+  @HttpCode(200)
+  @RequirePermission('catalog:write')
+  @UseInterceptors(FileInterceptor('file', { limits: { fileSize: 10 * 1024 * 1024, files: 1 } }))
+  async importProducts(
+    @CurrentTenant() t: TenantContext,
+    @CurrentUser() user: AuthUser,
+    @Body() body: { dryRun?: string },
+    @UploadedFile() file?: { buffer: Buffer; size: number; originalname?: string },
+  ) {
+    if (!file?.buffer?.length) throw new AppError('VALIDATION_FAILED', 'Choisissez un fichier Excel ou CSV', 422);
+    const dryRun = body?.dryRun === '1' || body?.dryRun === 'true';
+    let sheet: Awaited<ReturnType<typeof readSheet>>;
+    try {
+      sheet = await readSheet(file.buffer, file.originalname ?? 'articles.xlsx');
+    } catch {
+      throw new AppError('VALIDATION_FAILED', 'Fichier illisible : enregistrez-le en Excel (.xlsx) ou en CSV', 422);
+    }
+    if (sheet.missing.length) {
+      throw new AppError(
+        'VALIDATION_FAILED',
+        'Colonnes « Nom » et « Prix de vente » introuvables : utilisez le fichier modèle de XIM',
+        422,
+      );
+    }
+    if (sheet.rows.length === 0) throw new AppError('VALIDATION_FAILED', 'Le fichier ne contient aucun article', 422);
+    if (sheet.rows.length > MAX_IMPORT_ROWS) {
+      throw new AppError(
+        'VALIDATION_FAILED',
+        `${sheet.rows.length} lignes : importez au plus ${MAX_IMPORT_ROWS} articles à la fois (coupez le fichier en deux)`,
+        422,
+      );
+    }
+
+    return this.dbs.withTenant(t.businessId, async (tx) => {
+      const existing = (
+        await tx.execute(sql`
+          SELECT lower(name) AS name, barcode FROM catalog.products WHERE deleted_at IS NULL`)
+      ).rows as { name: string; barcode: string | null }[];
+      const names = new Set(existing.map((e) => e.name));
+      const codes = new Set(existing.map((e) => e.barcode).filter(Boolean) as string[]);
+      const cats = await tx.select({ id: categories.id, name: categories.name }).from(categories);
+      const catByName = new Map(cats.map((c) => [norm(c.name), c]));
+
+      type Ok = { line: number; name: string; price: number; cost: number; stock: number; category: string | null };
+      const ok: Ok[] = [];
+      const errors: { line: number; name: string; message: string }[] = [];
+      const seen = new Set<string>();
+      for (const r of sheet.rows) {
+        const fail = (message: string) => errors.push({ line: r.line, name: r.name, message });
+        const price = parseMoney(r.price);
+        const cost = parseMoney(r.cost);
+        const stock = parseQty(r.stock);
+        if (!r.name) fail('Nom manquant');
+        else if (r.name.length > 160) fail('Nom trop long (160 caractères au plus)');
+        else if (price === null) fail('Prix de vente manquant');
+        else if (Number.isNaN(price) || price <= 0) fail(`Prix de vente illisible : « ${r.price} »`);
+        else if (cost !== null && Number.isNaN(cost)) fail(`Prix d’achat illisible : « ${r.cost} »`);
+        else if (stock !== null && Number.isNaN(stock)) fail(`Stock illisible : « ${r.stock} »`);
+        else if (names.has(r.name.toLowerCase())) fail('Existe déjà dans votre stock');
+        else if (seen.has(r.name.toLowerCase())) fail('En double dans le fichier');
+        else if (r.barcode && (codes.has(r.barcode) || seen.has(`#${r.barcode}`)))
+          fail(`Code-barres ${r.barcode} déjà utilisé`);
+        else {
+          seen.add(r.name.toLowerCase());
+          if (r.barcode) seen.add(`#${r.barcode}`);
+          ok.push({
+            line: r.line,
+            name: r.name,
+            price: price!,
+            cost: cost ?? 0,
+            stock: stock ?? 0,
+            category: r.category || null,
+          });
+          (ok[ok.length - 1] as Ok & { barcode?: string }).barcode = r.barcode || undefined;
+        }
+      }
+
+      // Gratuit : le nombre d'articles est limité
+      if (!t.pro) {
+        const room = FREE_LIMITS.products - existing.length;
+        if (ok.length > room) {
+          throw proRequired(
+            'catalog',
+            `Le plan gratuit permet ${FREE_LIMITS.products} produits (place pour ${Math.max(room, 0)}) : passez à Pro pour importer les ${ok.length}`,
+            { limit: FREE_LIMITS.products },
+          );
+        }
+      }
+      const newCategories = [
+        ...new Set(ok.map((o) => o.category).filter((c): c is string => !!c && !catByName.has(norm(c)))),
+      ];
+      const summary = {
+        total: sheet.rows.length,
+        ready: ok.length,
+        stockUnits: ok.reduce((n, o) => n + o.stock, 0),
+        newCategories,
+        errors,
+        preview: ok.slice(0, 50).map(({ line, name, price, cost, stock, category }) => ({
+          line,
+          name,
+          price,
+          cost,
+          stock,
+          category,
+        })),
+        created: 0,
+      };
+      if (dryRun || ok.length === 0) return summary;
+
+      for (const name of newCategories) {
+        const [c] = await tx
+          .insert(categories)
+          .values({ id: newId(), businessId: t.businessId, name: name.slice(0, 80), position: 0 })
+          .returning({ id: categories.id, name: categories.name });
+        catByName.set(norm(c.name), c);
+      }
+      for (const o of ok as (Ok & { barcode?: string })[]) {
+        const input = parse(ProductInput, {
+          name: o.name,
+          price: o.price,
+          cost: o.cost,
+          barcode: o.barcode ?? null,
+          categoryId: o.category ? (catByName.get(norm(o.category))?.id ?? null) : null,
+        });
+        const [product] = await tx
+          .insert(products)
+          .values({ ...input, id: newId(), businessId: t.businessId })
+          .returning();
+        if (o.stock > 0) {
+          await this.inventory.applyMovement(tx, {
+            businessId: t.businessId,
+            productId: product.id,
+            warehouseId: t.warehouseId,
+            type: 'purchase',
+            quantity: o.stock,
+            unitCost: o.cost > 0 ? o.cost : null,
+            note: 'Stock de départ (import)',
+            createdBy: user.id,
+          });
+        }
+        await this.outbox.record(tx, {
+          type: 'product.updated',
+          businessId: t.businessId,
+          aggregateId: product.id,
+          actorId: user.id,
+          payload: { productId: product.id, price: product.price, cost: product.cost, published: product.published },
+        });
+      }
+      return { ...summary, created: ok.length };
+    });
+  }
 
   // ---------- Catégories ----------
 

@@ -4148,3 +4148,45 @@ class Repayment {
     cashierName: j['cashierName'] as String?,
   );
 }
+
+/// Résultat d'un import d'articles (aperçu ou import fait).
+class ImportSummary {
+  const ImportSummary({
+    required this.total,
+    required this.ready,
+    required this.created,
+    this.stockUnits = 0,
+    this.newCategories = const [],
+    this.errors = const [],
+    this.preview = const [],
+  });
+  final int total;
+  final int ready;
+  final int created;
+  final double stockUnits;
+  final List<String> newCategories;
+  final List<({int line, String name, String message})> errors;
+  final List<({String name, int price, int cost, double stock, String? category})> preview;
+
+  factory ImportSummary.fromJson(Map<String, dynamic> j) => ImportSummary(
+    total: _int(j['total']),
+    ready: _int(j['ready']),
+    created: _int(j['created']),
+    stockUnits: _num(j['stockUnits']),
+    newCategories: [for (final c in (j['newCategories'] as List?) ?? const []) '$c'],
+    errors: [
+      for (final e in (j['errors'] as List?) ?? const [])
+        (line: _int((e as Map)['line']), name: '${e['name'] ?? ''}', message: '${e['message']}'),
+    ],
+    preview: [
+      for (final p in (j['preview'] as List?) ?? const [])
+        (
+          name: '${(p as Map)['name']}',
+          price: _int(p['price']),
+          cost: _int(p['cost']),
+          stock: _num(p['stock']),
+          category: p['category'] as String?,
+        ),
+    ],
+  );
+}

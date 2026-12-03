@@ -493,6 +493,21 @@ class SamaRepository {
     ),
   );
 
+  /// Fichier Excel modèle pour importer des articles.
+  Future<List<int>> importTemplate() => api.getBytes('/v1/catalog/import/template');
+
+  /// Import d'articles depuis Excel ou CSV ; [dryRun] : aperçu seulement, rien n'est enregistré.
+  Future<ImportSummary> importProducts(List<int> bytes, String filename, {bool dryRun = false}) async =>
+      ImportSummary.fromJson(
+        await api.upload<Map<String, dynamic>>(
+          '/v1/catalog/import',
+          bytes,
+          filename: filename,
+          fields: {if (dryRun) 'dryRun': '1'},
+          receiveTimeout: const Duration(minutes: 2),
+        ),
+      );
+
   /// Envoie (ou remplace) la photo d'un produit.
   Future<Product> uploadProductImage(String productId, List<int> bytes, {String filename = 'photo.jpg'}) async =>
       Product.fromJson(

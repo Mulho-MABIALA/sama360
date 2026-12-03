@@ -109,6 +109,30 @@ class FakeRepo extends SamaRepository {
   final categoryOps = <String>[];
 
   @override
+  Future<List<int>> importTemplate() async => [1, 2, 3];
+
+  /// Imports reçus : (nom du fichier, aperçu seulement).
+  final imports = <(String, bool)>[];
+
+  @override
+  Future<ImportSummary> importProducts(List<int> bytes, String filename, {bool dryRun = false}) async {
+    imports.add((filename, dryRun));
+    return ImportSummary(
+      total: 4,
+      ready: 3,
+      created: dryRun ? 0 : 3,
+      stockUnits: 58,
+      newCategories: const ['Alimentation'],
+      errors: const [(line: 7, name: 'Sans prix', message: 'Prix de vente manquant')],
+      preview: const [
+        (name: 'Coca-Cola 33 cl', price: 500, cost: 350, stock: 48.0, category: 'Boissons'),
+        (name: 'Riz parfumé 25 kg', price: 17500, cost: 15000, stock: 10.0, category: 'Alimentation'),
+        (name: 'Lait en poudre 400 g', price: 2500, cost: 0, stock: 0.0, category: 'Alimentation'),
+      ],
+    );
+  }
+
+  @override
   Future<Product> saveProduct(ProductDraft d, {String? id, String? key}) async {
     savedDrafts.add((id, d));
     if (d.barcode == '0000000000000') {

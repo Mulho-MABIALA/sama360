@@ -37,6 +37,16 @@ class ProductEditorScreen extends ConsumerStatefulWidget {
 
 class _ProductEditorScreenState extends ConsumerState<ProductEditorScreen> {
   final _op = OpKey(); // même clé à chaque essai : pas de doublon
+  final _nameFocus = FocusNode();
+
+  /// Saisie en rafale : articles ajoutés depuis l'ouverture de la fiche.
+  int _added = 0;
+
+  /// Le dernier code-barres venait du scanner : on rouvre le scanner pour l'article suivant.
+  bool _scanned = false;
+
+  /// « Ajouter et suivant » : seulement à la création depuis le stock (pas depuis un scan en caisse).
+  bool get _canChain => !_editing && widget.initialBarcode == null;
   final _name = TextEditingController();
   final _price = TextEditingController();
   final _cost = TextEditingController();
@@ -163,6 +173,7 @@ class _ProductEditorScreenState extends ConsumerState<ProductEditorScreen> {
     ]) {
       c.dispose();
     }
+    _nameFocus.dispose();
     super.dispose();
   }
 
@@ -170,10 +181,32 @@ class _ProductEditorScreenState extends ConsumerState<ProductEditorScreen> {
 
   Future<void> _scan() async {
     final code = await ref.read(barcodeScannerProvider)(context);
-    if (code != null) setState(() => _barcode.text = code);
+    if (code != null) {
+      setState(() {
+        _barcode.text = code;
+        _scanned = true;
+        _more = true;
+      });
+    }
   }
 
-  Future<void> _save({bool thenVariants = false}) async {
+  /// Fiche vidée pour l'article suivant ; la catégorie, l'unité et les réglages restent.
+  void _resetForNext() {
+    setState(() {
+      for (final c in [_name, _price, _cost, _qty, _barcode, _sku, _wPrice, _wQty, _packSize, _packPrice, _warranty]) {
+        c.clear();
+      }
+      _photos = [];
+      _serverPhotos = const [];
+      _extras.clear();
+      _expires = null;
+      _errors.clear();
+      _busy = false;
+    });
+    _nameFocus.requestFocus();
+  }
+
+  Future<void> _save({bool thenVariants = false, bool thenNext = false}) async {
     final price = _int(_price);
     final cost = _int(_cost) ?? 0;
     var wPrice = _int(_wPrice);
@@ -277,6 +310,15 @@ class _ProductEditorScreenState extends ConsumerState<ProductEditorScreen> {
       if (thenVariants) {
         // Nouveau produit : on enchaîne sur ses tailles, couleurs…
         context.pushReplacement('/products/${saved.id}/variants');
+        return;
+      }
+      if (thenNext && _canChain) {
+        _added++;
+        showInfo(context, '« ${saved.name} » ajouté. Au suivant !');
+        final scanAgain = _scanned;
+        _resetForNext();
+        // Scan en continu : on scanne l'article suivant tout de suite
+        if (scanAgain) await _scan();
         return;
       }
       showInfo(context, _editing ? 'Fiche enregistrée' : 'Produit ajouté');
@@ -574,9 +616,47 @@ class _ProductEditorScreenState extends ConsumerState<ProductEditorScreen> {
                                 label: Text('Variante « ${_product!.variantLabel} » : voir toutes les variantes'),
                               ),
                             ),
+                          // Beaucoup d'articles à créer : l'import Excel va plus vite
+                          if (_canChain && _added == 0)
+                            Padding(
+                              padding: const EdgeInsets.only(bottom: 10),
+                              child: InkWell(
+                                key: const Key('pImportHint'),
+                                borderRadius: BorderRadius.circular(12),
+                                onTap: () => context.push('/products/import'),
+                                child: Padding(
+                                  padding: const EdgeInsets.symmetric(vertical: 4),
+                                  child: Row(
+                                    children: [
+                                      Icon(Icons.upload_file_rounded, size: 18, color: AppColors.green),
+                                      const SizedBox(width: 6),
+                                      Expanded(
+                                        child: Text(
+                                          'Beaucoup d’articles ? Importez-les depuis Excel',
+                                          style: TextStyle(color: AppColors.green, fontWeight: FontWeight.w700),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            ),
+                          if (_added > 0)
+                            Padding(
+                              padding: const EdgeInsets.only(bottom: 10),
+                              child: Text(
+                                _added == 1
+                                    ? '1 article ajouté. Le suivant :'
+                                    : '$_added articles ajoutés. Le suivant :',
+                                key: const Key('pAddedCount'),
+                                style: TextStyle(color: AppColors.green, fontWeight: FontWeight.w800),
+                              ),
+                            ),
                           TextField(
                             key: const Key('pName'),
                             controller: _name,
+                            focusNode: _nameFocus,
+                            textInputAction: TextInputAction.next,
                             // Le nom d'une variante suit celui de son modèle
                             enabled: !(_product?.isVariant ?? false),
                             textCapitalization: TextCapitalization.sentences,
@@ -590,6 +670,7 @@ class _ProductEditorScreenState extends ConsumerState<ProductEditorScreen> {
                                   key: const Key('pPrice'),
                                   controller: _price,
                                   keyboardType: TextInputType.number,
+                                  textInputAction: TextInputAction.next,
                                   inputFormatters: digits,
                                   onChanged: (_) => setState(() {}),
                                   decoration: InputDecoration(
@@ -606,6 +687,9 @@ class _ProductEditorScreenState extends ConsumerState<ProductEditorScreen> {
                                     key: const Key('pQty'),
                                     controller: _qty,
                                     keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                                    textInputAction: _seesCosts ? TextInputAction.next : TextInputAction.done,
+                                    // Sans prix d'achat à saisir, Entrée ajoute et passe au suivant
+                                    onSubmitted: _seesCosts ? null : (_) => _save(thenNext: _canChain),
                                     onChanged: (_) =>
                                         _errors.containsKey('qty') ? setState(() => _errors.remove('qty')) : null,
                                     decoration: InputDecoration(
@@ -628,6 +712,9 @@ class _ProductEditorScreenState extends ConsumerState<ProductEditorScreen> {
                               controller: _cost,
                               keyboardType: TextInputType.number,
                               inputFormatters: digits,
+                              textInputAction: TextInputAction.done,
+                              // Entrée : ajoute et passe à l'article suivant (saisie rapide au clavier)
+                              onSubmitted: (_) => _save(thenNext: _canChain),
                               onChanged: (_) => setState(() => _errors.remove('cost')),
                               decoration: InputDecoration(
                                 labelText: _isService ? 'Coût (facultatif)' : 'Prix d’achat *',
@@ -990,11 +1077,31 @@ class _ProductEditorScreenState extends ConsumerState<ProductEditorScreen> {
                   child: Glass(
                     radius: 28,
                     padding: const EdgeInsets.all(14),
-                    child: BusyButton(
-                      label: _editing ? 'Enregistrer la fiche' : 'Ajouter le produit',
-                      busy: _busy,
-                      onPressed: _save,
-                    ),
+                    child: _canChain
+                        ? Row(
+                            children: [
+                              Expanded(
+                                child: SizedBox(
+                                  height: 54,
+                                  child: OutlinedButton.icon(
+                                    key: const Key('product_save_next'),
+                                    onPressed: _busy ? null : () => _save(thenNext: true),
+                                    icon: const Icon(Icons.playlist_add_rounded),
+                                    label: const Text('Ajouter et suivant', maxLines: 1),
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(width: 10),
+                              Expanded(
+                                child: BusyButton(label: 'Ajouter le produit', busy: _busy, onPressed: _save),
+                              ),
+                            ],
+                          )
+                        : BusyButton(
+                            label: _editing ? 'Enregistrer la fiche' : 'Ajouter le produit',
+                            busy: _busy,
+                            onPressed: _save,
+                          ),
                   ),
                 ),
               ],

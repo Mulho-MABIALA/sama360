@@ -70,6 +70,23 @@ class _StockScreenState extends ConsumerState<StockScreen> {
               color: const Color(0xFFE07A10),
               onPressed: () => context.push('/purchases'),
             ),
+          // Beaucoup d'articles d'un coup, depuis Excel
+          if (canCatalog)
+            MediaQuery.sizeOf(context).width < 600
+                // Téléphone : l'icône seule, le titre garde sa place
+                ? IconButton(
+                    key: const Key('stock_import'),
+                    tooltip: 'Importer depuis Excel',
+                    onPressed: () => context.push('/products/import'),
+                    icon: const Icon(Icons.upload_file_rounded, color: Color(0xFF0E7490)),
+                  )
+                : ToolAction(
+                    key: const Key('stock_import'),
+                    icon: Icons.upload_file_rounded,
+                    label: 'Importer',
+                    color: const Color(0xFF0E7490),
+                    onPressed: () => context.push('/products/import'),
+                  ),
           ToolAction(
             key: const Key('stock_categories'),
             icon: Icons.sell_rounded,
