@@ -313,7 +313,12 @@ class _Hero extends StatelessWidget {
           children: [
             if (chip != null) ...[chip, const SizedBox(width: 8)],
             Flexible(
-              child: Text(sub, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(color: muted, fontSize: 12)),
+              child: Text(
+                sub,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(color: muted, fontSize: 12),
+              ),
             ),
           ],
         ),
@@ -342,84 +347,84 @@ class _Hero extends StatelessWidget {
           tone: AuroraTone.deep,
           child: Stack(
             children: [
-            // Image du jour (monument ou fête), comme sur l'accueil de l'app
-            const Positioned.fill(child: MonumentBackdrop()),
-            // Voile plus sombre à gauche : les chiffres restent lisibles sur toutes les photos
-            Positioned.fill(
-              child: DecoratedBox(
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    begin: Alignment.centerLeft,
-                    end: Alignment.centerRight,
-                    // Téléphone : le texte couvre toute la largeur, voile plus uniforme
-                    colors: MediaQuery.sizeOf(context).width < 600
-                        ? const [Color(0xB3052A1F), Color(0x99052A1F), Color(0x80052A1F)]
-                        : const [Color(0xB3052A1F), Color(0x59052A1F), Color(0x0D052A1F)],
+              // Image du jour (monument ou fête), comme sur l'accueil de l'app
+              const Positioned.fill(child: MonumentBackdrop()),
+              // Voile plus sombre à gauche : les chiffres restent lisibles sur toutes les photos
+              Positioned.fill(
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      begin: Alignment.centerLeft,
+                      end: Alignment.centerRight,
+                      // Téléphone : le texte couvre toute la largeur, voile plus uniforme
+                      colors: MediaQuery.sizeOf(context).width < 600
+                          ? const [Color(0xB3052A1F), Color(0x99052A1F), Color(0x80052A1F)]
+                          : const [Color(0xB3052A1F), Color(0x59052A1F), Color(0x0D052A1F)],
+                    ),
                   ),
                 ),
               ),
-            ),
-            const Positioned(top: 14, right: 14, child: MonumentChip()),
-            Container(
-            width: double.infinity,
-            // Téléphone : place pour l'étiquette de la photo au-dessus des chiffres
-            padding: MediaQuery.sizeOf(context).width < 600
-                ? const EdgeInsets.fromLTRB(20, 60, 20, 20)
-                : const EdgeInsets.fromLTRB(24, 30, 24, 30),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                LayoutBuilder(
-                  builder: (context, c) => c.maxWidth >= 560
-                      ? IntrinsicHeight(
-                          child: Row(
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
-                            children: [
-                              Expanded(child: xim),
-                              Container(
-                                width: 1,
-                                margin: const EdgeInsets.symmetric(horizontal: 20),
-                                color: Colors.white.withValues(alpha: 0.18),
+              const Positioned(top: 14, right: 14, child: MonumentChip()),
+              Container(
+                width: double.infinity,
+                // Téléphone : place pour l'étiquette de la photo au-dessus des chiffres
+                padding: MediaQuery.sizeOf(context).width < 600
+                    ? const EdgeInsets.fromLTRB(20, 60, 20, 20)
+                    : const EdgeInsets.fromLTRB(24, 30, 24, 30),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    LayoutBuilder(
+                      builder: (context, c) => c.maxWidth >= 560
+                          ? IntrinsicHeight(
+                              child: Row(
+                                crossAxisAlignment: CrossAxisAlignment.stretch,
+                                children: [
+                                  Expanded(child: xim),
+                                  Container(
+                                    width: 1,
+                                    margin: const EdgeInsets.symmetric(horizontal: 20),
+                                    color: Colors.white.withValues(alpha: 0.18),
+                                  ),
+                                  Expanded(child: merchants),
+                                ],
                               ),
-                              Expanded(child: merchants),
-                            ],
-                          ),
-                        )
-                      : Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [xim, const SizedBox(height: 14), merchants],
+                            )
+                          : Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [xim, const SizedBox(height: 14), merchants],
+                            ),
+                    ),
+                    if (!neverPaid) ...[
+                      const SizedBox(height: 16),
+                      Container(
+                        padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 14),
+                        decoration: BoxDecoration(
+                          color: Colors.black.withValues(alpha: 0.16),
+                          borderRadius: BorderRadius.circular(16),
                         ),
+                        child: LayoutBuilder(
+                          builder: (context, c) {
+                            final cells = [
+                              stat('Revenu mensuel', moneyShort(o.mrr), color: AppColors.glow),
+                              stat('En ligne', compactMoney(o.revenueOnline)),
+                              stat('Transfert', compactMoney(o.revenueManual)),
+                              stat('Depuis le début', compactMoney(o.revenueAllTime)),
+                            ];
+                            final cols = c.maxWidth >= 520 ? 4 : 2;
+                            final w = (c.maxWidth - 12 * (cols - 1)) / cols;
+                            return Wrap(
+                              spacing: 12,
+                              runSpacing: 10,
+                              children: [for (final cell in cells) SizedBox(width: w, child: cell)],
+                            );
+                          },
+                        ),
+                      ),
+                    ],
+                  ],
                 ),
-                if (!neverPaid) ...[
-                const SizedBox(height: 16),
-                Container(
-                  padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 14),
-                  decoration: BoxDecoration(
-                    color: Colors.black.withValues(alpha: 0.16),
-                    borderRadius: BorderRadius.circular(16),
-                  ),
-                  child: LayoutBuilder(
-                    builder: (context, c) {
-                      final cells = [
-                        stat('Revenu mensuel', moneyShort(o.mrr), color: AppColors.glow),
-                        stat('En ligne', compactMoney(o.revenueOnline)),
-                        stat('Transfert', compactMoney(o.revenueManual)),
-                        stat('Depuis le début', compactMoney(o.revenueAllTime)),
-                      ];
-                      final cols = c.maxWidth >= 520 ? 4 : 2;
-                      final w = (c.maxWidth - 12 * (cols - 1)) / cols;
-                      return Wrap(
-                        spacing: 12,
-                        runSpacing: 10,
-                        children: [for (final cell in cells) SizedBox(width: w, child: cell)],
-                      );
-                    },
-                  ),
-                ),
-                ],
-              ],
-            ),
-          ),
+              ),
             ],
           ),
         ),
@@ -524,7 +529,9 @@ class _Latest extends StatelessWidget {
                     children: [
                       CountryFlag(b.country, width: 16),
                       const SizedBox(width: 6),
-                      Flexible(child: Text([b.country.name, DateFormat('d MMM', 'fr').format(b.createdAt)].join(' · '))),
+                      Flexible(
+                        child: Text([b.country.name, DateFormat('d MMM', 'fr').format(b.createdAt)].join(' · ')),
+                      ),
                     ],
                   ),
                   trailing: PlanBadge(b.plan),
@@ -543,10 +550,6 @@ class _Weeks extends StatelessWidget {
   Widget build(BuildContext context) {
     final head = TextStyle(color: AppColors.muted, fontSize: 11.5, fontWeight: FontWeight.w700);
     String pct(int part, int of) => of == 0 ? '' : ' (${(part * 100 / of).round()} %)';
-    Widget cell(String text, {TextStyle? style, int flex = 2}) => Expanded(
-      flex: flex,
-      child: Text(text, textAlign: flex == 3 ? TextAlign.start : TextAlign.end, style: style),
-    );
     final total = o.weeks.fold((0, 0, 0), (t, w) => (t.$1 + w.signups, t.$2 + w.sold, t.$3 + w.paid));
     // Les semaines vides avant le lancement n'apprennent rien : on part de la première semaine active
     bool empty(AdminWeek w) => w.signups + w.sold + w.paid + w.stopped + w.trialsLost == 0;
@@ -565,73 +568,76 @@ class _Weeks extends StatelessWidget {
             style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13),
           ),
           const SizedBox(height: 10),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 8),
-            child: Row(
+          // Vrai tableau : traits horizontaux et verticaux, coins arrondis
+          Table(
+            key: const Key('admin_weeks_table'),
+            border: TableBorder.all(color: AppColors.cardLine, width: 1, borderRadius: BorderRadius.circular(12)),
+            columnWidths: const {0: FlexColumnWidth(3)},
+            defaultColumnWidth: const FlexColumnWidth(2),
+            defaultVerticalAlignment: TableCellVerticalAlignment.middle,
             children: [
-              cell('Semaine', style: head, flex: 3),
-              cell('Inscrits', style: head),
-              cell('Vendent', style: head),
-              cell('Pro', style: head),
-              cell('Arrêts', style: head),
-            ],
-          ),
-          ),
-          const SizedBox(height: 4),
-          for (final (i, w) in shown.reversed.indexed)
-            Container(
-              padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 8),
-              decoration: BoxDecoration(
-                color: i == 0 ? AppColors.leaf.withValues(alpha: 0.08) : null,
-                borderRadius: BorderRadius.circular(10),
-              ),
-              child: Row(
+              TableRow(
+                decoration: BoxDecoration(
+                  color: AppColors.leaf.withValues(alpha: 0.10),
+                  borderRadius: const BorderRadius.vertical(top: Radius.circular(12)),
+                ),
                 children: [
-                  Expanded(
-                    flex: 3,
-                    child: Row(
-                      children: [
-                        Flexible(
-                          child: Text(
-                            i == 0
-                                ? (narrow ? 'Cette sem.' : 'Cette semaine')
-                                : '${narrow ? '' : 'du '}${DateFormat('d MMM', 'fr').format(w.week)}',
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                        ),
-                        const SizedBox(width: 8),
-                        // Barre : volume d'inscriptions de la semaine
-                        if (!narrow) Container(
-                          width: 36.0 * w.signups / best,
-                          height: 6,
-                          decoration: BoxDecoration(
-                            color: AppColors.leaf.withValues(alpha: 0.5),
-                            borderRadius: BorderRadius.circular(3),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  cell('${w.signups}', style: const TextStyle(fontWeight: FontWeight.w800)),
-                  cell(
-                    '${w.sold}',
-                    style: TextStyle(color: AppColors.green, fontWeight: FontWeight.w700),
-                  ),
-                  cell(
-                    '${w.paid}',
-                    style: const TextStyle(color: Color(0xFFB7791F), fontWeight: FontWeight.w800),
-                  ),
-                  cell(
-                    '${w.stopped + w.trialsLost}',
-                    style: TextStyle(
-                      color: w.stopped > 0 ? AppColors.danger : AppColors.muted,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
+                  for (final (i, h) in ['Semaine', 'Inscrits', 'Vendent', 'Pro', 'Arrêts'].indexed)
+                    _td(h, style: head, start: i == 0),
                 ],
               ),
-            ),
+              for (final (i, w) in shown.reversed.indexed)
+                TableRow(
+                  decoration: BoxDecoration(color: i == 0 ? AppColors.leaf.withValues(alpha: 0.05) : null),
+                  children: [
+                    Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 10),
+                      child: Row(
+                        children: [
+                          Flexible(
+                            child: Text(
+                              i == 0
+                                  ? (narrow ? 'Cette sem.' : 'Cette semaine')
+                                  : '${narrow ? '' : 'du '}${DateFormat('d MMM', 'fr').format(w.week)}',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(fontWeight: i == 0 ? FontWeight.w800 : FontWeight.w500),
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          // Barre : volume d'inscriptions de la semaine
+                          if (!narrow)
+                            Container(
+                              width: 36.0 * w.signups / best,
+                              height: 6,
+                              decoration: BoxDecoration(
+                                color: AppColors.leaf.withValues(alpha: 0.5),
+                                borderRadius: BorderRadius.circular(3),
+                              ),
+                            ),
+                        ],
+                      ),
+                    ),
+                    _td('${w.signups}', style: const TextStyle(fontWeight: FontWeight.w800)),
+                    _td(
+                      '${w.sold}',
+                      style: TextStyle(color: AppColors.green, fontWeight: FontWeight.w700),
+                    ),
+                    _td(
+                      '${w.paid}',
+                      style: const TextStyle(color: Color(0xFFB7791F), fontWeight: FontWeight.w800),
+                    ),
+                    _td(
+                      '${w.stopped + w.trialsLost}',
+                      style: TextStyle(
+                        color: w.stopped > 0 ? AppColors.danger : AppColors.muted,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ],
+                ),
+            ],
+          ),
           const SizedBox(height: 6),
           Text(
             'Vendent et Pro : parmi les inscrits de la semaine. Arrêts : abonnés non renouvelés '
@@ -643,6 +649,12 @@ class _Weeks extends StatelessWidget {
     );
   }
 }
+
+/// Case du tableau des semaines.
+Widget _td(String text, {TextStyle? style, bool start = false}) => Padding(
+  padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 10),
+  child: Text(text, textAlign: start ? TextAlign.start : TextAlign.end, style: style),
+);
 
 /// Carte vide : rien à tracer sur la période.
 class _Empty extends StatelessWidget {
@@ -657,7 +669,9 @@ class _Empty extends StatelessWidget {
       children: [
         Icon(icon, size: 18, color: AppColors.muted),
         const SizedBox(width: 8),
-        Flexible(child: Text(text, style: TextStyle(color: AppColors.muted))),
+        Flexible(
+          child: Text(text, style: TextStyle(color: AppColors.muted)),
+        ),
       ],
     ),
   );
@@ -774,7 +788,9 @@ class _Funnel extends StatelessWidget {
                       children: [
                         Icon(steps[i].$1, size: 16, color: i == worst ? AppColors.warnText : AppColors.leaf),
                         const SizedBox(width: 8),
-                        Expanded(child: Text(steps[i].$2, style: const TextStyle(fontWeight: FontWeight.w600))),
+                        Expanded(
+                          child: Text(steps[i].$2, style: const TextStyle(fontWeight: FontWeight.w600)),
+                        ),
                         Text('${steps[i].$3}', style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 16)),
                         SizedBox(
                           width: 46,

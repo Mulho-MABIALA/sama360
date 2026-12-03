@@ -226,11 +226,11 @@ class Glass extends StatelessWidget {
     this.onTap,
     this.shadow = true,
     this.tint,
-    this.outlined = false,
+    this.outlined = true,
   });
   final Widget child;
 
-  /// Contour net (cartes qu'on veut faire ressortir)
+  /// Contour net autour de la carte (par défaut : les cartes se détachent mieux du fond)
   final bool outlined;
   final double radius;
   final double blur;
@@ -281,7 +281,8 @@ class Glass extends StatelessWidget {
         ),
       ),
     );
-    if (!outlined) return glass;
+    // Contour net sur les cartes claires ; le verre sombre (en-tête de l'accueil) garde son liseré
+    if (!outlined || dark) return glass;
     return DecoratedBox(
       position: DecorationPosition.foreground,
       decoration: BoxDecoration(

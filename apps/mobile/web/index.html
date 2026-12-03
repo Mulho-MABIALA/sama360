@@ -51,6 +51,7 @@
        retiré à la première image de l'app (même fond vert, même logo, même nom). -->
   <style>
     @font-face { font-family: 'LilitaOne'; src: url('assets/assets/fonts/LilitaOne-Regular.ttf'); font-display: block; }
+    /* Le temps que la police arrive, le nom reste invisible plutôt que dans une autre police */
     html, body { margin: 0; height: 100%; background: #0B6E47; }
     #xim-splash { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center;
       justify-content: center; box-sizing: border-box;
@@ -70,6 +71,8 @@
   </style>
   <!-- L'app commence à se télécharger tout de suite, en même temps que le reste de la page -->
   <link rel="preload" href="main.dart.js" as="script">
+  <!-- Police du logo XIM : téléchargée en premier, sinon une connexion lente affiche une police ordinaire -->
+  <link rel="preload" href="assets/assets/fonts/LilitaOne-Regular.ttf" as="font" type="font/ttf" crossorigin>
   <div id="xim-splash">
     <img src="icons/logo-256.png" alt="XIM">
     <div class="name"><b>X</b>IM</div>
