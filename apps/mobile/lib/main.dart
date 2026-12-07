@@ -61,7 +61,7 @@ Future<void> main() async {
 /// Notifications push : abonne l'appareil dès la connexion ; une notification touchée ouvre son écran.
 final pushBootstrapProvider = Provider<void>((ref) {
   final push = ref.read(pushProvider.notifier);
-  push.onOpenLink = (link) => ref.read(routerProvider).push(link);
+  push.onOpenLink = (link) => ref.read(pendingLinkProvider.notifier).set(link);
   ref.listen(authProvider, (_, next) {
     if ((next.value?.signedIn ?? false) && !SupportView.active) push.start();
     setCrashUser(next.value?.me?.id);

@@ -92,6 +92,18 @@ String? splashRedirect(bool hold, String location, {Uri? uri}) {
   return uri == null || uri.path == '/' ? '/splash' : '/splash?to=${Uri.encodeComponent(uri.toString())}';
 }
 
+/// Écran d'une notification touchée, en attente que l'app soit prête (fin du démarrage, session chargée).
+class PendingLink extends Notifier<String?> {
+  @override
+  String? build() => null;
+  void set(String? link) => state = link;
+}
+
+final pendingLinkProvider = NotifierProvider<PendingLink, String?>(PendingLink.new);
+
+/// Écrans où l'on n'ouvre pas encore une notification : démarrage, connexion, création du compte.
+const _notReady = ['/splash', '/login', '/otp', '/profile', '/business', '/account/delete'];
+
 /// Prévient go_router quand la session change.
 class _AuthListenable extends ChangeNotifier {
   void notify() => notifyListeners();
@@ -106,7 +118,7 @@ final routerProvider = Provider<GoRouter>((ref) {
   ref.listen(splashHoldProvider, (_, _) => listenable.notify());
   ref.onDispose(listenable.dispose);
 
-  return GoRouter(
+  final router = GoRouter(
     initialLocation: '/splash',
     refreshListenable: listenable,
     // Pendant l'écran de démarrage, lui seul décide (sinon la connexion renverrait ailleurs et ferait une boucle)
@@ -340,4 +352,27 @@ final routerProvider = Provider<GoRouter>((ref) {
       ),
     ],
   );
+
+  // Notification touchée : l'écran demandé s'ouvre dès que l'app est prête, par-dessus l'accueil
+  // (ouvert trop tôt, pendant le démarrage, il serait remplacé par l'accueil)
+  void openPending() {
+    final link = ref.read(pendingLinkProvider);
+    if (link == null || ref.read(splashHoldProvider)) return;
+    final auth = ref.read(authProvider).value;
+    if (auth == null || !auth.signedIn || auth.businessId == null) return;
+    final String here;
+    try {
+      here = router.routerDelegate.currentConfiguration.uri.path;
+    } catch (_) {
+      return;
+    }
+    if (here.isEmpty || _notReady.contains(here)) return;
+    ref.read(pendingLinkProvider.notifier).set(null);
+    if (here != Uri.parse(link).path) router.push(link);
+  }
+
+  ref.listen(pendingLinkProvider, (_, _) => openPending());
+  router.routerDelegate.addListener(openPending);
+  ref.onDispose(() => router.routerDelegate.removeListener(openPending));
+  return router;
 });

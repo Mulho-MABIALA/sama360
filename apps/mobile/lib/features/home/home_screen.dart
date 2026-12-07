@@ -1106,7 +1106,7 @@ class _CashCard extends ConsumerWidget {
                 value: ref.watch(summaryProvider),
                 onRetry: () => ref.invalidate(summaryProvider),
                 loading: SizedBox(
-                  height: 96,
+                  height: 102,
                   child: Shimmer(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,

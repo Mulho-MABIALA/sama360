@@ -5,12 +5,17 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:sama360/core/providers.dart';
 import 'package:sama360/core/push.dart';
+import 'package:sama360/core/splash_hold.dart';
+import 'package:sama360/router.dart' show pendingLinkProvider;
 
 import 'helpers.dart';
 
 /// Téléphone Android simulé : autorisation, jeton, notification touchée.
 class FakePush implements PushPlatform {
-  FakePush({this.allowed = PushPermission.notAsked, this.grant = PushPermission.granted});
+  FakePush({this.allowed = PushPermission.notAsked, this.grant = PushPermission.granted, this.launchLink});
+
+  /// Notification touchée qui a lancé l'app (fermée).
+  final String? launchLink;
   PushPermission allowed;
   final PushPermission grant;
   int requests = 0;
@@ -42,7 +47,7 @@ class FakePush implements PushPlatform {
   @override
   Stream<String?> get onOpen => opened.stream;
   @override
-  Future<String?> initialLink() async => null;
+  Future<String?> initialLink() async => launchLink;
 }
 
 void main() {
@@ -62,6 +67,31 @@ void main() {
     await tester.pumpAndSettle();
     expect(routerOf(c).state.uri.path, '/notifications');
     expect(find.byKey(const Key('push_banner')), findsNothing); // déjà abonné
+  });
+
+  testWidgets('app fermée : la notification touchée ouvre son écran après le démarrage, par-dessus l’accueil', (
+    tester,
+  ) async {
+    phoneSize(tester);
+    final push = FakePush(allowed: PushPermission.granted, launchLink: '/notifications');
+    final (c, _) = await pumpSama(
+      tester,
+      push: push,
+      location: '/splash',
+      overrides: [splashHoldProvider.overrideWith(_Held.new)],
+    );
+    await tester.pump();
+    // Pendant l'écran de démarrage : le lien attend
+    expect(routerOf(c).state.uri.path, '/splash');
+    expect(c.read(pendingLinkProvider), '/notifications');
+    (c.read(splashHoldProvider.notifier) as _Held).release();
+    await tester.pumpAndSettle();
+    expect(routerOf(c).state.uri.path, '/notifications');
+    expect(c.read(pendingLinkProvider), isNull);
+    // Retour : l'accueil est dessous
+    routerOf(c).pop();
+    await tester.pumpAndSettle();
+    expect(routerOf(c).state.uri.path, '/');
   });
 
   test('déconnexion : ce téléphone ne reçoit plus les notifications du compte', () async {
@@ -108,4 +138,11 @@ void main() {
 class _WebPush extends FakePush {
   @override
   String get name => 'web';
+}
+
+/// Écran de démarrage tenu jusqu'à [release] (comme les 4 s de l'app).
+class _Held extends SplashHold {
+  @override
+  bool build() => true;
+  void release() => state = false;
 }
