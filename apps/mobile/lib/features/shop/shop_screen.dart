@@ -160,6 +160,7 @@ class _ShopScreenState extends ConsumerState<ShopScreen> {
           ],
         ),
       ),
+      if (s.checklist.isNotEmpty && s.score < 100) ...[const SizedBox(height: 10), ShopReadyCard(overview: s)],
       const SizedBox(height: 18),
       const Text('Commandes', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
       const SizedBox(height: 8),
@@ -444,4 +445,101 @@ class _Closed extends StatelessWidget {
       ],
     ),
   );
+}
+
+/// « Boutique prête à X % » : ce qui manque, chaque ligne mène au bon réglage.
+class ShopReadyCard extends StatefulWidget {
+  const ShopReadyCard({super.key, required this.overview});
+  final ShopOverview overview;
+
+  @override
+  State<ShopReadyCard> createState() => _ShopReadyCardState();
+}
+
+class _ShopReadyCardState extends State<ShopReadyCard> {
+  bool _open = false;
+
+  static String _route(String key) => switch (key) {
+    'products' || 'photos' => '/shop/products',
+    'logo' => '/business/settings',
+    'payment' => '/business/pay-accounts',
+    _ => '/shop/settings',
+  };
+
+  @override
+  Widget build(BuildContext context) {
+    final o = widget.overview;
+    final todo = o.checklist.where((c) => !c.done).toList();
+    return Glass(
+      key: const Key('shopReady'),
+      outlined: true,
+      radius: 18,
+      padding: const EdgeInsets.fromLTRB(14, 12, 14, 10),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          InkWell(
+            onTap: () => setState(() => _open = !_open),
+            child: Row(
+              children: [
+                SizedBox(
+                  width: 42,
+                  height: 42,
+                  child: Stack(
+                    alignment: Alignment.center,
+                    children: [
+                      CircularProgressIndicator(
+                        value: o.score / 100,
+                        strokeWidth: 4,
+                        backgroundColor: AppColors.greenSoft,
+                        color: AppColors.green,
+                      ),
+                      Text('${o.score}', style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 12)),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text('Boutique prête à ${o.score} %', style: const TextStyle(fontWeight: FontWeight.w800)),
+                      Text(
+                        '${todo.length} étape${todo.length > 1 ? 's' : ''} pour une boutique complète',
+                        style: TextStyle(color: AppColors.muted, fontSize: 12.5),
+                      ),
+                    ],
+                  ),
+                ),
+                Icon(_open ? Icons.expand_less_rounded : Icons.expand_more_rounded, color: AppColors.muted),
+              ],
+            ),
+          ),
+          if (_open) ...[
+            const SizedBox(height: 6),
+            for (final c in o.checklist)
+              ListTile(
+                key: Key('check_${c.key}'),
+                dense: true,
+                contentPadding: EdgeInsets.zero,
+                leading: Icon(
+                  c.done ? Icons.check_circle_rounded : Icons.radio_button_unchecked_rounded,
+                  color: c.done ? AppColors.green : AppColors.muted,
+                ),
+                title: Text(
+                  c.label,
+                  style: TextStyle(
+                    fontWeight: c.done ? FontWeight.w500 : FontWeight.w700,
+                    color: c.done ? AppColors.muted : AppColors.ink,
+                  ),
+                ),
+                subtitle: c.hint == null || c.done ? null : Text(c.hint!, style: const TextStyle(fontSize: 12)),
+                trailing: c.done ? null : Icon(Icons.chevron_right_rounded, color: AppColors.green),
+                onTap: c.done ? null : () => context.push(_route(c.key)),
+              ),
+          ],
+        ],
+      ),
+    );
+  }
 }

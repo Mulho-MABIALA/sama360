@@ -11,6 +11,7 @@ import '../../core/providers.dart';
 import '../../core/theme.dart';
 import '../../core/widgets.dart';
 import '../catalog/product_photo.dart';
+import '../sales/pay_qr_sheet.dart' show payAccountsRoute;
 import 'shop_cover.dart';
 
 /// Réglages de la boutique : ouverture, présentation, livraison, retrait, minimum.
@@ -35,6 +36,23 @@ class _ShopSettingsScreenState extends ConsumerState<ShopSettingsScreen> {
   final _fee = TextEditingController();
   final _zone = TextEditingController();
   final _min = TextEditingController();
+  // Boutique complète
+  final _announcement = TextEditingController();
+  final _pauseMsg = TextEditingController();
+  final _delay = TextEditingController();
+  final _freeFrom = TextEditingController();
+  final _policy = TextEditingController();
+  final _social = {
+    for (final k in const ['instagram', 'facebook', 'tiktok']) k: TextEditingController(),
+  };
+  final _zones = <({TextEditingController name, TextEditingController fee})>[];
+  bool _zoned = false;
+  bool _paused = false;
+  bool _hideOut = false;
+  final _pay = <String>{'cash'};
+  Set<PayMethod> _accounts = {};
+  Map<String, ({String open, String close})?>? _hours;
+  String _slug = '';
   bool _enabled = false;
   bool _pickup = true;
   bool _delivery = true;
@@ -64,6 +82,29 @@ class _ShopSettingsScreenState extends ConsumerState<ShopSettingsScreen> {
         _fee.text = s.deliveryFee == 0 ? '' : '${s.deliveryFee}';
         _zone.text = s.deliveryZone ?? (b.city ?? '');
         _min.text = s.minOrder == 0 ? '' : '${s.minOrder}';
+        _announcement.text = s.announcement ?? '';
+        _pauseMsg.text = s.pauseMessage ?? '';
+        _delay.text = s.deliveryDelay ?? '';
+        _freeFrom.text = s.freeDeliveryFrom == null ? '' : '${s.freeDeliveryFrom}';
+        _policy.text = s.policy ?? '';
+        for (final e in _social.entries) {
+          e.value.text = s.socials[e.key] ?? '';
+        }
+        _zoned = s.zones.isNotEmpty;
+        for (final z in s.zones) {
+          _zones.add((
+            name: TextEditingController(text: z.name),
+            fee: TextEditingController(text: z.fee == 0 ? '' : '${z.fee}'),
+          ));
+        }
+        _paused = s.paused;
+        _hideOut = s.hideOutOfStock;
+        _pay
+          ..clear()
+          ..addAll(s.payMethods);
+        _accounts = b.payAccounts.keys.toSet();
+        _hours = s.hours == null ? null : Map.of(s.hours!);
+        _slug = o.slug;
         // Première ouverture sans produit en ligne : proposer de tout publier
         _publishAll = widget.opening && o.publishedProducts == 0 && o.totalProducts > 0;
       } catch (e) {
@@ -75,7 +116,22 @@ class _ShopSettingsScreenState extends ConsumerState<ShopSettingsScreen> {
 
   @override
   void dispose() {
-    for (final c in [_title, _tagline, _description, _whatsapp, _fee, _zone, _min]) {
+    for (final c in [
+      _title,
+      _tagline,
+      _description,
+      _whatsapp,
+      _fee,
+      _zone,
+      _min,
+      _announcement,
+      _pauseMsg,
+      _delay,
+      _freeFrom,
+      _policy,
+      ..._social.values,
+      for (final z in _zones) ...[z.name, z.fee],
+    ]) {
       c.dispose();
     }
     super.dispose();
@@ -89,6 +145,11 @@ class _ShopSettingsScreenState extends ConsumerState<ShopSettingsScreen> {
       return;
     }
     if (!_pickup && !_delivery) return showInfo(context, 'Proposez au moins le retrait ou la livraison');
+    final zones = [
+      for (final z in _zones)
+        if (z.name.text.trim().isNotEmpty) (name: z.name.text.trim(), fee: int.tryParse(z.fee.text) ?? 0),
+    ];
+    if (_delivery && _zoned && zones.isEmpty) return showInfo(context, 'Ajoutez au moins une zone de livraison');
     setState(() => _busy = true);
     try {
       final repo = ref.read(repoProvider);
@@ -104,6 +165,20 @@ class _ShopSettingsScreenState extends ConsumerState<ShopSettingsScreen> {
           deliveryFee: _delivery ? int.tryParse(_fee.text) ?? 0 : 0,
           deliveryZone: _zone.text.trim(),
           minOrder: int.tryParse(_min.text) ?? 0,
+          zones: _delivery && _zoned ? zones : const [],
+          freeDeliveryFrom: _delivery ? int.tryParse(_freeFrom.text) : null,
+          deliveryDelay: _delay.text.trim(),
+          hours: _hours,
+          paused: _paused,
+          pauseMessage: _pauseMsg.text.trim(),
+          payMethods: [
+            for (final m in _payChoices())
+              if (_pay.contains(m.api)) m.api,
+          ],
+          policy: _policy.text.trim(),
+          socials: {for (final e in _social.entries) e.key: e.value.text.trim()},
+          announcement: _announcement.text.trim(),
+          hideOutOfStock: _hideOut,
         ),
       );
       if (_publishAll) await repo.publishProducts(published: true);
@@ -256,6 +331,239 @@ class _ShopSettingsScreenState extends ConsumerState<ShopSettingsScreen> {
     );
   }
 
+  /// Espèces + mobile money du pays.
+  List<PayMethod> _payChoices() => [PayMethod.cash, ...ref.read(countryProvider).mobileMoney];
+
+  void _addZone([String name = '', String fee = '']) =>
+      _zones.add((name: TextEditingController(text: name), fee: TextEditingController(text: fee)));
+
+  List<Widget> _zoneRows(List<TextInputFormatter> digits) => [
+    for (final (i, z) in _zones.indexed)
+      Padding(
+        padding: const EdgeInsets.only(bottom: 8),
+        child: Row(
+          children: [
+            Expanded(
+              flex: 3,
+              child: TextField(
+                key: Key('zoneName$i'),
+                controller: z.name,
+                textCapitalization: TextCapitalization.words,
+                decoration: const InputDecoration(labelText: 'Zone', hintText: 'Ex. Plateau'),
+              ),
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              flex: 2,
+              child: TextField(
+                key: Key('zoneFee$i'),
+                controller: z.fee,
+                keyboardType: TextInputType.number,
+                inputFormatters: digits,
+                decoration: const InputDecoration(labelText: 'Prix', suffixText: 'F', hintText: '0 = offerte'),
+              ),
+            ),
+            IconButton(
+              tooltip: 'Retirer cette zone',
+              onPressed: () => setState(() {
+                final removed = _zones.removeAt(i);
+                removed.name.dispose();
+                removed.fee.dispose();
+              }),
+              icon: const Icon(Icons.close_rounded),
+            ),
+          ],
+        ),
+      ),
+    Align(
+      alignment: Alignment.centerLeft,
+      child: TextButton.icon(
+        key: const Key('zoneAdd'),
+        onPressed: () => setState(_addZone),
+        icon: const Icon(Icons.add_rounded, size: 18),
+        label: const Text('Ajouter une zone'),
+      ),
+    ),
+  ];
+
+  Widget _paymentSection() => _Section(
+    title: 'Paiement',
+    subtitle: 'Ce que le client peut choisir en commandant',
+    children: [
+      Wrap(
+        spacing: 6,
+        runSpacing: 6,
+        children: [
+          for (final m in _payChoices())
+            FilterChip(
+              key: Key('shopPay_${m.api}'),
+              label: Text(m.label),
+              selected: _pay.contains(m.api),
+              onSelected: (v) => setState(() {
+                v ? _pay.add(m.api) : _pay.remove(m.api);
+                if (_pay.isEmpty) _pay.add('cash');
+              }),
+            ),
+        ],
+      ),
+      if (_payChoices().any((m) => m != PayMethod.cash && _pay.contains(m.api) && !_accounts.contains(m))) ...[
+        const SizedBox(height: 8),
+        InkWell(
+          key: const Key('shopPayAccounts'),
+          onTap: () async {
+            await context.push(payAccountsRoute);
+            ref.invalidate(currentBusinessProvider);
+            final b = await ref.read(currentBusinessProvider.future);
+            if (mounted) setState(() => _accounts = b.payAccounts.keys.toSet());
+          },
+          child: Text(
+            'Ajoutez vos numéros ${_payChoices().where((m) => m != PayMethod.cash && _pay.contains(m.api) && !_accounts.contains(m)).map((m) => m.label).join(', ')} '
+            'pour que le client puisse payer d’avance →',
+            style: TextStyle(color: AppColors.green, fontWeight: FontWeight.w700, fontSize: 13),
+          ),
+        ),
+      ],
+    ],
+  );
+
+  Future<void> _pickTime(String day, bool open) async {
+    final cur = _hours?[day] ?? (open: '08:00', close: '20:00');
+    final parts = (open ? cur.open : cur.close).split(':');
+    final t = await showTimePicker(
+      context: context,
+      initialTime: TimeOfDay(hour: int.parse(parts[0]), minute: int.parse(parts[1])),
+      builder: (ctx, child) =>
+          MediaQuery(data: MediaQuery.of(ctx).copyWith(alwaysUse24HourFormat: true), child: child!),
+    );
+    if (t == null) return;
+    final v = '${t.hour.toString().padLeft(2, '0')}:${t.minute.toString().padLeft(2, '0')}';
+    setState(() => _hours![day] = open ? (open: v, close: cur.close) : (open: cur.open, close: v));
+  }
+
+  Widget _hoursSection() => _Section(
+    title: 'Horaires',
+    subtitle: 'Les clients voient « Ouvert maintenant » ou « Fermé »',
+    children: [
+      SwitchListTile(
+        key: const Key('shopHours'),
+        contentPadding: EdgeInsets.zero,
+        value: _hours != null,
+        onChanged: (v) => setState(
+          () => _hours = v
+              ? {for (final d in ShopSettings.days) d: d == 'sun' ? null : (open: '08:00', close: '20:00')}
+              : null,
+        ),
+        title: const Text('Afficher mes horaires', style: TextStyle(fontWeight: FontWeight.w700)),
+      ),
+      if (_hours != null)
+        for (final (i, d) in ShopSettings.days.indexed)
+          Row(
+            key: Key('hours_$d'),
+            children: [
+              SizedBox(
+                width: 96,
+                child: Text(ShopSettings.dayLabels[i], style: const TextStyle(fontWeight: FontWeight.w700)),
+              ),
+              Switch(
+                key: Key('hoursOpen_$d'),
+                value: _hours![d] != null,
+                onChanged: (v) => setState(() => _hours![d] = v ? (open: '08:00', close: '20:00') : null),
+              ),
+              const SizedBox(width: 6),
+              if (_hours![d] == null)
+                Text('Fermé', style: TextStyle(color: AppColors.muted))
+              else ...[
+                TextButton(onPressed: () => _pickTime(d, true), child: Text(_hours![d]!.open)),
+                const Text('–'),
+                TextButton(onPressed: () => _pickTime(d, false), child: Text(_hours![d]!.close)),
+              ],
+            ],
+          ),
+    ],
+  );
+
+  Widget _infosSection() => _Section(
+    title: 'Infos pour les clients',
+    children: [
+      TextField(
+        key: const Key('shopAnnouncement'),
+        controller: _announcement,
+        maxLength: 160,
+        decoration: const InputDecoration(
+          labelText: 'Annonce en haut de la boutique',
+          hintText: 'Ex. -10 % sur tout ce week-end',
+        ),
+      ),
+      TextField(
+        key: const Key('shopPolicy'),
+        controller: _policy,
+        minLines: 2,
+        maxLines: 6,
+        maxLength: 3000,
+        decoration: const InputDecoration(
+          labelText: 'Conditions (retours, échanges)',
+          hintText: 'Ex. Échange possible sous 7 jours avec le ticket.',
+        ),
+      ),
+      for (final (k, label, hint) in const [
+        ('instagram', 'Instagram', 'awa.beaute'),
+        ('facebook', 'Facebook', 'Lien ou nom de la page'),
+        ('tiktok', 'TikTok', 'awa.beaute'),
+      ])
+        Padding(
+          padding: const EdgeInsets.only(top: 8),
+          child: TextField(
+            key: Key('shopSocial_$k'),
+            controller: _social[k],
+            decoration: InputDecoration(labelText: label, hintText: hint, prefixText: k == 'facebook' ? null : '@'),
+          ),
+        ),
+    ],
+  );
+
+  /// Changer l'adresse de la boutique : les anciens liens partagés ne marcheront plus.
+  Future<void> _editAddress() async {
+    final c = TextEditingController(text: _slug);
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Adresse de la boutique'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            TextField(
+              key: const Key('shopSlug'),
+              controller: c,
+              autofocus: true,
+              decoration: const InputDecoration(prefixText: '…/s/', hintText: 'awa-beaute'),
+            ),
+            const SizedBox(height: 10),
+            Text(
+              'Attention : les liens déjà partagés (et vos QR codes imprimés) ne marcheront plus.',
+              style: TextStyle(color: AppColors.danger, fontSize: 12.5),
+            ),
+          ],
+        ),
+        actions: dialogActions([
+          CancelButton(onPressed: () => Navigator.pop(ctx, false)),
+          ConfirmButton(label: 'Changer', onPressed: () => Navigator.pop(ctx, true)),
+        ]),
+      ),
+    );
+    if (ok != true || c.text.trim() == _slug || !mounted) return;
+    try {
+      final slug = await ref.read(repoProvider).setShopAddress(c.text.trim());
+      refreshShop(ref);
+      if (mounted) {
+        setState(() => _slug = slug);
+        showInfo(context, 'Nouvelle adresse : …/s/$slug');
+      }
+    } catch (e) {
+      if (mounted) showError(context, e);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final digits = [FilteringTextInputFormatter.digitsOnly];
@@ -318,6 +626,50 @@ class _ShopSettingsScreenState extends ConsumerState<ShopSettingsScreen> {
                               errorText: _phoneError,
                             ),
                           ),
+                          const SizedBox(height: 6),
+                          ListTile(
+                            key: const Key('shopAddress'),
+                            contentPadding: EdgeInsets.zero,
+                            leading: const Icon(Icons.link_rounded),
+                            title: const Text('Adresse de la boutique', style: TextStyle(fontWeight: FontWeight.w700)),
+                            subtitle: Text('…/s/$_slug', style: TextStyle(color: AppColors.muted)),
+                            trailing: TextButton(onPressed: _editAddress, child: const Text('Modifier')),
+                          ),
+                          SwitchListTile(
+                            key: const Key('shopPaused'),
+                            contentPadding: EdgeInsets.zero,
+                            value: _paused,
+                            onChanged: (v) => setState(() => _paused = v),
+                            title: const Text('Pause (congés, rupture)', style: TextStyle(fontWeight: FontWeight.w700)),
+                            subtitle: const Text(
+                              'La page reste visible, mais personne ne peut commander',
+                              style: TextStyle(fontSize: 12),
+                            ),
+                          ),
+                          if (_paused)
+                            TextField(
+                              key: const Key('shopPauseMsg'),
+                              controller: _pauseMsg,
+                              maxLength: 200,
+                              decoration: const InputDecoration(
+                                labelText: 'Message aux clients',
+                                hintText: 'Ex. En congés, de retour le 15 janvier',
+                              ),
+                            ),
+                          SwitchListTile(
+                            key: const Key('shopHideOut'),
+                            contentPadding: EdgeInsets.zero,
+                            value: _hideOut,
+                            onChanged: (v) => setState(() => _hideOut = v),
+                            title: const Text(
+                              'Masquer les produits épuisés',
+                              style: TextStyle(fontWeight: FontWeight.w700),
+                            ),
+                            subtitle: const Text(
+                              'Sinon ils restent visibles avec « Rupture de stock »',
+                              style: TextStyle(fontSize: 12),
+                            ),
+                          ),
                         ],
                       ),
                       const SizedBox(height: 12),
@@ -340,27 +692,80 @@ class _ShopSettingsScreenState extends ConsumerState<ShopSettingsScreen> {
                           ),
                           if (_delivery) ...[
                             const SizedBox(height: 6),
+                            Wrap(
+                              spacing: 6,
+                              children: [
+                                Pill(
+                                  key: const Key('shopOnePrice'),
+                                  label: 'Un seul prix',
+                                  selected: !_zoned,
+                                  onTap: () => setState(() => _zoned = false),
+                                ),
+                                Pill(
+                                  key: const Key('shopByZone'),
+                                  label: 'Prix par zone',
+                                  selected: _zoned,
+                                  onTap: () => setState(() {
+                                    _zoned = true;
+                                    if (_zones.isEmpty) _addZone(_zone.text.trim(), _fee.text);
+                                  }),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 8),
+                            if (_zoned)
+                              ..._zoneRows(digits)
+                            else
+                              Row(
+                                children: [
+                                  Expanded(
+                                    child: TextField(
+                                      key: const Key('shopFee'),
+                                      controller: _fee,
+                                      keyboardType: TextInputType.number,
+                                      inputFormatters: digits,
+                                      decoration: const InputDecoration(
+                                        labelText: 'Frais de livraison',
+                                        suffixText: 'F',
+                                        helperText: 'Vide : offerte',
+                                      ),
+                                    ),
+                                  ),
+                                  const SizedBox(width: 10),
+                                  Expanded(
+                                    child: TextField(
+                                      key: const Key('shopZone'),
+                                      controller: _zone,
+                                      decoration: const InputDecoration(labelText: 'Zone', hintText: 'Ex. Dakar'),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            const SizedBox(height: 12),
                             Row(
                               children: [
                                 Expanded(
                                   child: TextField(
-                                    key: const Key('shopFee'),
-                                    controller: _fee,
+                                    key: const Key('shopFreeFrom'),
+                                    controller: _freeFrom,
                                     keyboardType: TextInputType.number,
                                     inputFormatters: digits,
                                     decoration: const InputDecoration(
-                                      labelText: 'Frais de livraison',
+                                      labelText: 'Livraison offerte dès',
                                       suffixText: 'F',
-                                      helperText: 'Vide : offerte',
+                                      helperText: 'Facultatif',
                                     ),
                                   ),
                                 ),
                                 const SizedBox(width: 10),
                                 Expanded(
                                   child: TextField(
-                                    key: const Key('shopZone'),
-                                    controller: _zone,
-                                    decoration: const InputDecoration(labelText: 'Zone', hintText: 'Ex. Dakar'),
+                                    key: const Key('shopDelay'),
+                                    controller: _delay,
+                                    decoration: const InputDecoration(
+                                      labelText: 'Délai',
+                                      hintText: 'Ex. Livré en 24 h',
+                                    ),
                                   ),
                                 ),
                               ],
@@ -379,6 +784,12 @@ class _ShopSettingsScreenState extends ConsumerState<ShopSettingsScreen> {
                           ),
                         ],
                       ),
+                      const SizedBox(height: 12),
+                      _paymentSection(),
+                      const SizedBox(height: 12),
+                      _hoursSection(),
+                      const SizedBox(height: 12),
+                      _infosSection(),
                     ],
                   ),
                 ),

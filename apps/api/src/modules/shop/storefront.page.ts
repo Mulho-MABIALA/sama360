@@ -210,7 +210,7 @@ input:focus,textarea:focus{border-color:var(--green)}
 .pause{background:#FFF4E5;border:1px solid #F5C27A;color:#7A4100;border-radius:18px;padding:14px 16px;margin:18px 0 0;font-weight:600;line-height:1.45}
 .pause b{display:block;font-size:15px;margin-bottom:2px}
 .was{color:var(--muted);text-decoration:line-through;font-weight:600;font-size:12.5px;margin-left:6px}
-.off{position:absolute;top:10px;right:10px;background:var(--danger);color:#fff;font-family:system-ui,sans-serif;font-size:11.5px;font-weight:800;border-radius:999px;padding:4px 8px}
+.off{position:absolute;bottom:10px;left:10px;background:var(--danger);color:#fff;font-family:system-ui,sans-serif;font-size:11.5px;font-weight:800;border-radius:999px;padding:4px 8px}
 .toolrow{display:flex;gap:8px;align-items:center}
 .toolrow .search{flex:1}
 .sort{border:1px solid var(--line);background:#fff;border-radius:16px;padding:12px 10px;font:inherit;font-size:14px;color:var(--ink);max-width:42%}
@@ -454,7 +454,7 @@ select.zone{width:100%;border:1px solid var(--line);border-radius:14px;padding:1
     var picks = document.getElementById('picks');
     if (picks) {
       var fav = state.data.products.filter(function(p){ return p.featured && p.available; });
-      picks.innerHTML = !q && !state.cat && fav.length >= 2 ? '<div class="picks"><h3>Nos coups de cœur</h3><div class="rail">' + fav.map(cardHtml).join('') + '</div></div>' : '';
+      picks.innerHTML = !q && !state.cat && fav.length >= 2 && state.data.products.length >= 6 ? '<div class="picks"><h3>Nos coups de cœur</h3><div class="rail">' + fav.map(cardHtml).join('') + '</div></div>' : '';
       bindCards(picks);
     }
     if (!items.length){ grid.innerHTML = '<div class="empty" style="grid-column:1/-1">Aucun produit ne correspond.</div>'; return; }

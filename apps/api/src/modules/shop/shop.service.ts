@@ -134,6 +134,15 @@ export interface ShopSettings {
   hideOutOfStock: boolean;
 }
 
+/** « 771112233 » → « 77 111 22 33 » (découpage du pays) ; un numéro inattendu reste tel quel. */
+function prettyLocal(v: string | null | undefined, groups: number[]): string | null {
+  if (!v) return null;
+  const d = v.replace(/\D/g, '');
+  if (d.length !== groups.reduce((t, g) => t + g, 0)) return v;
+  let i = 0;
+  return groups.map((g) => d.slice(i, (i += g))).join(' ');
+}
+
 /** Ouvert maintenant d'après les horaires (heure du pays de la boutique) ; null sans horaires. */
 export function openNow(hours: Hours | null, timeZone: string, now = new Date()): boolean | null {
   if (!hours || !Object.keys(hours).length) return null;
@@ -273,7 +282,7 @@ export class ShopService {
           payMethods: settings.payMethods.map((m) => ({
             key: m,
             label: PAY_LABEL[m],
-            number: b.payAccounts[m]?.number ?? null,
+            number: prettyLocal(b.payAccounts[m]?.number, COUNTRIES[b.country].groups),
             link: b.payAccounts[m]?.link ?? null,
           })),
           policy: settings.policy,

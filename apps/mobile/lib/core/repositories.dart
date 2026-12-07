@@ -1096,6 +1096,10 @@ class SamaRepository {
   Future<ShopSettings> deleteShopCover() async =>
       ShopSettings.fromJson(await api.delete<Map<String, dynamic>>('/v1/shop/cover'));
 
+  /// Adresse de la boutique (…/s/awa-beaute) : renvoie l'adresse nettoyée.
+  Future<String> setShopAddress(String slug) async =>
+      (await api.put<Map<String, dynamic>>('/v1/shop/address', data: {'slug': slug}))['slug'] as String;
+
   Future<ShopSettings> saveShopSettings(ShopSettings s) async =>
       ShopSettings.fromJson(await api.put<Map<String, dynamic>>('/v1/shop/settings', data: s.toJson()));
 

@@ -561,6 +561,9 @@ class Product {
     this.wholesalePrice,
     this.wholesaleMinQty,
     this.published = false,
+    this.description,
+    this.comparePrice,
+    this.featured = false,
     this.parentId,
     this.options = const {},
     this.variantAxes = const [],
@@ -613,6 +616,11 @@ class Product {
 
   /// Visible dans la boutique en ligne.
   final bool published;
+
+  /// Boutique en ligne : texte de la fiche, ancien prix barré, « coup de cœur ».
+  final String? description;
+  final int? comparePrice;
+  final bool featured;
   final bool trackStock;
   final int lowStockThreshold;
   final String? imageFileId; // photo principale (GET /v1/files/:id)
@@ -657,6 +665,9 @@ class Product {
     wholesalePrice: j['wholesalePrice'] == null ? null : _int(j['wholesalePrice']),
     wholesaleMinQty: j['wholesaleMinQty'] == null ? null : _num(j['wholesaleMinQty']),
     published: j['published'] as bool? ?? false,
+    description: j['description'] as String?,
+    comparePrice: j['comparePrice'] == null ? null : _int(j['comparePrice']),
+    featured: j['featured'] == true,
     parentId: j['parentId'] as String?,
     options: {for (final e in ((j['options'] as Map?) ?? const {}).entries) '${e.key}': '${e.value}'},
     variantAxes: [
@@ -728,6 +739,9 @@ class ProductDraft {
     this.wholesalePrice,
     this.wholesaleMinQty,
     this.published,
+    this.description,
+    this.comparePrice,
+    this.featured,
     this.packName,
     this.packSize,
     this.extras,
@@ -748,6 +762,11 @@ class ProductDraft {
 
   /// null : ne change pas la visibilité en ligne.
   final bool? published;
+
+  /// null : ne change pas (fiche en ligne).
+  final String? description;
+  final int? comparePrice;
+  final bool? featured;
   final int cost;
   final String? categoryId;
   final bool isService;
@@ -775,6 +794,9 @@ class ProductDraft {
     'wholesaleMinQty': wholesaleMinQty,
     if (isService) 'durationMinutes': durationMinutes,
     'published': ?published,
+    if (description != null) 'description': description!.trim().isEmpty ? null : description!.trim(),
+    if (comparePrice != null) 'comparePrice': comparePrice == 0 ? null : comparePrice,
+    'featured': ?featured,
     'packName': isService ? null : packName,
     'packSize': isService || packName == null ? null : packSize,
     if (extras != null) 'extras': [for (final e in extras!) e.toJson()],
@@ -2472,9 +2494,52 @@ class ShopSettings {
     this.deliveryFee = 0,
     this.deliveryZone,
     this.minOrder = 0,
+    this.zones = const [],
+    this.freeDeliveryFrom,
+    this.deliveryDelay,
+    this.hours,
+    this.paused = false,
+    this.pauseMessage,
+    this.payMethods = const ['cash'],
+    this.policy,
+    this.socials = const {},
+    this.announcement,
+    this.hideOutOfStock = false,
   });
   final bool enabled;
   final String? title;
+
+  /// Zones de livraison avec leur prix ; vide : un seul prix ([deliveryFee]).
+  final List<({String name, int fee})> zones;
+
+  /// Livraison offerte à partir de ce montant d'articles.
+  final int? freeDeliveryFrom;
+
+  /// « Livré en 24 h », « Sous 2 h à Dakar »…
+  final String? deliveryDelay;
+
+  /// Horaires par jour (mon…sun) ; un jour absent ou null : fermé. null : pas d'horaires affichés.
+  final Map<String, ({String open, String close})?>? hours;
+
+  /// Congés : la page reste visible, les commandes sont suspendues avec ce message.
+  final bool paused;
+  final String? pauseMessage;
+
+  /// Moyens de paiement proposés au client (cash, wave, orange_money…).
+  final List<String> payMethods;
+
+  /// Conditions de retour et d'échange.
+  final String? policy;
+
+  /// instagram, facebook, tiktok → identifiant ou lien.
+  final Map<String, String> socials;
+
+  /// Bandeau en haut de la vitrine (« Livraison offerte ce week-end »).
+  final String? announcement;
+  final bool hideOutOfStock;
+
+  static const days = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'];
+  static const dayLabels = ['Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi', 'Dimanche'];
 
   /// Phrase d'accroche en grand sur la couverture de la vitrine.
   final String? tagline;
@@ -2501,6 +2566,31 @@ class ShopSettings {
     deliveryFee: _int(j['deliveryFee']),
     deliveryZone: j['deliveryZone'] as String?,
     minOrder: _int(j['minOrder']),
+    zones: [
+      for (final z in (j['zones'] as List? ?? const [])) (name: (z as Map)['name'] as String, fee: _int(z['fee'])),
+    ],
+    freeDeliveryFrom: j['freeDeliveryFrom'] == null ? null : _int(j['freeDeliveryFrom']),
+    deliveryDelay: j['deliveryDelay'] as String?,
+    hours: j['hours'] is Map
+        ? {
+            for (final e in (j['hours'] as Map).entries)
+              e.key as String: e.value is Map
+                  ? (open: (e.value as Map)['open'] as String, close: (e.value as Map)['close'] as String)
+                  : null,
+          }
+        : null,
+    paused: j['paused'] == true,
+    pauseMessage: j['pauseMessage'] as String?,
+    payMethods: [
+      for (final m in (j['payMethods'] as List? ?? const ['cash'])) m as String,
+    ],
+    policy: j['policy'] as String?,
+    socials: {
+      for (final e in ((j['socials'] as Map?) ?? const {}).entries)
+        if (e.value is String && (e.value as String).isNotEmpty) e.key as String: e.value as String,
+    },
+    announcement: j['announcement'] as String?,
+    hideOutOfStock: j['hideOutOfStock'] == true,
   );
 
   Map<String, dynamic> toJson() => {
@@ -2514,7 +2604,41 @@ class ShopSettings {
     'deliveryFee': deliveryFee,
     'deliveryZone': deliveryZone ?? '',
     'minOrder': minOrder,
+    'zones': [
+      for (final z in zones) {'name': z.name, 'fee': z.fee},
+    ],
+    'freeDeliveryFrom': freeDeliveryFrom,
+    'deliveryDelay': deliveryDelay ?? '',
+    'hours': hours == null
+        ? null
+        : {
+            for (final d in days) d: hours![d] == null ? null : {'open': hours![d]!.open, 'close': hours![d]!.close},
+          },
+    'paused': paused,
+    'pauseMessage': pauseMessage ?? '',
+    'payMethods': payMethods,
+    'policy': policy ?? '',
+    'socials': {
+      for (final k in const ['instagram', 'facebook', 'tiktok']) k: socials[k] ?? '',
+    },
+    'announcement': announcement ?? '',
+    'hideOutOfStock': hideOutOfStock,
   };
+}
+
+/// Une étape de la liste « boutique prête » (ce qui manque pour une boutique complète).
+class ShopCheck {
+  const ShopCheck({required this.key, required this.label, required this.done, this.hint});
+  final String key, label;
+  final bool done;
+  final String? hint;
+
+  factory ShopCheck.fromJson(Map<String, dynamic> j) => ShopCheck(
+    key: j['key'] as String,
+    label: j['label'] as String,
+    done: j['done'] == true,
+    hint: j['hint'] as String?,
+  );
 }
 
 class ShopOverview {
@@ -2528,7 +2652,13 @@ class ShopOverview {
     this.monthRevenue = 0,
     this.publishedProducts = 0,
     this.totalProducts = 0,
+    this.checklist = const [],
+    this.score = 0,
   });
+
+  /// Ce qui manque pour une boutique complète, et le pourcentage déjà fait.
+  final List<ShopCheck> checklist;
+  final int score;
   final String slug;
   final String path;
   final ShopSettings settings;
@@ -2551,6 +2681,8 @@ class ShopOverview {
       monthRevenue: _int(s['monthRevenue']),
       publishedProducts: _int(s['publishedProducts']),
       totalProducts: _int(s['totalProducts']),
+      checklist: [for (final c in (j['checklist'] as List? ?? const [])) ShopCheck.fromJson(c as Map<String, dynamic>)],
+      score: _int(j['score']),
     );
   }
 }
@@ -2634,7 +2766,13 @@ class ShopOrder {
     this.saleId,
     this.cancelReason,
     this.lines = const [],
+    this.zone,
+    this.payMethod,
   });
+
+  /// Zone de livraison choisie, moyen de paiement annoncé par le client.
+  final String? zone;
+  final String? payMethod;
   final String id;
   final String number;
   final ShopOrderStatus status;
@@ -2682,6 +2820,8 @@ class ShopOrder {
     saleId: j['saleId'] as String?,
     cancelReason: j['cancelReason'] as String?,
     lines: ((j['lines'] as List?) ?? []).map((e) => ShopOrderLine.fromJson(e as Map<String, dynamic>)).toList(),
+    zone: j['zone'] as String?,
+    payMethod: j['payMethod'] as String?,
   );
 }
 

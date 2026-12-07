@@ -77,6 +77,9 @@ class _ProductEditorScreenState extends ConsumerState<ProductEditorScreen> {
   String _unit = 'pièce';
   bool _trackStock = true;
   bool _published = true; // nouveau produit : visible dans la boutique en ligne
+  final _webDesc = TextEditingController();
+  final _comparePrice = TextEditingController();
+  bool _featured = false;
   bool _wholesale = false;
   Category? _category;
 
@@ -128,6 +131,9 @@ class _ProductEditorScreenState extends ConsumerState<ProductEditorScreen> {
         _trackStock = p.trackStock;
         _wholesale = p.hasWholesale;
         _published = p.published;
+        _webDesc.text = p.description ?? '';
+        _comparePrice.text = p.comparePrice == null ? '' : '${p.comparePrice}';
+        _featured = p.featured;
         _extras.addAll(p.extras);
         _expires = p.expiresOn;
         _trackSerial = p.trackSerial;
@@ -153,9 +159,20 @@ class _ProductEditorScreenState extends ConsumerState<ProductEditorScreen> {
     });
   }
 
+  /// « -20 % affiché » quand l'ancien prix dépasse le prix de vente.
+  String? _promoHint() {
+    final was = int.tryParse(_comparePrice.text) ?? 0;
+    final now = int.tryParse(_price.text.replaceAll(' ', '')) ?? 0;
+    if (was == 0) return 'Vide : pas de promo';
+    if (now <= 0 || was <= now) return 'Doit être plus élevé que le prix de vente';
+    return 'Les clients verront -${((1 - now / was) * 100).round()} %';
+  }
+
   @override
   void dispose() {
     for (final c in [
+      _webDesc,
+      _comparePrice,
       _name,
       _price,
       _cost,
@@ -272,6 +289,9 @@ class _ProductEditorScreenState extends ConsumerState<ProductEditorScreen> {
       sku: _sku.text,
       trackStock: _trackStock,
       published: _published,
+      description: _webDesc.text,
+      comparePrice: int.tryParse(_comparePrice.text) ?? 0,
+      featured: _featured,
       lowStockThreshold: _int(_threshold) ?? 5,
       wholesalePrice: wholesale ? wPrice : null,
       wholesaleMinQty: wholesale ? wQty : null,
@@ -1006,6 +1026,43 @@ class _ProductEditorScreenState extends ConsumerState<ProductEditorScreen> {
                                 style: TextStyle(fontWeight: FontWeight.w700),
                               ),
                             ),
+                            if (_published) ...[
+                              TextField(
+                                key: const Key('pWebDesc'),
+                                controller: _webDesc,
+                                minLines: 2,
+                                maxLines: 6,
+                                maxLength: 2000,
+                                textCapitalization: TextCapitalization.sentences,
+                                decoration: const InputDecoration(
+                                  labelText: 'Description en ligne (facultatif)',
+                                  hintText: 'Matière, taille, conseils d’utilisation…',
+                                ),
+                              ),
+                              TextField(
+                                key: const Key('pComparePrice'),
+                                controller: _comparePrice,
+                                keyboardType: TextInputType.number,
+                                inputFormatters: digits,
+                                onChanged: (_) => setState(() {}),
+                                decoration: InputDecoration(
+                                  labelText: 'Ancien prix barré (promo)',
+                                  suffixText: 'F',
+                                  helperText: _promoHint(),
+                                ),
+                              ),
+                              SwitchListTile(
+                                key: const Key('pFeatured'),
+                                contentPadding: EdgeInsets.zero,
+                                value: _featured,
+                                onChanged: (v) => setState(() => _featured = v),
+                                title: const Text('Coup de cœur', style: TextStyle(fontWeight: FontWeight.w700)),
+                                subtitle: const Text(
+                                  'Mis en avant en haut de la boutique',
+                                  style: TextStyle(fontSize: 12),
+                                ),
+                              ),
+                            ],
                           ],
                         ),
                         const SizedBox(height: 12),

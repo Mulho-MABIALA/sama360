@@ -2130,7 +2130,7 @@ describe('Socle XIM (e2e)', () => {
       expect(typeof front.shop.openNow).toBe('boolean');
       expect(front.shop.payMethods).toEqual([
         { key: 'cash', label: 'Espèces', number: null, link: null },
-        { key: 'wave', label: 'Wave', number: '771112233', link: 'https://pay.wave.com/m/awa' },
+        { key: 'wave', label: 'Wave', number: '77 111 22 33', link: 'https://pay.wave.com/m/awa' },
       ]);
       // Coup de cœur en premier, avec sa fiche
       expect(front.products[0]).toMatchObject({

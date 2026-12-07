@@ -64,6 +64,39 @@ void main() {
       expect(const ProductDraft(name: 'A', price: 1, published: true).toJson()['published'], true);
       expect(const ProductDraft(name: 'A', price: 1).toJson().containsKey('published'), isFalse);
       expect(Product.fromJson({'id': 'p', 'name': 'A', 'price': 1, 'cost': 0, 'published': true}).published, isTrue);
+      final promo = const ProductDraft(
+        name: 'A',
+        price: 8000,
+        description: ' Coton ',
+        comparePrice: 10000,
+        featured: true,
+      ).toJson();
+      expect((promo['description'], promo['comparePrice'], promo['featured']), ('Coton', 10000, true));
+      final cleared = const ProductDraft(name: 'A', price: 8000, description: '', comparePrice: 0).toJson();
+      expect((cleared['description'], cleared['comparePrice']), (null, null));
+      final p = Product.fromJson({
+        'id': 'p',
+        'name': 'A',
+        'price': 1,
+        'cost': 0,
+        'description': 'Coton',
+        'comparePrice': '1500',
+        'featured': true,
+      });
+      expect((p.description, p.comparePrice, p.featured), ('Coton', 1500, true));
+      final o = ShopOrder.fromJson({
+        'id': 'x',
+        'number': 'CMD-1',
+        'status': 'new',
+        'customerName': 'A',
+        'customerPhone': '+221',
+        'mode': 'delivery',
+        'total': 1,
+        'createdAt': '2026-11-16T10:00:00Z',
+        'zone': 'Pikine',
+        'payMethod': 'wave',
+      });
+      expect((o.zone, o.payMethod), ('Pikine', 'wave'));
     });
   });
 
@@ -161,6 +194,108 @@ void main() {
       expect(repo.publishCalls, [(null, true)]);
       expect(find.text('Votre boutique est en ligne !'), findsOneWidget);
       expect(routerOf(c).state.matchedLocation, '/shop');
+    });
+
+    testWidgets('réglages complets : zones, livraison offerte, paiement, horaires, pause, infos, adresse', (
+      tester,
+    ) async {
+      phoneSize(tester);
+      final repo = FakeRepo();
+      await pumpSama(tester, location: '/shop/settings', repo: repo);
+      // Adresse de la boutique
+      final edit = find.descendant(of: find.byKey(const Key('shopAddress')), matching: find.text('Modifier'));
+      await tester.scrollUntilVisible(edit, 200, scrollable: mainScroll);
+      await tester.pumpAndSettle();
+      await tester.tap(edit);
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byKey(const Key('shopSlug')), 'awa dakar');
+      await tester.tap(find.text('Changer'));
+      await tester.pumpAndSettle();
+      expect(repo.shopAddresses, ['awa dakar']);
+      expect(find.text('…/s/awa-dakar'), findsOneWidget);
+      // Pause avec message
+      await tester.ensureVisible(find.byKey(const Key('shopPaused')));
+      await tester.tap(find.byKey(const Key('shopPaused')));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byKey(const Key('shopPauseMsg')), 'De retour lundi');
+      // Livraison par zone
+      await tester.scrollUntilVisible(find.byKey(const Key('shopByZone')), 200, scrollable: mainScroll);
+      await tester.tap(find.byKey(const Key('shopByZone')));
+      await tester.pumpAndSettle();
+      expect(tester.widget<TextField>(find.byKey(const Key('zoneName0'))).controller!.text, 'Dakar');
+      await tester.enterText(find.byKey(const Key('zoneName0')), 'Plateau');
+      await tester.enterText(find.byKey(const Key('zoneFee0')), '1000');
+      await tester.ensureVisible(find.byKey(const Key('zoneAdd')));
+      await tester.tap(find.byKey(const Key('zoneAdd')));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byKey(const Key('zoneName1')), 'Pikine');
+      await tester.enterText(find.byKey(const Key('zoneFee1')), '2500');
+      await tester.scrollUntilVisible(find.byKey(const Key('shopFreeFrom')), 200, scrollable: mainScroll);
+      await tester.enterText(find.byKey(const Key('shopFreeFrom')), '30000');
+      await tester.enterText(find.byKey(const Key('shopDelay')), 'Livré en 24 h');
+      // Paiement : Wave en plus des espèces ; le numéro Wave manque → lien pour l'ajouter
+      await tester.scrollUntilVisible(find.byKey(const Key('shopPay_wave')), 200, scrollable: mainScroll);
+      await tester.tap(find.byKey(const Key('shopPay_wave')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('shopPayAccounts')), findsOneWidget);
+      // Horaires : dimanche fermé par défaut
+      await tester.scrollUntilVisible(find.byKey(const Key('shopHours')), 200, scrollable: mainScroll);
+      await tester.tap(find.byKey(const Key('shopHours')));
+      await tester.pumpAndSettle();
+      await tester.scrollUntilVisible(find.byKey(const Key('hours_sun')), 200, scrollable: mainScroll);
+      expect(find.descendant(of: find.byKey(const Key('hours_sun')), matching: find.text('Fermé')), findsOneWidget);
+      // Infos clients
+      await tester.scrollUntilVisible(find.byKey(const Key('shopSocial_tiktok')), 200, scrollable: mainScroll);
+      await tester.enterText(find.byKey(const Key('shopAnnouncement')), '-10 % ce week-end');
+      await tester.enterText(find.byKey(const Key('shopPolicy')), 'Échange sous 7 jours.');
+      await tester.enterText(find.byKey(const Key('shopSocial_instagram')), 'awa.beaute');
+      await tester.tap(find.text('Enregistrer'));
+      await tester.pumpAndSettle();
+      final s = repo.shopSettingsSaved.single;
+      expect(s.zones, [(name: 'Plateau', fee: 1000), (name: 'Pikine', fee: 2500)]);
+      expect(
+        (s.freeDeliveryFrom, s.deliveryDelay, s.paused, s.pauseMessage),
+        (30000, 'Livré en 24 h', true, 'De retour lundi'),
+      );
+      expect(s.payMethods, ['cash', 'wave']);
+      expect(s.hours!['mon'], (open: '08:00', close: '20:00'));
+      expect(s.hours!['sun'], isNull);
+      expect(
+        (s.announcement, s.policy, s.socials['instagram']),
+        ('-10 % ce week-end', 'Échange sous 7 jours.', 'awa.beaute'),
+      );
+      final json = s.toJson();
+      expect(json['zones'], [
+        {'name': 'Plateau', 'fee': 1000},
+        {'name': 'Pikine', 'fee': 2500},
+      ]);
+      expect((json['hours'] as Map)['sun'], isNull);
+    });
+
+    testWidgets('« boutique prête à X % » : ce qui manque mène au bon réglage', (tester) async {
+      phoneSize(tester);
+      final repo = FakeRepo()
+        ..shopChecklist = const [
+          ShopCheck(key: 'products', label: 'Mettre des produits en ligne', done: true),
+          ShopCheck(
+            key: 'photos',
+            label: 'Une photo pour chaque produit',
+            done: false,
+            hint: '2 produit(s) sans photo',
+          ),
+          ShopCheck(key: 'hours', label: 'Horaires d’ouverture', done: false),
+          ShopCheck(key: 'policy', label: 'Conditions (retours, échanges)', done: true),
+        ];
+      final (c, _) = await pumpSama(tester, location: '/shop', repo: repo);
+      await tester.scrollUntilVisible(find.byKey(const Key('shopReady')), 200, scrollable: mainScroll);
+      expect(find.text('Boutique prête à 50 %'), findsOneWidget);
+      expect(find.text('2 étapes pour une boutique complète'), findsOneWidget);
+      await tester.tap(find.text('Boutique prête à 50 %'));
+      await tester.pumpAndSettle();
+      expect(find.text('2 produit(s) sans photo'), findsOneWidget);
+      await tester.tap(find.byKey(const Key('check_hours')));
+      await tester.pumpAndSettle();
+      expect(routerOf(c).state.matchedLocation, '/shop/settings');
     });
 
     testWidgets('produits en ligne : un par un ou tous', (tester) async {

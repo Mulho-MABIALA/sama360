@@ -55,6 +55,32 @@ void main() {
     });
   });
 
+  testWidgets('fiche produit en ligne : description, prix barré avec remise, coup de cœur', (tester) async {
+    phoneSize(tester);
+    final (_, repo) = await pumpSama(tester, location: '/products/p1');
+    if (find.byKey(const Key('pQty')).evaluate().isNotEmpty) await tester.enterText(find.byKey(const Key('pQty')), '0');
+    await tester.tap(find.byKey(const Key('pCat_c1')));
+    await tester.enterText(find.byKey(const Key('pCost')), '500');
+    final pub = find.byKey(const Key('pPublished'));
+    await tester.scrollUntilVisible(pub, 200, scrollable: find.byType(Scrollable).first);
+    await tester.pumpAndSettle();
+    if (!tester.widget<SwitchListTile>(pub).value) {
+      await tester.tap(pub);
+      await tester.pumpAndSettle();
+    }
+    await tester.scrollUntilVisible(find.byKey(const Key('pFeatured')), 200, scrollable: find.byType(Scrollable).first);
+    await tester.enterText(find.byKey(const Key('pWebDesc')), 'Savon au karité, 200 g.');
+    await tester.enterText(find.byKey(const Key('pComparePrice')), '5000');
+    await tester.pumpAndSettle();
+    expect(find.text('Les clients verront -30 %'), findsOneWidget); // 3 500 au lieu de 5 000
+    await tester.tap(find.byKey(const Key('pFeatured')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Enregistrer la fiche'));
+    await tester.pumpAndSettle();
+    final (_, d) = repo.savedDrafts.single;
+    expect((d.published, d.description, d.comparePrice, d.featured), (true, 'Savon au karité, 200 g.', 5000, true));
+  });
+
   testWidgets('fiche produit : modifier prix, code-barres scanné, prix de gros, marge', (tester) async {
     phoneSize(tester);
     final (_, repo) = await pumpSama(

@@ -1821,7 +1821,17 @@ class FakeRepo extends SamaRepository {
     monthRevenue: 184500,
     publishedProducts: shopEnabled ? publishedCount : 0,
     totalProducts: 6,
+    checklist: shopChecklist,
+    score: shopChecklist.isEmpty ? 0 : (shopChecklist.where((c) => c.done).length * 100 / shopChecklist.length).round(),
   );
+
+  List<ShopCheck> shopChecklist = const [];
+  final shopAddresses = <String>[];
+  @override
+  Future<String> setShopAddress(String slug) async {
+    shopAddresses.add(slug);
+    return slug.toLowerCase().replaceAll(' ', '-');
+  }
 
   String? shopCoverFileId;
   String? shopTagline;

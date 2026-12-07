@@ -277,12 +277,23 @@ class _Customer extends ConsumerWidget {
               const SizedBox(width: 8),
               Expanded(
                 child: Text(
-                  o.delivery ? 'Livraison : ${o.address ?? ''}' : 'Retrait en boutique',
+                  o.delivery
+                      ? 'Livraison : ${o.zone == null ? '' : '${o.zone}, '}${o.address ?? ''}'
+                      : 'Retrait en boutique',
                   style: const TextStyle(fontWeight: FontWeight.w600),
                 ),
               ),
             ],
           ),
+          if (PayMethod.fromApi(o.payMethod) case final pm?)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 2),
+              child: Text(
+                'Paiement choisi : ${pm.label}',
+                key: const Key('orderPay'),
+                style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13),
+              ),
+            ),
           Text('Commandée le ${dateTime(o.createdAt)}', style: TextStyle(color: AppColors.muted, fontSize: 12)),
           Row(
             children: [
