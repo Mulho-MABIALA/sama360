@@ -9,6 +9,7 @@ import { newId } from '../../shared/ids';
 import { COUNTRIES, CountryCode, countryOf, payHint, tenantCountry } from '../../shared/countries';
 import { normalizePhone } from '../../shared/phone';
 import { catalogUnitPrice } from '../sales/pricing';
+import { TIME_ZONE } from '../sales/reports';
 import { fcfa, SalesService } from '../sales/sales.service';
 
 export type ShopOrderStatus = 'new' | 'confirmed' | 'ready' | 'delivering' | 'completed' | 'cancelled';
@@ -39,8 +40,47 @@ export function canMove(from: ShopOrderStatus, to: ShopOrderStatus, mode: 'picku
   return TRANSITIONS[from].includes(to);
 }
 
+export const DAYS = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'] as const;
+export type Day = (typeof DAYS)[number];
+export type Hours = Partial<Record<Day, { open: string; close: string } | null>>;
+export type Zone = { name: string; fee: number };
+export type Socials = { instagram?: string | null; facebook?: string | null; tiktok?: string | null };
+export const SHOP_PAY = [
+  'cash',
+  'wave',
+  'orange_money',
+  'free_money',
+  'mtn_momo',
+  'moov_money',
+  'airtel_money',
+] as const;
+export type ShopPay = (typeof SHOP_PAY)[number];
+const PAY_LABEL: Record<ShopPay, string> = {
+  cash: 'Espèces',
+  wave: 'Wave',
+  orange_money: 'Orange Money',
+  free_money: 'Free Money',
+  mtn_momo: 'MTN MoMo',
+  moov_money: 'Moov Money',
+  airtel_money: 'Airtel Money',
+};
+
+/** Mots réservés : ne peuvent pas servir d'adresse de boutique. */
+const RESERVED = new Set(['admin', 'app', 'api', 'v1', 'xim', 'sama360', 'support', 'aide', 'boutique', 'shop', 'www']);
+
 export interface SettingsInput {
   enabled?: boolean;
+  zones?: Zone[];
+  freeDeliveryFrom?: number | null;
+  deliveryDelay?: string | null;
+  hours?: Hours | null;
+  paused?: boolean;
+  pauseMessage?: string | null;
+  payMethods?: ShopPay[];
+  policy?: string | null;
+  socials?: Socials;
+  announcement?: string | null;
+  hideOutOfStock?: boolean;
   title?: string | null;
   tagline?: string | null;
   description?: string | null;
@@ -59,6 +99,8 @@ export interface PlaceOrderInput {
   mode: 'pickup' | 'delivery';
   address?: string | null;
   note?: string | null;
+  zone?: string | null;
+  payMethod?: ShopPay | null;
   items: { productId: string; quantity: number }[];
 }
 
@@ -77,7 +119,59 @@ export interface ShopSettings {
   deliveryFee: number;
   deliveryZone: string | null;
   minOrder: number;
+  /** Zones avec leur prix ; vide : un seul prix de livraison. */
+  zones: Zone[];
+  freeDeliveryFrom: number | null;
+  deliveryDelay: string | null;
+  hours: Hours | null;
+  /** En pause (congés, rupture) : la page reste visible, les commandes sont suspendues. */
+  paused: boolean;
+  pauseMessage: string | null;
+  payMethods: ShopPay[];
+  policy: string | null;
+  socials: Socials;
+  announcement: string | null;
+  hideOutOfStock: boolean;
 }
+
+/** Ouvert maintenant d'après les horaires (heure du pays de la boutique) ; null sans horaires. */
+export function openNow(hours: Hours | null, timeZone: string, now = new Date()): boolean | null {
+  if (!hours || !Object.keys(hours).length) return null;
+  const parts = new Intl.DateTimeFormat('en-GB', {
+    timeZone,
+    weekday: 'short',
+    hour: '2-digit',
+    minute: '2-digit',
+    hourCycle: 'h23',
+  }).formatToParts(now);
+  const wd = parts
+    .find((p) => p.type === 'weekday')!
+    .value.toLowerCase()
+    .slice(0, 3) as Day;
+  const hm = `${parts.find((p) => p.type === 'hour')!.value}:${parts.find((p) => p.type === 'minute')!.value}`;
+  const d = hours[wd];
+  if (!d) return false;
+  return d.close > d.open ? hm >= d.open && hm < d.close : hm >= d.open || hm < d.close;
+}
+
+/** Frais de livraison d'une commande : zone choisie, ou prix unique ; offerte au-delà du seuil. */
+export function deliveryFeeFor(s: ShopSettings, subtotal: number, zone?: string | null): number {
+  const base = s.zones.length ? (s.zones.find((z) => z.name === zone)?.fee ?? 0) : s.deliveryFee;
+  return s.freeDeliveryFrom != null && subtotal >= s.freeDeliveryFrom ? 0 : base;
+}
+const EXTRA_DEFAULTS = {
+  zones: [] as Zone[],
+  freeDeliveryFrom: null,
+  deliveryDelay: null,
+  hours: null,
+  paused: false,
+  pauseMessage: null,
+  payMethods: ['cash'] as ShopPay[],
+  policy: null,
+  socials: {} as Socials,
+  announcement: null,
+  hideOutOfStock: false,
+};
 const year = () => new Date().getUTCFullYear();
 const MAX_SHOWN_STOCK = 99;
 
@@ -103,11 +197,12 @@ export class ShopService {
     logoFileId: string | null;
     brandColor: string | null;
     country: CountryCode;
+    payAccounts: Record<string, { number?: string; link?: string }>;
   }> {
     const [b] = (
       await this.dbs.transaction((tx) =>
         tx.execute(sql`
-          SELECT id, name, phone, address, city, logo_file_id, brand_color, country FROM core.businesses
+          SELECT id, name, phone, address, city, logo_file_id, brand_color, country, settings->'payAccounts' AS pay_accounts FROM core.businesses
           WHERE slug = ${slug.toLowerCase()} AND deleted_at IS NULL AND suspended_at IS NULL
             AND EXISTS (SELECT 1 FROM core.subscriptions s WHERE s.business_id = core.businesses.id
                         AND s.plan = 'pro' AND s.current_period_end > now())`),
@@ -123,6 +218,7 @@ export class ShopService {
       logoFileId: (b.logo_file_id as string) ?? null,
       brandColor: b.brand_color ? readableOnWhite(b.brand_color as string) : null,
       country: countryOf(b.country as string).code,
+      payAccounts: (b.pay_accounts as Record<string, { number?: string; link?: string }> | null) ?? {},
     };
   }
 
@@ -137,7 +233,8 @@ export class ShopService {
           SELECT p.id, p.name, p.price, p.unit, p.category_id, p.image_file_ids[1] AS image_file_id,
                  p.image_file_ids AS images, p.track_stock,
                  p.wholesale_price, p.wholesale_min_qty, coalesce(sum(sl.on_hand), 0) AS on_hand,
-                 p.parent_id, p.options, p.variant_axes, p.pack_name, p.pack_size
+                 p.parent_id, p.options, p.variant_axes, p.pack_name, p.pack_size,
+                 p.description, p.compare_price, p.featured
           FROM catalog.products p
           LEFT JOIN inventory.stock_levels sl ON sl.product_id = p.id
           WHERE p.published AND p.deleted_at IS NULL
@@ -165,6 +262,23 @@ export class ShopService {
           deliveryFee: settings.deliveryFee,
           deliveryZone: settings.deliveryZone,
           minOrder: settings.minOrder,
+          zones: settings.zones,
+          freeDeliveryFrom: settings.freeDeliveryFrom,
+          deliveryDelay: settings.deliveryDelay,
+          hours: settings.hours,
+          openNow: openNow(settings.hours, TIME_ZONE[b.country] ?? 'Africa/Dakar'),
+          paused: settings.paused,
+          pauseMessage: settings.pauseMessage,
+          // Moyens de paiement acceptés, avec le numéro ou le lien du commerçant pour payer d'avance
+          payMethods: settings.payMethods.map((m) => ({
+            key: m,
+            label: PAY_LABEL[m],
+            number: b.payAccounts[m]?.number ?? null,
+            link: b.payAccounts[m]?.link ?? null,
+          })),
+          policy: settings.policy,
+          socials: settings.socials,
+          announcement: settings.announcement,
           // Réservation en ligne ouverte : lien « Prendre rendez-vous » sur la vitrine
           booking: booking?.online_enabled === true,
           // Pays : exemple de numéro et moyens de paiement affichés sur la page
@@ -193,6 +307,9 @@ export class ShopService {
               packName: (p.pack_name as string | null) ?? null,
               packSize: p.pack_size === null ? null : Number(p.pack_size),
               available: !tracked || onHand > 0,
+              description: (p.description as string | null) ?? null,
+              comparePrice: p.compare_price == null ? null : Number(p.compare_price),
+              featured: p.featured === true,
               // Quantité maximale commandable (le stock exact n'est pas affiché au public)
               maxQuantity: tracked ? Math.max(0, Math.min(MAX_SHOWN_STOCK, Math.floor(onHand))) : MAX_SHOWN_STOCK,
             };
@@ -202,7 +319,7 @@ export class ShopService {
           for (const p of products) {
             if (p.parent_id) children.set(p.parent_id as string, [...(children.get(p.parent_id as string) ?? []), p]);
           }
-          return products
+          const all = products
             .filter((p) => !p.parent_id)
             .flatMap((p) => {
               if (!p.variant_axes) return [view(p)];
@@ -228,6 +345,10 @@ export class ShopService {
                 },
               ];
             });
+          // Réglage « masquer les produits épuisés » ; mis en avant d'abord
+          return all
+            .filter((p) => !settings.hideOutOfStock || p.available)
+            .sort((a, z) => Number(z.featured) - Number(a.featured));
         })(),
       };
     });
@@ -250,6 +371,20 @@ export class ShopService {
 
       const settings = await this.settingsRow(tx);
       if (!settings.enabled) throw AppError.notFound('Boutique');
+      if (settings.paused) {
+        throw new AppError(
+          'SHOP_PAUSED',
+          settings.pauseMessage || 'La boutique ne prend pas de commandes pour le moment',
+          409,
+        );
+      }
+      if (input.payMethod && !settings.payMethods.includes(input.payMethod)) {
+        throw new AppError('VALIDATION_FAILED', 'Ce moyen de paiement n’est pas accepté par la boutique', 422);
+      }
+      const zone = input.mode === 'delivery' && settings.zones.length ? (input.zone ?? '').trim() : null;
+      if (zone !== null && !settings.zones.some((z) => z.name === zone)) {
+        throw new AppError('VALIDATION_FAILED', 'Choisissez votre zone de livraison', 422);
+      }
       if (input.mode === 'delivery' && !settings.delivery) {
         throw new AppError('VALIDATION_FAILED', 'Cette boutique ne livre pas : choisissez le retrait', 422);
       }
@@ -315,17 +450,17 @@ export class ShopService {
           minOrder: settings.minOrder,
         });
       }
-      const deliveryFee = input.mode === 'delivery' ? settings.deliveryFee : 0;
+      const deliveryFee = input.mode === 'delivery' ? deliveryFeeFor(settings, subtotal, zone) : 0;
       const contactId = await this.contactFor(tx, b.id, input.customerName.trim(), phone);
       const number = await this.nextNumber(tx, b.id);
 
       await tx.execute(sql`
         INSERT INTO shop.orders
           (id, business_id, number, status, customer_name, customer_phone, contact_id, mode, address, note,
-           subtotal, delivery_fee, total)
+           subtotal, delivery_fee, total, zone, pay_method)
         VALUES (${input.id}, ${b.id}, ${number}, 'new', ${input.customerName.trim()}, ${phone}, ${contactId},
                 ${input.mode}, ${input.mode === 'delivery' ? input.address!.trim() : null}, ${input.note?.trim() || null},
-                ${subtotal}, ${deliveryFee}, ${subtotal + deliveryFee})`);
+                ${subtotal}, ${deliveryFee}, ${subtotal + deliveryFee}, ${zone}, ${input.payMethod ?? null})`);
       for (const [i, l] of lines.entries()) {
         await tx.execute(sql`
           INSERT INTO shop.order_lines (id, business_id, order_id, position, product_id, name, quantity, unit_price, total)
@@ -364,7 +499,10 @@ export class ShopService {
   overview(businessId: string) {
     return this.dbs.withTenant(businessId, async (tx) => {
       const settings = await this.settingsRow(tx);
-      const [b] = (await tx.execute(sql`SELECT slug FROM core.businesses WHERE id = ${businessId}`)).rows as Row[];
+      const [b] = (
+        await tx.execute(sql`
+          SELECT slug, logo_file_id, settings->'payAccounts' AS pay_accounts FROM core.businesses WHERE id = ${businessId}`)
+      ).rows as Row[];
       const [stats] = (
         await tx.execute(sql`
           SELECT count(*) FILTER (WHERE status = 'new')::int AS new_orders,
@@ -375,19 +513,59 @@ export class ShopService {
       ).rows as Row[];
       const [p] = (
         await tx.execute(sql`
-          SELECT count(*) FILTER (WHERE published)::int AS published, count(*)::int AS total
+          SELECT count(*) FILTER (WHERE published)::int AS published, count(*)::int AS total,
+                 count(*) FILTER (WHERE published AND cardinality(image_file_ids) = 0)::int AS no_photo,
+                 count(*) FILTER (WHERE published AND featured)::int AS featured
           FROM catalog.products WHERE deleted_at IS NULL AND parent_id IS NULL`)
       ).rows as Row[];
+      const accounts = (b.pay_accounts as Record<string, unknown> | null) ?? {};
+      const published = Number(p.published);
+      // Ce qui manque pour une boutique complète, dans l'ordre où le faire
+      const checklist = [
+        {
+          key: 'products',
+          label: 'Mettre des produits en ligne',
+          done: published >= 3,
+          hint: `${published} en ligne (3 au moins)`,
+        },
+        {
+          key: 'photos',
+          label: 'Une photo pour chaque produit',
+          done: published > 0 && Number(p.no_photo) === 0,
+          hint: Number(p.no_photo) ? `${p.no_photo} produit(s) sans photo` : null,
+        },
+        { key: 'logo', label: 'Ajouter le logo', done: !!b.logo_file_id, hint: null },
+        { key: 'cover', label: 'Photo de couverture', done: !!settings.coverFileId, hint: null },
+        { key: 'tagline', label: 'Phrase d’accroche', done: !!settings.tagline, hint: null },
+        { key: 'whatsapp', label: 'Numéro WhatsApp', done: !!settings.whatsapp, hint: null },
+        {
+          key: 'delivery',
+          label: 'Livraison ou retrait',
+          done: settings.pickup || (settings.delivery && (settings.zones.length > 0 || !!settings.deliveryZone)),
+          hint: null,
+        },
+        {
+          key: 'payment',
+          label: 'Paiement mobile (Wave, Orange Money…)',
+          done: settings.payMethods.some((m) => m !== 'cash' && !!accounts[m]),
+          hint: null,
+        },
+        { key: 'hours', label: 'Horaires d’ouverture', done: !!settings.hours, hint: null },
+        { key: 'policy', label: 'Conditions (retours, échanges)', done: !!settings.policy, hint: null },
+      ];
       return {
         slug: b.slug,
         path: `/s/${b.slug}`,
         settings,
+        checklist,
+        score: Math.round((checklist.filter((c) => c.done).length / checklist.length) * 100),
         stats: {
           newOrders: Number(stats.new_orders),
           openOrders: Number(stats.open_orders),
           monthOrders: Number(stats.month_orders),
           monthRevenue: Number(stats.month_revenue),
-          publishedProducts: Number(p.published),
+          publishedProducts: published,
+          featuredProducts: Number(p.featured),
           totalProducts: Number(p.total),
         },
       };
@@ -409,22 +587,112 @@ export class ShopService {
         next.whatsapp = null;
       }
       // Textes vides : effacés
-      for (const k of ['title', 'tagline', 'description', 'deliveryZone'] as const) if (next[k] === '') next[k] = null;
+      for (const k of [
+        'title',
+        'tagline',
+        'description',
+        'deliveryZone',
+        'deliveryDelay',
+        'pauseMessage',
+        'policy',
+        'announcement',
+      ] as const) {
+        if (next[k] === '') next[k] = null;
+      }
+      // Zones : noms uniques, sans vide ; réseaux : liens ou identifiants nettoyés
+      const seen = new Set<string>();
+      next.zones = next.zones
+        .map((z) => ({ name: z.name.trim(), fee: Math.max(0, Math.round(z.fee)) }))
+        .filter((z) => z.name && !seen.has(z.name.toLowerCase()) && seen.add(z.name.toLowerCase()));
+      next.socials = Object.fromEntries(
+        Object.entries(next.socials ?? {})
+          .map(([k, v]) => [k, (v ?? '').trim().replace(/^@/, '')])
+          .filter(([, v]) => v),
+      );
+      if (!next.payMethods.length) next.payMethods = ['cash'];
+      if (next.hours) {
+        for (const d of DAYS) {
+          const h = next.hours[d];
+          if (h && !(/^\d{2}:\d{2}$/.test(h.open) && /^\d{2}:\d{2}$/.test(h.close) && h.open !== h.close)) {
+            throw new AppError('VALIDATION_FAILED', 'Horaires invalides (ex. 08:00 – 20:00)', 422);
+          }
+        }
+      }
       if (!next.pickup && !next.delivery) {
         throw new AppError('VALIDATION_FAILED', 'Proposez au moins le retrait en boutique ou la livraison', 422);
       }
       await tx.execute(sql`
         INSERT INTO shop.settings
-          (business_id, enabled, title, tagline, description, whatsapp, pickup, delivery, delivery_fee, delivery_zone, min_order, updated_at)
+          (business_id, enabled, title, tagline, description, whatsapp, pickup, delivery, delivery_fee, delivery_zone, min_order,
+           zones, free_delivery_from, delivery_delay, hours, paused, pause_message, pay_methods, policy, socials,
+           announcement, hide_out_of_stock, updated_at)
         VALUES (${businessId}, ${next.enabled}, ${next.title}, ${next.tagline}, ${next.description}, ${next.whatsapp}, ${next.pickup},
-                ${next.delivery}, ${next.deliveryFee}, ${next.deliveryZone}, ${next.minOrder}, now())
+                ${next.delivery}, ${next.deliveryFee}, ${next.deliveryZone}, ${next.minOrder},
+                ${JSON.stringify(next.zones)}::jsonb, ${next.freeDeliveryFrom}, ${next.deliveryDelay},
+                ${next.hours ? JSON.stringify(next.hours) : null}::jsonb, ${next.paused}, ${next.pauseMessage},
+                ${JSON.stringify(next.payMethods)}::jsonb, ${next.policy}, ${JSON.stringify(next.socials)}::jsonb,
+                ${next.announcement}, ${next.hideOutOfStock}, now())
         ON CONFLICT (business_id) DO UPDATE SET
           enabled = EXCLUDED.enabled, title = EXCLUDED.title, tagline = EXCLUDED.tagline, description = EXCLUDED.description,
           whatsapp = EXCLUDED.whatsapp, pickup = EXCLUDED.pickup, delivery = EXCLUDED.delivery,
           delivery_fee = EXCLUDED.delivery_fee, delivery_zone = EXCLUDED.delivery_zone,
-          min_order = EXCLUDED.min_order, updated_at = now()`);
+          min_order = EXCLUDED.min_order, zones = EXCLUDED.zones, free_delivery_from = EXCLUDED.free_delivery_from,
+          delivery_delay = EXCLUDED.delivery_delay, hours = EXCLUDED.hours, paused = EXCLUDED.paused,
+          pause_message = EXCLUDED.pause_message, pay_methods = EXCLUDED.pay_methods, policy = EXCLUDED.policy,
+          socials = EXCLUDED.socials, announcement = EXCLUDED.announcement,
+          hide_out_of_stock = EXCLUDED.hide_out_of_stock, updated_at = now()`);
       return this.settingsRow(tx);
     });
+  }
+
+  /**
+   * Adresse de la boutique (…/s/mon-adresse), partagée avec la réservation. Les anciens liens
+   * partagés ne marchent plus : l'app prévient avant.
+   */
+  async setAddress(businessId: string, raw: string) {
+    const slug = raw
+      .trim()
+      .toLowerCase()
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-+|-+$/g, '');
+    if (slug.length < 3 || slug.length > 60 || RESERVED.has(slug)) {
+      throw new AppError('VALIDATION_FAILED', 'Adresse : 3 à 60 lettres ou chiffres (ex. awa-beaute)', 422);
+    }
+    return this.dbs.transaction(async (tx) => {
+      const taken = await tx.execute(sql`SELECT 1 FROM core.businesses WHERE slug = ${slug} AND id <> ${businessId}`);
+      if (taken.rows.length) throw AppError.conflict(`L’adresse « ${slug} » est déjà prise`);
+      await tx.execute(sql`UPDATE core.businesses SET slug = ${slug}, updated_at = now() WHERE id = ${businessId}`);
+      return { slug, path: `/s/${slug}` };
+    });
+  }
+
+  /** Aperçu du lien partagé (WhatsApp, Facebook) : nom, accroche, image. Null si la boutique est fermée. */
+  async meta(slug: string): Promise<{ title: string; description: string; imageFileId: string | null } | null> {
+    try {
+      const b = await this.resolve(slug);
+      return await this.dbs.withTenant(b.id, async (tx) => {
+        const st = await this.settingsRow(tx);
+        if (!st.enabled) return null;
+        const name = st.title || b.name;
+        return {
+          title: st.tagline ? `${name} · ${st.tagline}` : `${name} · boutique en ligne`,
+          description:
+            st.description ||
+            [
+              st.delivery ? 'Livraison' : null,
+              st.pickup ? 'retrait en boutique' : null,
+              'commande en 1 minute, sans compte',
+            ]
+              .filter(Boolean)
+              .join(', '),
+          imageFileId: st.coverFileId ?? b.logoFileId,
+        };
+      });
+    } catch {
+      return null;
+    }
   }
 
   /** Image de couverture de la vitrine (remplace l'ancienne). */
@@ -600,6 +868,7 @@ export class ShopService {
         deliveryFee: 0,
         deliveryZone: null,
         minOrder: 0,
+        ...EXTRA_DEFAULTS,
       };
     }
     return {
@@ -614,6 +883,21 @@ export class ShopService {
       deliveryFee: s ? Number(s.delivery_fee) : 0,
       deliveryZone: (s?.delivery_zone as string) ?? null,
       minOrder: s ? Number(s.min_order) : 0,
+      ...(s
+        ? {
+            zones: ((s.zones as Zone[] | null) ?? []).map((z) => ({ name: z.name, fee: Number(z.fee) })),
+            freeDeliveryFrom: s.free_delivery_from == null ? null : Number(s.free_delivery_from),
+            deliveryDelay: (s.delivery_delay as string) ?? null,
+            hours: (s.hours as Hours | null) ?? null,
+            paused: s.paused === true,
+            pauseMessage: (s.pause_message as string) ?? null,
+            payMethods: ((s.pay_methods as ShopPay[] | null) ?? ['cash']).filter((m) => SHOP_PAY.includes(m)),
+            policy: (s.policy as string) ?? null,
+            socials: (s.socials as Socials | null) ?? {},
+            announcement: (s.announcement as string) ?? null,
+            hideOutOfStock: s.hide_out_of_stock === true,
+          }
+        : EXTRA_DEFAULTS),
     };
   }
 
@@ -684,6 +968,8 @@ export class ShopService {
       contactId: (o.contact_id as string) ?? null,
       address: (o.address as string) ?? null,
       note: (o.note as string) ?? null,
+      zone: (o.zone as string) ?? null,
+      payMethod: (o.pay_method as ShopPay) ?? null,
       subtotal: Number(o.subtotal),
       deliveryFee: Number(o.delivery_fee),
       saleId: (o.sale_id as string) ?? null,
@@ -714,6 +1000,9 @@ export class ShopService {
       customerName: o.customerName,
       mode: o.mode,
       address: o.address,
+      zone: o.zone,
+      payMethod: o.payMethod,
+      payLabel: o.payMethod ? PAY_LABEL[o.payMethod] : null,
       subtotal: o.subtotal,
       deliveryFee: o.deliveryFee,
       total: o.total,

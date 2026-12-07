@@ -11,13 +11,14 @@ import {
   Post,
   Put,
   Query,
+  Req,
   Res,
   UploadedFile,
   UseInterceptors,
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { Throttle } from '@nestjs/throttler';
-import type { Response } from 'express';
+import type { Request, Response } from 'express';
 import { z } from 'zod';
 import { AuthUser, TenantContext } from '../../shared/auth/auth.types';
 import {
@@ -32,7 +33,7 @@ import { env } from '../../shared/config/env';
 import { AppError } from '../../shared/http/app-error';
 import { parse } from '../../shared/http/zod';
 import { storefrontPage } from './storefront.page';
-import { ShopService } from './shop.service';
+import { DAYS, SHOP_PAY, ShopService } from './shop.service';
 
 const SLUG = /^[a-z0-9](?:[a-z0-9-]{0,78}[a-z0-9])?$/;
 const slugOf = (s: string) => {
@@ -53,7 +54,33 @@ const Settings = z.object({
   deliveryFee: money.optional(),
   deliveryZone: z.string().trim().max(200).nullish(),
   minOrder: money.optional(),
+  zones: z
+    .array(z.object({ name: z.string().trim().min(1).max(80), fee: money }))
+    .max(30)
+    .optional(),
+  freeDeliveryFrom: money.nullish(),
+  deliveryDelay: z.string().trim().max(80).nullish(),
+  hours: z
+    .partialRecord(
+      z.enum(DAYS),
+      z.object({ open: z.string().regex(/^\d{2}:\d{2}$/), close: z.string().regex(/^\d{2}:\d{2}$/) }).nullable(),
+    )
+    .nullish(),
+  paused: z.boolean().optional(),
+  pauseMessage: z.string().trim().max(200).nullish(),
+  payMethods: z.array(z.enum(SHOP_PAY)).max(7).optional(),
+  policy: z.string().trim().max(3000).nullish(),
+  socials: z
+    .object({
+      instagram: z.string().trim().max(120).nullish(),
+      facebook: z.string().trim().max(200).nullish(),
+      tiktok: z.string().trim().max(120).nullish(),
+    })
+    .optional(),
+  announcement: z.string().trim().max(160).nullish(),
+  hideOutOfStock: z.boolean().optional(),
 });
+const Address = z.object({ slug: z.string().trim().min(1).max(80) });
 const Publish = z.object({
   productIds: z.array(z.string().uuid()).min(1).max(500).optional(),
   published: z.boolean(),
@@ -65,6 +92,8 @@ const PlaceOrder = z.object({
   mode: z.enum(['pickup', 'delivery']),
   address: z.string().trim().max(500).nullish(),
   note: z.string().trim().max(500).nullish(),
+  zone: z.string().trim().max(80).nullish(),
+  payMethod: z.enum(SHOP_PAY).nullish(),
   items: z
     .array(z.object({ productId: z.string().uuid(), quantity: z.coerce.number().int().min(1).max(999) }))
     .min(1)
@@ -98,8 +127,11 @@ export class ShopController {
   @Header('Content-Type', 'text/html; charset=utf-8')
   @UseInterceptors(HtmlPageInterceptor)
   @Header('Cache-Control', 'no-cache')
-  page(@Param('slug') slug: string) {
-    return storefrontPage(slugOf(slug));
+  async page(@Param('slug') slug: string, @Req() req: Request) {
+    const s = slugOf(slug);
+    // Aperçu du lien dans WhatsApp / Facebook : titre, texte et image de la boutique
+    const proto = (req.header('x-forwarded-proto') ?? req.protocol).split(',')[0];
+    return storefrontPage(s, await this.shop.meta(s), `${proto}://${req.get('host')}`);
   }
 
   // ------------------------------------------------------------ API publique
@@ -167,6 +199,15 @@ export class ShopController {
   @RequirePermission('catalog:write')
   removeCover(@CurrentTenant() t: TenantContext) {
     return this.shop.removeCover(t.businessId);
+  }
+
+  /** Adresse de la boutique (…/s/awa-beaute). */
+  @Put('v1/shop/address')
+  @RequirePro('shop')
+  @RequireModule('shop')
+  @RequirePermission('business:update')
+  address(@CurrentTenant() t: TenantContext, @Body() body: unknown) {
+    return this.shop.setAddress(t.businessId, parse(Address, body).slug);
   }
 
   @Post('v1/shop/publish')

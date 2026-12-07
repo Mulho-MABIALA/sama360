@@ -2064,6 +2064,187 @@ describe('Socle XIM (e2e)', () => {
       await http.put('/v1/shop/settings').set(A()).send({ enabled: true }).expect(200);
     });
 
+    it('boutique complète : zones, livraison offerte, paiements, horaires, pause, fiche produit, adresse, aperçu', async () => {
+      // Réglages complets
+      const s = (
+        await http
+          .put('/v1/shop/settings')
+          .set(A())
+          .send({
+            zones: [
+              { name: 'Plateau', fee: 1000 },
+              { name: 'Pikine', fee: 2500 },
+              { name: ' plateau ', fee: 9 }, // doublon ignoré
+            ],
+            freeDeliveryFrom: 15000,
+            deliveryDelay: 'Livré en 24 h',
+            hours: { mon: { open: '08:00', close: '20:00' }, sun: null },
+            payMethods: ['cash', 'wave'],
+            policy: 'Échange sous 7 jours avec le ticket.',
+            socials: { instagram: '@awa.beaute', tiktok: '' },
+            announcement: 'Livraison offerte dès 30 000 F',
+            minOrder: 0,
+          })
+          .expect(200)
+      ).body;
+      expect(s.zones).toEqual([
+        { name: 'Plateau', fee: 1000 },
+        { name: 'Pikine', fee: 2500 },
+      ]);
+      expect(s.socials).toEqual({ instagram: 'awa.beaute' });
+      await http
+        .put('/v1/shop/settings')
+        .set(A())
+        .send({ hours: { mon: { open: '20:00', close: '20:00' } } })
+        .expect(422);
+      await http
+        .put('/v1/shop/settings')
+        .set(A())
+        .send({ payMethods: ['bitcoin'] })
+        .expect(422);
+      await http
+        .patch('/v1/business')
+        .set(A())
+        .send({ payAccounts: { wave: { number: '77 111 22 33', link: 'https://pay.wave.com/m/awa' } } })
+        .expect(200);
+
+      // Fiche produit : description, prix barré, coup de cœur
+      await http
+        .patch(`/v1/catalog/products/${pagne}`)
+        .set(A())
+        .send({ description: 'Tissé main à Thiès.\nLargeur 1,20 m.', comparePrice: 10000, featured: true })
+        .expect(200);
+      const front = (await http.get(pub()).expect(200)).body;
+      expect(front.shop).toMatchObject({
+        zones: [
+          { name: 'Plateau', fee: 1000 },
+          { name: 'Pikine', fee: 2500 },
+        ],
+        freeDeliveryFrom: 15000,
+        deliveryDelay: 'Livré en 24 h',
+        paused: false,
+        policy: 'Échange sous 7 jours avec le ticket.',
+        announcement: 'Livraison offerte dès 30 000 F',
+        socials: { instagram: 'awa.beaute' },
+      });
+      expect(typeof front.shop.openNow).toBe('boolean');
+      expect(front.shop.payMethods).toEqual([
+        { key: 'cash', label: 'Espèces', number: null, link: null },
+        { key: 'wave', label: 'Wave', number: '771112233', link: 'https://pay.wave.com/m/awa' },
+      ]);
+      // Coup de cœur en premier, avec sa fiche
+      expect(front.products[0]).toMatchObject({
+        id: pagne,
+        featured: true,
+        comparePrice: 10000,
+        description: 'Tissé main à Thiès.\nLargeur 1,20 m.',
+      });
+
+      // Commande : zone obligatoire, prix de la zone, livraison offerte au-delà du seuil, paiement choisi
+      const base = {
+        customerName: 'Mame Diarra',
+        customerPhone: '77 444 55 66',
+        mode: 'delivery',
+        address: 'Rue 10',
+        items: [{ productId: pagne, quantity: 1 }],
+      };
+      const noZone = await http
+        .post(`${pub()}/orders`)
+        .send({ ...base, id: '0198f000-0000-7000-8000-00000000a001' })
+        .expect(422);
+      expect(noZone.body.error.message).toBe('Choisissez votre zone de livraison');
+      await http
+        .post(`${pub()}/orders`)
+        .send({ ...base, id: '0198f000-0000-7000-8000-00000000a002', zone: 'Pikine', payMethod: 'orange_money' })
+        .expect(422);
+      const z = (
+        await http
+          .post(`${pub()}/orders`)
+          .send({ ...base, id: '0198f000-0000-7000-8000-00000000a003', zone: 'Pikine', payMethod: 'wave' })
+          .expect(201)
+      ).body;
+      expect(z).toMatchObject({ deliveryFee: 2500, total: 10000, zone: 'Pikine', payMethod: 'wave', payLabel: 'Wave' });
+      const free = (
+        await http
+          .post(`${pub()}/orders`)
+          .send({
+            ...base,
+            id: '0198f000-0000-7000-8000-00000000a004',
+            zone: 'Plateau',
+            items: [{ productId: pagne, quantity: 2 }],
+          })
+          .expect(201)
+      ).body;
+      expect(free).toMatchObject({ subtotal: 15000, deliveryFee: 0, total: 15000 });
+      const seen = (await http.get(`/v1/shop/orders/${z.id}`).set(A()).expect(200)).body;
+      expect(seen).toMatchObject({ zone: 'Pikine', payMethod: 'wave' });
+      for (const id of [z.id, free.id]) {
+        await http.post(`/v1/shop/orders/${id}/status`).set(A()).send({ status: 'cancelled' }).expect(200);
+      }
+
+      // Pause (congés) : la page reste visible, les commandes sont refusées avec le message
+      await http
+        .put('/v1/shop/settings')
+        .set(A())
+        .send({ paused: true, pauseMessage: 'De retour lundi !' })
+        .expect(200);
+      expect((await http.get(pub()).expect(200)).body.shop).toMatchObject({
+        paused: true,
+        pauseMessage: 'De retour lundi !',
+      });
+      const paused = await http
+        .post(`${pub()}/orders`)
+        .send({ ...base, id: '0198f000-0000-7000-8000-00000000a005', mode: 'pickup', address: null })
+        .expect(409);
+      expect(paused.body.error).toMatchObject({ code: 'SHOP_PAUSED', message: 'De retour lundi !' });
+
+      // Masquer les épuisés
+      await http.put('/v1/shop/settings').set(A()).send({ paused: false, hideOutOfStock: true }).expect(200);
+      const shown = (await http.get(pub()).expect(200)).body.products;
+      expect(shown.every((p: { available: boolean }) => p.available)).toBe(true);
+
+      // Liste de contrôle « boutique prête »
+      const ov = (await http.get('/v1/shop').set(A()).expect(200)).body;
+      const done = Object.fromEntries(ov.checklist.map((c: { key: string; done: boolean }) => [c.key, c.done]));
+      expect(done).toMatchObject({
+        whatsapp: true,
+        tagline: true,
+        payment: true,
+        hours: true,
+        policy: true,
+        cover: true,
+      });
+      expect(ov.score).toBeGreaterThan(40);
+      expect(ov.score).toBeLessThan(100);
+
+      // Aperçu du lien partagé (WhatsApp) : rempli par le serveur
+      const page = await http.get(`/s/${slug}`).expect(200);
+      expect(page.text).toContain('<meta property="og:title" content="Awa Beauté en ligne · Le beau pagne de Dakar">');
+      expect(page.text).toContain('og:description');
+
+      // Adresse de la boutique : nettoyée, unique, mots réservés refusés
+      await http.put('/v1/shop/address').set(A()).send({ slug: 'admin' }).expect(422);
+      const moved = (await http.put('/v1/shop/address').set(A()).send({ slug: '  Awa Beauté Dakar ' }).expect(200))
+        .body;
+      expect(moved).toEqual({ slug: 'awa-beaute-dakar', path: '/s/awa-beaute-dakar' });
+      await http.get('/v1/public/shops/awa-beaute-dakar').expect(200);
+      await http.get(pub()).expect(404);
+      await http.put('/v1/shop/address').set(auth(cashier, awaBiz)).send({ slug: 'vol' }).expect(403);
+      await http.put('/v1/shop/address').set(A()).send({ slug }).expect(200);
+
+      // Retour aux réglages des autres tests
+      await http
+        .put('/v1/shop/settings')
+        .set(A())
+        .send({ zones: [], freeDeliveryFrom: null, hideOutOfStock: false, minOrder: 10000, payMethods: ['cash'] })
+        .expect(200);
+      await http
+        .patch(`/v1/catalog/products/${pagne}`)
+        .set(A())
+        .send({ comparePrice: null, featured: false })
+        .expect(200);
+    });
+
     it('couleur de la boutique : enregistrée, vérifiée, appliquée à la vitrine (lisible)', async () => {
       const A = () => auth(awa.accessToken, awaBiz);
       const r = await http.patch('/v1/business').set(A()).send({ brandColor: 'ffd600' }).expect(200);

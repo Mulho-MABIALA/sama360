@@ -242,6 +242,10 @@ export const products = catalogSchema.table('products', {
   warrantyMonths: integer('warranty_months'),
   trackSerial: boolean('track_serial').notNull().default(false),
   published: boolean('published').notNull().default(false),
+  // Boutique en ligne : texte de la fiche, ancien prix barré, mis en avant (« Coups de cœur »)
+  description: text('description'),
+  comparePrice: money('compare_price'),
+  featured: boolean('featured').notNull().default(false),
   // Prestations : durée d'un rendez-vous (réservation en ligne)
   durationMinutes: integer('duration_minutes'),
   imageFileIds: uuid('image_file_ids').array().notNull().default([]),
