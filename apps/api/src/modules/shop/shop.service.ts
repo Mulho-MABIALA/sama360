@@ -212,7 +212,8 @@ export class ShopService {
       await this.dbs.transaction((tx) =>
         tx.execute(sql`
           SELECT id, name, phone, address, city, logo_file_id, brand_color, country, settings->'payAccounts' AS pay_accounts FROM core.businesses
-          WHERE slug = ${slug.toLowerCase()} AND deleted_at IS NULL AND suspended_at IS NULL
+          WHERE (slug = ${slug.toLowerCase()} OR id = (SELECT o.business_id FROM core.business_old_slugs o WHERE o.slug = ${slug.toLowerCase()}))
+            AND deleted_at IS NULL AND suspended_at IS NULL
             AND EXISTS (SELECT 1 FROM core.subscriptions s WHERE s.business_id = core.businesses.id
                         AND s.plan = 'pro' AND s.current_period_end > now())`),
       )
@@ -670,8 +671,18 @@ export class ShopService {
       throw new AppError('VALIDATION_FAILED', 'Adresse : 3 à 60 lettres ou chiffres (ex. awa-beaute)', 422);
     }
     return this.dbs.transaction(async (tx) => {
-      const taken = await tx.execute(sql`SELECT 1 FROM core.businesses WHERE slug = ${slug} AND id <> ${businessId}`);
+      // Prise par une autre boutique, maintenant ou avant (ses anciens liens restent à elle)
+      const taken = await tx.execute(sql`
+        SELECT 1 FROM core.businesses WHERE slug = ${slug} AND id <> ${businessId}
+        UNION ALL SELECT 1 FROM core.business_old_slugs WHERE slug = ${slug} AND business_id <> ${businessId}`);
       if (taken.rows.length) throw AppError.conflict(`L’adresse « ${slug} » est déjà prise`);
+      const [cur] = (await tx.execute(sql`SELECT slug FROM core.businesses WHERE id = ${businessId}`)).rows as Row[];
+      if (cur.slug === slug) return { slug, path: `/s/${slug}` };
+      // L'ancienne adresse reste valable (QR codes imprimés, liens partagés) et réservée
+      await tx.execute(sql`
+        INSERT INTO core.business_old_slugs (slug, business_id) VALUES (${cur.slug as string}, ${businessId})
+        ON CONFLICT (slug) DO NOTHING`);
+      await tx.execute(sql`DELETE FROM core.business_old_slugs WHERE slug = ${slug} AND business_id = ${businessId}`);
       await tx.execute(sql`UPDATE core.businesses SET slug = ${slug}, updated_at = now() WHERE id = ${businessId}`);
       return { slug, path: `/s/${slug}` };
     });

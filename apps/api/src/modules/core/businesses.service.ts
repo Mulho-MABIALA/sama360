@@ -301,7 +301,11 @@ export class BusinessesService {
       .select({ slug: businesses.slug })
       .from(businesses)
       .where(or(eq(businesses.slug, base), like(businesses.slug, `${base}-%`)));
-    const taken = new Set(rows.map((r) => r.slug));
+    // Les anciennes adresses d'autres boutiques restent à elles
+    const old = await this.dbs.db.execute(
+      sql`SELECT slug FROM core.business_old_slugs WHERE slug = ${base} OR slug LIKE ${`${base}-%`}`,
+    );
+    const taken = new Set([...rows.map((r) => r.slug), ...old.rows.map((r) => (r as { slug: string }).slug)]);
     if (!taken.has(base)) return base;
     for (let i = 2; i < 1000; i++) {
       const candidate = `${base}-${i}`;

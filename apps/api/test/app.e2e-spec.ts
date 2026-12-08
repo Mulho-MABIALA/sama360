@@ -46,6 +46,7 @@ import request from 'supertest';
 import { AppModule } from '../src/app.module';
 import { ConsoleOtpSender } from '../src/modules/auth/otp-sender';
 import { AdminService } from '../src/modules/admin/admin.service';
+import { ShopService } from '../src/modules/shop/shop.service';
 import { DbService } from '../src/shared/db/db.service';
 import { ClosureService } from '../src/modules/core/closure.service';
 import { NotificationsService } from '../src/modules/notifications/notifications.service';
@@ -2228,7 +2229,9 @@ describe('Socle XIM (e2e)', () => {
         .body;
       expect(moved).toEqual({ slug: 'awa-beaute-dakar', path: '/s/awa-beaute-dakar' });
       await http.get('/v1/public/shops/awa-beaute-dakar').expect(200);
-      await http.get(pub()).expect(404);
+      // L'ancienne adresse marche toujours (QR codes imprimés) et personne d'autre ne peut la prendre
+      expect((await http.get(pub()).expect(200)).body.shop.name).toBe('Awa Beauté en ligne');
+      await expect(app.get(ShopService).setAddress(moussaBiz, slug)).rejects.toMatchObject({ status: 409 });
       await http.put('/v1/shop/address').set(auth(cashier, awaBiz)).send({ slug: 'vol' }).expect(403);
       await http.put('/v1/shop/address').set(A()).send({ slug }).expect(200);
 
