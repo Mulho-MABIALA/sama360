@@ -189,7 +189,11 @@ export class TwilioVerifySender implements OtpSender {
     private readonly http: Fetch = fetch,
   ) {
     const offered = cfg.channels?.length ? cfg.channels : OTP_CHANNELS;
-    this.channels = [cfg.channel, ...offered.filter((c) => c !== cfg.channel)];
+    // La liste autorisée décide : un moyen par défaut absent de la liste n'est pas proposé
+    // (ex. WhatsApp tant que l'expéditeur WhatsApp Business n'est pas relié à Verify)
+    this.channels = offered.includes(cfg.channel)
+      ? [cfg.channel, ...offered.filter((c) => c !== cfg.channel)]
+      : [...offered];
   }
 
   private post(path: string, form: Record<string, string>) {

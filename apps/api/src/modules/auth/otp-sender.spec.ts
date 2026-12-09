@@ -120,6 +120,9 @@ describe('SMS de connexion', () => {
       ]);
       const s = new TwilioVerifySender({ ...cfg, channel: 'whatsapp', channels: ['sms', 'whatsapp', 'call'] }, http);
       expect(s.channels).toEqual(['whatsapp', 'sms', 'call']);
+      // WhatsApp par défaut mais pas autorisé : jamais proposé
+      const off = new TwilioVerifySender({ ...cfg, channel: 'whatsapp', channels: ['sms', 'call'] }, http);
+      expect(off.channels).toEqual(['sms', 'call']);
       await s.send('+221781234567', '', 'call');
       expect(calls[0].init.body).toContain('Channel=call');
       await s.send('+221781234567');
