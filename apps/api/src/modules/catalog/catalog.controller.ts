@@ -32,6 +32,7 @@ import { env } from '../../shared/config/env';
 import { FilesService } from '../files/files.service';
 import { InventoryService } from '../inventory/inventory.service';
 import { buildTemplate, norm, parseMoney, parseQty, readSheet } from './catalog-import';
+import { msg } from '../../shared/i18n/i18n';
 
 /** Import d'un fichier : au plus tant de lignes à la fois. */
 const MAX_IMPORT_ROWS = 2000;
@@ -238,7 +239,10 @@ export class CatalogController {
     if (sheet.rows.length > MAX_IMPORT_ROWS) {
       throw new AppError(
         'VALIDATION_FAILED',
-        `${sheet.rows.length} lignes : importez au plus ${MAX_IMPORT_ROWS} articles à la fois (coupez le fichier en deux)`,
+        msg('{0} lignes : importez au plus {1} articles à la fois (coupez le fichier en deux)', [
+          sheet.rows.length,
+          MAX_IMPORT_ROWS,
+        ]),
         422,
       );
     }
@@ -293,7 +297,11 @@ export class CatalogController {
         if (ok.length > room) {
           throw proRequired(
             'catalog',
-            `Le plan gratuit permet ${FREE_LIMITS.products} produits (place pour ${Math.max(room, 0)}) : passez à Pro pour importer les ${ok.length}`,
+            msg('Le plan gratuit permet {0} produits (place pour {1}) : passez à Pro pour importer les {2}', [
+              FREE_LIMITS.products,
+              Math.max(room, 0),
+              ok.length,
+            ]),
             { limit: FREE_LIMITS.products },
           );
         }
@@ -482,7 +490,7 @@ export class CatalogController {
     if (count >= FREE_LIMITS.products) {
       throw proRequired(
         'catalog',
-        `Vous avez ${FREE_LIMITS.products} produits : passez à Pro pour en ajouter autant que vous voulez`,
+        msg('Vous avez {0} produits : passez à Pro pour en ajouter autant que vous voulez', [FREE_LIMITS.products]),
         { limit: FREE_LIMITS.products },
       );
     }
@@ -500,7 +508,7 @@ export class CatalogController {
         .where(and(isNull(products.deletedAt), or(eq(products.barcode, c), eq(products.sku, c))))
         .orderBy(sql`${products.barcode} = ${c} DESC`)
         .limit(1);
-      if (!product) throw new AppError('NOT_FOUND', `Aucun produit avec le code ${c}`, 404, { code: c });
+      if (!product) throw new AppError('NOT_FOUND', msg('Aucun produit avec le code {0}', [c]), 404, { code: c });
       return hideCost(t, product);
     });
   }
@@ -551,7 +559,8 @@ export class CatalogController {
         for (const a of axes) {
           const value = Object.entries(v.options).find(([k]) => k.toLowerCase() === a.name.toLowerCase())?.[1];
           const match = a.values.find((x) => x.toLowerCase() === value?.toLowerCase());
-          if (!match) throw new AppError('VALIDATION_FAILED', `Choisissez « ${a.name} » pour chaque variante`, 422);
+          if (!match)
+            throw new AppError('VALIDATION_FAILED', msg('Choisissez « {0} » pour chaque variante', [a.name]), 422);
           options[a.name] = match;
         }
         return { ...v, options };
@@ -571,7 +580,10 @@ export class CatalogController {
         if (Number(st.q) !== 0) {
           throw new AppError(
             'VALIDATION_FAILED',
-            `« ${parent.name} » a encore ${Number(st.q)} en stock : remettez-le à zéro, puis indiquez le stock de chaque variante`,
+            msg('« {0} » a encore {1} en stock : remettez-le à zéro, puis indiquez le stock de chaque variante', [
+              parent.name,
+              Number(st.q),
+            ]),
             422,
             { onHand: Number(st.q) },
           );
@@ -759,7 +771,7 @@ export class CatalogController {
     if (!file?.buffer?.length) throw new AppError('VALIDATION_FAILED', 'Ajoutez une photo (champ « file »)', 422);
     const maxMb = env().MAX_UPLOAD_MB;
     if (file.size > maxMb * 1024 * 1024) {
-      throw new AppError('PAYLOAD_TOO_LARGE', `Photo trop lourde (maximum ${maxMb} Mo)`, 413);
+      throw new AppError('PAYLOAD_TOO_LARGE', msg('Photo trop lourde (maximum {0} Mo)', [maxMb]), 413);
     }
     return this.dbs.withTenant(t.businessId, async (tx) => {
       const [current] = await tx
@@ -798,7 +810,7 @@ export class CatalogController {
     if (!file?.buffer?.length) throw new AppError('VALIDATION_FAILED', 'Ajoutez une photo (champ « file »)', 422);
     const maxMb = env().MAX_UPLOAD_MB;
     if (file.size > maxMb * 1024 * 1024) {
-      throw new AppError('PAYLOAD_TOO_LARGE', `Photo trop lourde (maximum ${maxMb} Mo)`, 413);
+      throw new AppError('PAYLOAD_TOO_LARGE', msg('Photo trop lourde (maximum {0} Mo)', [maxMb]), 413);
     }
     return this.dbs.withTenant(t.businessId, async (tx) => {
       const [current] = await tx
@@ -808,7 +820,7 @@ export class CatalogController {
         .limit(1);
       if (!current) throw AppError.notFound('Produit');
       if (current.imageFileIds.length >= MAX_PRODUCT_IMAGES) {
-        throw new AppError('VALIDATION_FAILED', `${MAX_PRODUCT_IMAGES} photos au maximum par produit`, 422);
+        throw new AppError('VALIDATION_FAILED', msg('{0} photos au maximum par produit', [MAX_PRODUCT_IMAGES]), 422);
       }
       const saved = await this.filesService.saveImage(tx, {
         businessId: t.businessId,
@@ -922,9 +934,9 @@ export class CatalogController {
 
   /** Code-barres et référence uniques parmi les produits actifs, avec un message clair. */
   private async assertCodesFree(tx: Tx, sku?: string | null, barcode?: string | null, exceptId?: string) {
-    for (const [label, column, value] of [
-      ['Ce code-barres', products.barcode, barcode],
-      ['Cette référence', products.sku, sku],
+    for (const [field, label, column, value] of [
+      ['barcode', 'Ce code-barres', products.barcode, barcode],
+      ['sku', 'Cette référence', products.sku, sku],
     ] as const) {
       if (!value) continue;
       const [other] = await tx
@@ -933,7 +945,10 @@ export class CatalogController {
         .where(and(eq(column, value), isNull(products.deletedAt)))
         .limit(1);
       if (other && other.id !== exceptId) {
-        throw new AppError('CONFLICT', `${label} est déjà utilisé par « ${other.name} »`, 409, { productId: other.id });
+        throw new AppError('CONFLICT', msg('{0} est déjà utilisé par « {1} »', [msg(label), other.name]), 409, {
+          productId: other.id,
+          field,
+        });
       }
     }
   }

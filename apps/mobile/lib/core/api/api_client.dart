@@ -68,6 +68,8 @@ class ApiClient {
   Future<void> _onRequest(RequestOptions o, RequestInterceptorHandler h) async {
     final s = await store.read();
     if (s != null && o.extra['public'] != true) o.headers['Authorization'] = 'Bearer ${s.accessToken}';
+    // Langue de l'app : messages d'erreur, notifications et textes du serveur dans la même langue.
+    o.headers.putIfAbsent('X-Lang', () => appLang);
     // Une requête peut viser une autre entreprise (ex. vente hors ligne envoyée plus tard).
     if (businessId != null && o.extra['noBusiness'] != true) o.headers.putIfAbsent('X-Business-Id', () => businessId);
     final explicitBusiness = o.headers['X-Business-Id'] != null && o.headers['X-Business-Id'] != businessId;

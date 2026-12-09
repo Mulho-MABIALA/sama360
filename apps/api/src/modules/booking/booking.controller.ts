@@ -1,7 +1,21 @@
 import { HtmlPageInterceptor } from '../../shared/http/html-page.interceptor';
-import { Body, Controller, Get, Header, Param, ParseUUIDPipe, Patch, Post, Put, Query, Res, UseInterceptors } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Get,
+  Header,
+  Param,
+  ParseUUIDPipe,
+  Patch,
+  Post,
+  Put,
+  Query,
+  Req,
+  Res,
+  UseInterceptors,
+} from '@nestjs/common';
 import { Throttle } from '@nestjs/throttler';
-import type { Response } from 'express';
+import type { Request, Response } from 'express';
 import { z } from 'zod';
 import type { AuthUser, TenantContext } from '../../shared/auth/auth.types';
 import { CurrentTenant, CurrentUser, Public, RequirePermission, RequirePro } from '../../shared/auth/decorators';
@@ -10,6 +24,8 @@ import { parse } from '../../shared/http/zod';
 import { APPOINTMENT_STATUSES } from './booking';
 import { BookingService } from './booking.service';
 import { bookingPage } from './booking.page';
+import { pageLang } from '../../shared/i18n/i18n';
+import { localizeBooking } from '../../shared/i18n/pages';
 
 const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'date au format AAAA-MM-JJ');
 const text = (max: number) => z.string().trim().min(1).max(max);
@@ -108,8 +124,9 @@ export class BookingPublicController {
   @Header('Content-Type', 'text/html; charset=utf-8')
   @UseInterceptors(HtmlPageInterceptor)
   @Header('Cache-Control', 'no-cache')
-  page(@Param('slug') slug: string) {
-    return bookingPage(slugOf(slug));
+  @Header('Vary', 'Accept-Language')
+  page(@Param('slug') slug: string, @Req() req: Request) {
+    return localizeBooking(bookingPage(slugOf(slug)), pageLang(req));
   }
 
   @Public()

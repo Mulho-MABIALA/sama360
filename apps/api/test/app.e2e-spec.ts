@@ -3199,8 +3199,16 @@ describe('Socle XIM (e2e)', () => {
       expect(w.businessName).toBeTruthy();
       expect(w.salesCount).toBeGreaterThan(0);
       expect(w.text).toContain(`*${w.businessName} — semaine du`);
-      expect(w.text).toContain("Chiffre d'affaires");
+      expect(w.text).toContain('Chiffre d’affaires');
       expect(w.text).toContain('Envoyé depuis XIM');
+      const en = (
+        await http
+          .get(`/v1/reports/weekly?week=${today}`)
+          .set({ ...A(), 'X-Lang': 'en' })
+          .expect(200)
+      ).body;
+      expect(en.text).toContain(`*${w.businessName} — week of`);
+      expect(en.text).toContain('Sent from XIM');
       // Sans date : la semaine complète précédente (lundi → dimanche)
       const last = (await http.get('/v1/reports/weekly').set(A()).expect(200)).body;
       expect(new Date(`${last.from}T00:00:00Z`).getUTCDay()).toBe(1);
@@ -6475,6 +6483,50 @@ describe('Socle XIM (e2e)', () => {
       expect(gone.body.error.code).toBe('SUPPORT_ACCESS_ENDED');
       // Un vendeur ne peut pas ouvrir sa boutique au support
       await http.post('/v1/business/support-access').set(auth(adminToken!, shop)).send({ allow: true }).expect(403);
+    });
+  });
+
+  describe('Anglais', () => {
+    it('erreurs et notifications dans la langue du lecteur', async () => {
+      const { sql } = await import('drizzle-orm');
+      const { newId } = await import('../src/shared/ids');
+      const owner = await login('+221769290001');
+      const biz = (await http.post('/v1/businesses').set(auth(owner.accessToken)).send({ name: 'Shop EN' }).expect(201))
+        .body.business.id;
+      const EN = (token = owner.accessToken) => ({ ...auth(token, biz), 'X-Lang': 'en' });
+
+      // Erreurs : X-Lang (app), Accept-Language (navigateur), sinon français
+      const missing = await http.get(`/v1/sales/${newId()}`).set(EN()).expect(404);
+      expect(missing.body.error.message).toBe('Sale not found');
+      const browser = await http
+        .get(`/v1/sales/${newId()}`)
+        .set({ ...auth(owner.accessToken, biz), 'Accept-Language': 'en-GB,en;q=0.9' })
+        .expect(404);
+      expect(browser.body.error.message).toBe('Sale not found');
+      const fr = await http.get(`/v1/sales/${newId()}`).set(auth(owner.accessToken, biz)).expect(404);
+      expect(fr.body.error.message).toBe('Vente introuvable');
+      const bad = await http.post('/v1/catalog/products').set(EN()).send({}).expect(422);
+      expect(bad.body.error.message).toBe('Invalid data');
+
+      // Une notification se lit dans la langue de chacun
+      await http.post('/v1/members').set(EN()).send({ phone: '+221769290002', roleKey: 'cashier' }).expect(201);
+      await login('+221769290002');
+      const joined = async (h: Record<string, string>) =>
+        (await http.get('/v1/notifications').set(h).expect(200)).body.items.find(
+          (n: { kind: string }) => n.kind === 'member_joined',
+        );
+      expect((await joined(EN())).title).toBe('+221 76 929 00 02 joined your team');
+      expect((await joined(auth(owner.accessToken, biz))).title).toBe('+221 76 929 00 02 a rejoint votre équipe');
+
+      // Le téléphone abonné en anglais reçoit ses notifications push en anglais
+      await http
+        .post('/v1/me/push-tokens')
+        .set({ ...auth(owner.accessToken), 'X-Lang': 'en' })
+        .send({ token: 'en-token-'.padEnd(40, 'x'), platform: 'android' })
+        .expect(200);
+      const user = (await http.get('/v1/me').set(auth(owner.accessToken)).expect(200)).body;
+      const row = await dbs.db.execute(sql`SELECT locale FROM core.users WHERE id = ${user.id ?? user.user?.id}`);
+      expect((row.rows[0] as { locale: string }).locale).toBe('en');
     });
   });
 

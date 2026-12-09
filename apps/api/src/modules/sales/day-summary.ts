@@ -1,6 +1,7 @@
 import { sql } from 'drizzle-orm';
 import { Tx } from '../../shared/db/db.service';
 import { dayCash, DayCash } from './cash-flows';
+import { listOf, money as moneyArg, Msg, msg, plural } from '../../shared/i18n/i18n';
 
 /** Résumé d'une journée pour le propriétaire (écran « Ma journée » et notification du soir). */
 export interface DaySummaryData {
@@ -84,18 +85,18 @@ export async function daySummary(tx: Tx, start: Date, end: Date): Promise<DaySum
   };
 }
 
-const money = (v: number) => `${new Intl.NumberFormat('fr-FR').format(v).replace(/ | /g, ' ')} F`;
+const fr = (v: number) => moneyArg(v);
 
-/** Le résumé en quelques mots (notification du soir). */
-export function summaryLine(d: DaySummaryData): { title: string; body: string } {
+/** Le résumé en quelques mots (notification du soir), traduit pour chaque lecteur. */
+export function summaryLine(d: DaySummaryData): { title: Msg; body: Msg } {
   const gap = d.cashGaps.reduce((t, g) => t + (g.difference ?? 0), 0);
   const parts = [
-    `${d.salesCount} vente${d.salesCount > 1 ? 's' : ''}`,
-    `bénéfice ${money(d.grossProfit)}`,
-    d.newDebt > 0 ? `${money(d.newDebt)} à crédit` : null,
-    gap !== 0 ? `caisse ${gap > 0 ? '+' : '−'}${money(Math.abs(gap))}` : null,
-    d.cashGaps.some((g) => g.autoClosed) ? 'caisse non comptée' : null,
-    d.lowStock.count > 0 ? `${d.lowStock.count} article${d.lowStock.count > 1 ? 's' : ''} en stock bas` : null,
-  ].filter(Boolean);
-  return { title: `Votre journée : ${money(d.cash.net)} encaissés`, body: parts.join(' · ') };
+    plural(d.salesCount, '{0} vente', '{0} ventes'),
+    msg('bénéfice {0}', [fr(d.grossProfit)]),
+    d.newDebt > 0 ? msg('{0} à crédit', [fr(d.newDebt)]) : null,
+    gap !== 0 ? msg('caisse {0}{1}', [gap > 0 ? '+' : '−', fr(Math.abs(gap))]) : null,
+    d.cashGaps.some((g) => g.autoClosed) ? msg('caisse non comptée') : null,
+    d.lowStock.count > 0 ? plural(d.lowStock.count, '{0} article en stock bas', '{0} articles en stock bas') : null,
+  ].filter((x): x is Msg => x !== null);
+  return { title: msg('Votre journée : {0} encaissés', [fr(d.cash.net)]), body: msg('{0}', [listOf(parts, ' · ')]) };
 }

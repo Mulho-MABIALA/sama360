@@ -1,5 +1,6 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { env } from '../../shared/config/env';
+import type { Lang } from '../../shared/i18n/i18n';
 
 export const OTP_SENDER = Symbol('OTP_SENDER');
 
@@ -11,7 +12,7 @@ export type OtpChannel = (typeof OTP_CHANNELS)[number];
 export interface OtpSender {
   /** Moyens proposés par ce fournisseur, le premier étant celui par défaut. */
   readonly channels: readonly OtpChannel[];
-  send(phone: string, code: string, channel?: OtpChannel): Promise<void>;
+  send(phone: string, code: string, channel?: OtpChannel, lang?: Lang): Promise<void>;
   /**
    * Fournisseur qui crée et vérifie lui-même le code (Twilio Verify) : le code saisi lui est soumis
    * au lieu d'être comparé à celui que le serveur a tiré. Absent pour les envois simples.
@@ -31,9 +32,11 @@ export class SmsDeliveryError extends Error {
 }
 
 /** Texte du SMS : court (un seul SMS de 160 caractères), sans accent qui doublerait le coût. */
-export function otpMessage(code: string, ttlSeconds: number): string {
+export function otpMessage(code: string, ttlSeconds: number, lang: Lang = 'fr'): string {
   const minutes = Math.max(1, Math.round(ttlSeconds / 60));
-  return `XIM : votre code de connexion est ${code}. Il expire dans ${minutes} min. Ne le donnez a personne.`;
+  return lang === 'en'
+    ? `XIM: your login code is ${code}. It expires in ${minutes} min. Do not share it with anyone.`
+    : `XIM : votre code de connexion est ${code}. Il expire dans ${minutes} min. Ne le donnez a personne.`;
 }
 
 /** Numéro E.164 sans le « + » (Orange l'attend après « tel:+ »). */
@@ -104,7 +107,7 @@ export class OrangeSmsSender implements OtpSender {
     return body.access_token;
   }
 
-  async send(phone: string, code: string): Promise<void> {
+  async send(phone: string, code: string, _channel?: OtpChannel, lang: Lang = 'fr'): Promise<void> {
     const sender = digits(this.cfg.sender);
     const url = `https://api.orange.com/smsmessaging/v1/outbound/${encodeURIComponent(`tel:+${sender}`)}/requests`;
     const payload = JSON.stringify({
@@ -112,7 +115,7 @@ export class OrangeSmsSender implements OtpSender {
         address: `tel:+${digits(phone)}`,
         senderAddress: `tel:+${sender}`,
         ...(this.cfg.senderName ? { senderName: this.cfg.senderName } : {}),
-        outboundSMSTextMessage: { message: otpMessage(code, this.ttlSeconds) },
+        outboundSMSTextMessage: { message: otpMessage(code, this.ttlSeconds, lang) },
       },
     });
     const post = async (token: string) =>
@@ -145,10 +148,10 @@ export class TwilioSmsSender implements OtpSender {
     private readonly http: Fetch = fetch,
   ) {}
 
-  async send(phone: string, code: string): Promise<void> {
+  async send(phone: string, code: string, _channel?: OtpChannel, lang: Lang = 'fr'): Promise<void> {
     const form = new URLSearchParams({
       To: `+${digits(phone)}`,
-      Body: otpMessage(code, this.ttlSeconds),
+      Body: otpMessage(code, this.ttlSeconds, lang),
     });
     if (this.cfg.messagingServiceSid) form.set('MessagingServiceSid', this.cfg.messagingServiceSid);
     else form.set('From', this.cfg.from!);
@@ -205,11 +208,11 @@ export class TwilioVerifySender implements OtpSender {
     });
   }
 
-  async send(phone: string, _code?: string, channel?: OtpChannel): Promise<void> {
+  async send(phone: string, _code?: string, channel?: OtpChannel, lang: Lang = 'fr'): Promise<void> {
     const res = await this.post('Verifications', {
       To: `+${digits(phone)}`,
       Channel: channel ?? this.cfg.channel,
-      Locale: 'fr',
+      Locale: lang, // texte du SMS ou de l'appel dans la langue de l'app
     });
     if (!res.ok) throw new SmsDeliveryError('Twilio Verify', res.status, (await res.text()).slice(0, 200));
   }

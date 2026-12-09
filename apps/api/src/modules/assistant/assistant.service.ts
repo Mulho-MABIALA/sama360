@@ -16,6 +16,7 @@ import {
   toolsFor,
 } from './assistant';
 import { ContentBlock, LlmClient, LlmMessage, LlmUnavailableError } from './llm';
+import { Lang, msg, t as tr } from '../../shared/i18n/i18n';
 
 type Row = Record<string, unknown>;
 const n = (v: unknown) => Number(v ?? 0);
@@ -45,15 +46,15 @@ export class AssistantService {
     return n(r?.questions);
   }
 
-  status(t: TenantContext) {
+  status(t: TenantContext, lang: Lang = 'fr') {
     return this.dbs.withTenant(t.businessId, async (tx) => ({
       enabled: this.enabled,
       remaining: Math.max(0, env().ASSISTANT_DAILY_LIMIT - (await this.usedToday(tx))),
-      suggestions: suggestionsFor(t.permissions),
+      suggestions: suggestionsFor(t.permissions).map((q) => tr(q, lang)),
     }));
   }
 
-  async chat(t: TenantContext, userId: string, turns: ChatTurn[]) {
+  async chat(t: TenantContext, userId: string, turns: ChatTurn[], lang: Lang = 'fr') {
     if (!this.enabled) {
       throw new AppError('ASSISTANT_DISABLED', "L'assistant n'est pas encore activé sur ce serveur", 503);
     }
@@ -76,13 +77,17 @@ export class AssistantService {
       };
     });
     if (used > limit) {
-      throw new AppError('ASSISTANT_LIMIT', `Limite de ${limit} questions par jour atteinte. Réessayez demain.`, 429);
+      throw new AppError(
+        'ASSISTANT_LIMIT',
+        msg('Limite de {0} questions par jour atteinte. Réessayez demain.', [limit]),
+        429,
+      );
     }
 
     const tools = toolsFor(t.permissions);
     const allowed = new Set(tools.map((x) => x.name));
     const messages: LlmMessage[] = turns.map((m) => ({ role: m.role, content: m.content }));
-    const system = systemPrompt({ businessName, userName, role: t.roleKey });
+    const system = systemPrompt({ businessName, userName, role: t.roleKey, lang });
     const used_tools: string[] = [];
 
     for (let round = 0; round <= MAX_ROUNDS; round++) {

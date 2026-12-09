@@ -25,6 +25,7 @@ import { normalizeHex } from '../../shared/color';
 import { normalizePhone } from '../../shared/phone';
 import { BusinessesService } from './businesses.service';
 import { MembersService } from './members.service';
+import { msg } from '../../shared/i18n/i18n';
 
 /** Champ facultatif : une saisie vide vaut « rien ». */
 const emptyAsNull = <T extends z.ZodTypeAny>(schema: T) =>
@@ -144,7 +145,7 @@ export class CoreController {
     if (!file?.buffer?.length) throw new AppError('VALIDATION_FAILED', 'Ajoutez une image (champ « file »)', 422);
     const maxMb = env().MAX_UPLOAD_MB;
     if (file.size > maxMb * 1024 * 1024) {
-      throw new AppError('PAYLOAD_TOO_LARGE', `Image trop lourde (maximum ${maxMb} Mo)`, 413);
+      throw new AppError('PAYLOAD_TOO_LARGE', msg('Image trop lourde (maximum {0} Mo)', [maxMb]), 413);
     }
     return this.businesses.setLogo(tenant.businessId, user.id, file.buffer);
   }

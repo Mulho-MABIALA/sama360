@@ -7,6 +7,7 @@ import { newId } from '../../shared/ids';
 import { InventoryService } from '../inventory/inventory.service';
 import { fcfa } from '../sales/sales.service';
 import { rememberAliases } from './invoice-scan.service';
+import { msg, money } from '../../shared/i18n/i18n';
 
 export type PurchaseStatus = 'draft' | 'ordered' | 'partial' | 'received' | 'cancelled';
 export type PurchaseMethod =
@@ -438,7 +439,7 @@ export class PurchasingService {
       if (w.quantity > remaining + 1e-9) {
         throw new AppError(
           'VALIDATION_FAILED',
-          `« ${l.name} » : ${w.quantity} reçu(s) pour ${remaining} restant(s) à recevoir`,
+          msg('« {0} » : {1} reçu(s) pour {2} restant(s) à recevoir', [l.name, w.quantity, remaining]),
           422,
           { lineId: w.lineId, remaining },
         );
@@ -546,7 +547,9 @@ export class PurchasingService {
     if (input.amount > left) {
       throw new AppError(
         'PAYMENT_EXCEEDS_DUE',
-        left <= 0 ? 'Ce bon est déjà entièrement payé' : `Le montant dépasse le reste à payer (${fcfa(left)})`,
+        left <= 0
+          ? 'Ce bon est déjà entièrement payé'
+          : msg('Le montant dépasse le reste à payer ({0})', [money(left)]),
         422,
         { left },
       );
@@ -590,7 +593,7 @@ export class PurchasingService {
     const byId = new Map(found.map((p) => [p.id, p]));
     return input.map((l, i) => {
       const p = byId.get(l.productId);
-      if (!p) throw new AppError('NOT_FOUND', `Produit introuvable (ligne ${i + 1})`, 404);
+      if (!p) throw new AppError('NOT_FOUND', msg('Produit introuvable (ligne {0})', [i + 1]), 404);
       if (p.has_variants) throw variantRequired(p.name);
       const unitCost = l.unitCost ?? Number(p.cost);
       return {

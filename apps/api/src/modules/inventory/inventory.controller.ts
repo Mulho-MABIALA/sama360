@@ -12,6 +12,7 @@ import { InventoryService } from './inventory.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import { newId } from '../../shared/ids';
 import { hasPermission } from '@sama360/contracts';
+import { listOf, money, msg, plural } from '../../shared/i18n/i18n';
 
 const quantity = z.coerce.number().refine((n) => Number.isFinite(n) && Math.abs(n) < 1e9, 'quantité invalide');
 
@@ -253,13 +254,19 @@ export class InventoryController {
       if (short.length && !hasPermission(t.permissions, 'reports:read')) {
         await this.notifications.push(tx, t.businessId, {
           kind: 'inventory_missing',
-          title: `Inventaire ${number} : ${short.length} article${short.length > 1 ? 's' : ''} manquant${short.length > 1 ? 's' : ''}`,
-          body:
-            short
-              .slice(0, 4)
-              .map((r) => `${r.name} : ${-r.delta}`)
-              .join(' · ') +
-            (missing > 0 ? ` — ${new Intl.NumberFormat('fr-FR').format(missing)} F au prix d’achat` : ''),
+          title: plural(
+            short.length,
+            'Inventaire {1} : {0} article manquant',
+            'Inventaire {1} : {0} articles manquants',
+            [number],
+          ),
+          body: msg('{0}{1}', [
+            listOf(
+              short.slice(0, 4).map((r) => msg('{0} : {1}', [r.name, -r.delta])),
+              ' · ',
+            ),
+            missing > 0 ? msg(' — {0} au prix d’achat', [money(missing)]) : '',
+          ]),
           link: `/inventory/counts/${id}`,
           audience: 'reports:read',
           actorId: user.id,

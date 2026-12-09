@@ -3,6 +3,7 @@ import { sql } from 'drizzle-orm';
 import { DbService, Tx } from '../../shared/db/db.service';
 import { AppError } from '../../shared/http/app-error';
 import { newId } from '../../shared/ids';
+import { msg } from '../../shared/i18n/i18n';
 
 export interface LoyaltySettings {
   enabled: boolean;
@@ -108,10 +109,15 @@ export class LoyaltyService {
     const balance = await this.balanceIn(tx, customerId);
     const points = rewards * settings.rewardPoints;
     if (balance < points) {
-      throw new AppError('CONFLICT', `Points insuffisants : ${balance} disponibles, ${points} demandés`, 409, {
-        balance,
-        points,
-      });
+      throw new AppError(
+        'CONFLICT',
+        msg('Points insuffisants : {0} disponibles, {1} demandés', [balance, points]),
+        409,
+        {
+          balance,
+          points,
+        },
+      );
     }
     return { discount: rewards * settings.rewardValue, points, settings };
   }
@@ -256,7 +262,7 @@ export class LoyaltyService {
       if (!c) throw AppError.notFound('Client');
       const balance = await this.balanceIn(tx, customerId);
       if (balance + points < 0) {
-        throw new AppError('CONFLICT', `Le client n’a que ${balance} points`, 409, { balance });
+        throw new AppError('CONFLICT', msg('Le client n’a que {0} points', [balance]), 409, { balance });
       }
       await this.entry(tx, businessId, customerId, 'adjust', points, null, reason, userId);
       return { balance: balance + points };

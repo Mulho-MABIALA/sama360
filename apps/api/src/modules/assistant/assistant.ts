@@ -131,7 +131,13 @@ export function suggestionsFor(permissions: readonly string[]): string[] {
 
 const DAYS_FR = ['dimanche', 'lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi'];
 
-export function systemPrompt(input: { businessName: string; userName: string | null; role: string; now?: Date }) {
+export function systemPrompt(input: {
+  businessName: string;
+  userName: string | null;
+  role: string;
+  now?: Date;
+  lang?: 'fr' | 'en';
+}) {
   const now = input.now ?? new Date();
   const date = `${DAYS_FR[now.getUTCDay()]} ${now.toISOString().slice(0, 10)}`;
   return [
@@ -139,7 +145,9 @@ export function systemPrompt(input: { businessName: string; userName: string | n
     `Tu parles avec ${input.userName ?? 'un membre de la boutique'} (rôle : ${input.role}). Nous sommes ${date}, heure de Dakar.`,
     '',
     'Règles :',
-    "- Réponds en français simple et court (2 à 5 phrases ou une petite liste). Si on t'écrit en wolof, réponds en wolof.",
+    input.lang === 'en'
+      ? "- Réponds en anglais simple et court (2 à 5 phrases ou une petite liste) : l'application est en anglais. Si on t'écrit en français ou en wolof, réponds dans cette langue."
+      : "- Réponds en français simple et court (2 à 5 phrases ou une petite liste). Si on t'écrit en wolof, réponds en wolof.",
     '- Montants en francs CFA avec espaces : « 86 500 F ».',
     "- N'invente jamais un chiffre : utilise les outils. Si un outil ne renvoie rien, dis-le simplement.",
     "- Si l'outil nécessaire n'est pas disponible, explique que cette information est réservée au propriétaire ou au gérant.",

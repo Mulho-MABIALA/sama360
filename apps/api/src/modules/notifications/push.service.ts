@@ -5,7 +5,8 @@ import { sql } from 'drizzle-orm';
 import { env } from '../../shared/config/env';
 import { DbService } from '../../shared/db/db.service';
 import { FcmClient, parseServiceAccount, PushMessage, SendResult } from './fcm';
-import { NotificationsService } from './notifications.service';
+import { localized, NotificationsService } from './notifications.service';
+import { asLang, type Lang } from '../../shared/i18n/i18n';
 export { PUSH_KINDS } from './push-queue';
 
 type Row = Record<string, unknown>;
@@ -77,13 +78,18 @@ export class PushService implements OnApplicationShutdown {
 
   // ─────────────────────────────── appareils
 
-  async register(userId: string, token: string, platform: Platform, now = new Date()) {
-    await this.dbs.transaction((tx) =>
-      tx.execute(sql`
+  async register(userId: string, token: string, platform: Platform, now = new Date(), lang?: Lang) {
+    await this.dbs.transaction(async (tx) => {
+      await tx.execute(sql`
         INSERT INTO core.push_tokens (token, user_id, platform, created_at, last_seen_at)
         VALUES (${token}, ${userId}, ${platform}, ${now}, ${now})
-        ON CONFLICT (token) DO UPDATE SET user_id = ${userId}, platform = ${platform}, last_seen_at = ${now}`),
-    );
+        ON CONFLICT (token) DO UPDATE SET user_id = ${userId}, platform = ${platform}, last_seen_at = ${now}`);
+      if (lang) {
+        await tx.execute(
+          sql`UPDATE core.users SET locale = ${lang} WHERE id = ${userId} AND locale IS DISTINCT FROM ${lang}`,
+        );
+      }
+    });
     return { registered: true };
   }
 
@@ -132,7 +138,7 @@ export class PushService implements OnApplicationShutdown {
     const n = (
       await this.dbs.withTenant(businessId, (tx) =>
         tx.execute(sql`
-          SELECT kind, title, body, link, audience, user_id, actor_id FROM core.notifications
+          SELECT kind, title, body, i18n, link, audience, user_id, actor_id FROM core.notifications
           WHERE id = ${notificationId}`),
       )
     ).rows[0] as Row | undefined;
@@ -154,21 +160,22 @@ export class PushService implements OnApplicationShutdown {
     const tokens = (
       await this.dbs.transaction((tx) =>
         tx.execute(sql`
-          SELECT token FROM core.push_tokens
-          WHERE user_id IN (${sql.join(
+          SELECT t.token, u.locale FROM core.push_tokens t JOIN core.users u ON u.id = t.user_id
+          WHERE t.user_id IN (${sql.join(
             users.map((u) => sql`${u}`),
             sql`, `,
           )})`),
       )
-    ).rows.map((r) => (r as Row).token as string);
-    const msg: PushMessage = {
-      title: n.title as string,
-      body: n.body as string,
-      link: (n.link as string | null) ?? null,
-      webBase: env().PUBLIC_URL ?? null,
-    };
+    ).rows as Row[];
     let sent = 0;
-    for (const token of tokens) {
+    for (const row of tokens) {
+      const token = row.token as string;
+      // Chacun dans sa langue (choisie dans l'app : Profil → Langue)
+      const msg: PushMessage = {
+        ...localized(n, asLang(row.locale)),
+        link: (n.link as string | null) ?? null,
+        webBase: env().PUBLIC_URL ?? null,
+      };
       const r = await sender.send(token, msg);
       if (r === 'sent') sent++;
       if (r === 'unregistered') {
@@ -216,8 +223,12 @@ export class PushService implements OnApplicationShutdown {
       await this.poller?.tick();
     };
     // File d'envoi : toutes les 10 s quand il y a des notifications, jusqu'à 10 min sinon
-    this.poller = new AdaptivePoller('push', () => this.dispatch(), 10_000, env().OUTBOX_IDLE_MAX_MS, (e) =>
-      this.log.warn(`Envoi : ${e.message}`),
+    this.poller = new AdaptivePoller(
+      'push',
+      () => this.dispatch(),
+      10_000,
+      env().OUTBOX_IDLE_MAX_MS,
+      (e) => this.log.warn(`Envoi : ${e.message}`),
     );
     this.poller.start();
     this.timers.push(setInterval(() => void hourly(), 3_600_000));

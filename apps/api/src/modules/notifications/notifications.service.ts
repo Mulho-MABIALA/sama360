@@ -10,6 +10,7 @@ import { EXPIRY_WARNING_DAYS } from '../documents/documents';
 import { effectivePlan, FREE_LIMITS, PRO_PRICES, SubscriptionRow } from '../../shared/plans';
 import { fcfa, weekOf } from '../sales/insights';
 import { enqueuePush } from './push-queue';
+import { Lang, Msg, isMsg, listOf, money, monthOf, msg, plural as pl, t } from '../../shared/i18n/i18n';
 
 /** Permissions qui ouvrent l'accès à une notification (colonne `audience`). */
 export const AUDIENCES = [
@@ -29,8 +30,9 @@ export type Audience = (typeof AUDIENCES)[number];
 
 export interface NewNotification {
   kind: string;
-  title: string;
-  body?: string;
+  /** Texte fixe (annonces de l'équipe XIM) ou à traduire selon le lecteur ([msg]). */
+  title: string | Msg;
+  body?: string | Msg;
   link?: string | null;
   audience: Audience;
   userId?: string | null;
@@ -72,12 +74,14 @@ export class NotificationsService {
   /** Ajoute une notification (dans la transaction de l'appelant). Renvoie false si la clé existait déjà. */
   async push(tx: Tx, businessId: string, n: NewNotification): Promise<boolean> {
     const id = newId();
+    // Toujours le gabarit : les textes fixes se traduisent aussi par le dictionnaire
+    const i18n = JSON.stringify({ title: n.title, body: n.body ?? '' });
     const res = await tx.execute(sql`
       INSERT INTO core.notifications
-        (id, business_id, kind, title, body, link, audience, user_id, actor_id, dedupe_key, created_at)
-      VALUES (${id}, ${businessId}, ${n.kind}, ${n.title.slice(0, 160)}, ${(n.body ?? '').slice(0, 400)},
+        (id, business_id, kind, title, body, link, audience, user_id, actor_id, dedupe_key, created_at, i18n)
+      VALUES (${id}, ${businessId}, ${n.kind}, ${t(n.title).slice(0, 160)}, ${t(n.body ?? '').slice(0, 400)},
               ${n.link ?? null}, ${n.audience}, ${n.userId ?? null}, ${n.actorId ?? null}, ${n.dedupeKey ?? null},
-              ${(n.createdAt ?? new Date()).toISOString()})
+              ${(n.createdAt ?? new Date()).toISOString()}, ${i18n}::jsonb)
       ON CONFLICT (business_id, dedupe_key) WHERE dedupe_key IS NOT NULL DO NOTHING
       RETURNING id`);
     if (res.rows.length === 0) return false;
@@ -105,7 +109,7 @@ export class NotificationsService {
         await this.push(tx, businessId, {
           kind: 'cash_open',
           title: 'Votre caisse est toujours ouverte',
-          body: `${s.number} a été ouverte avant aujourd’hui. Clôturez-la pour garder des comptes justes.`,
+          body: msg('{0} a été ouverte avant aujourd’hui. Clôturez-la pour garder des comptes justes.', [s.number]),
           link: '/cash',
           audience: 'sales:create',
           userId,
@@ -161,7 +165,7 @@ export class NotificationsService {
       if (n > 0) {
         await this.push(tx, businessId, {
           kind: 'cash_open_team',
-          title: n > 1 ? `${n} caisses sont restées ouvertes` : 'Une caisse est restée ouverte',
+          title: n > 1 ? msg('{0} caisses sont restées ouvertes', [n]) : 'Une caisse est restée ouverte',
           body: 'Ouverte(s) avant aujourd’hui : vérifiez le comptage avant de clôturer.',
           link: '/cash/history',
           audience: 'sales:void',
@@ -180,8 +184,8 @@ export class NotificationsService {
       if (n > 0) {
         await this.push(tx, businessId, {
           kind: 'invoices_overdue',
-          title: n > 1 ? `${n} factures en retard` : '1 facture en retard',
-          body: `${francs(Number(due))} à encaisser. Relancez vos clients.`,
+          title: n > 1 ? msg('{0} factures en retard', [n]) : '1 facture en retard',
+          body: msg('{0} à encaisser. Relancez vos clients.', [money(Number(due))]),
           link: '/reminders',
           audience: 'invoicing:read',
           dedupeKey: `invoices_overdue:${today}`,
@@ -204,13 +208,21 @@ export class NotificationsService {
         const days = Number(d.days);
         await this.push(tx, businessId, {
           kind: 'document_expiring',
-          title: days < 0 ? `Échéance dépassée : ${d.title}` : `${d.title} : échéance bientôt`,
+          title: days < 0 ? msg('Échéance dépassée : {0}', [d.title]) : msg('{0} : échéance bientôt', [d.title]),
           body:
             days < 0
-              ? `Expiré depuis ${-days} jour${-days > 1 ? 's' : ''}. Pensez à le renouveler.`
+              ? pl(
+                  -days,
+                  'Expiré depuis {0} jour. Pensez à le renouveler.',
+                  'Expiré depuis {0} jours. Pensez à le renouveler.',
+                )
               : days === 0
                 ? 'Expire aujourd’hui. Pensez à le renouveler.'
-                : `Expire dans ${days} jour${days > 1 ? 's' : ''}. Pensez à le renouveler.`,
+                : pl(
+                    days,
+                    'Expire dans {0} jour. Pensez à le renouveler.',
+                    'Expire dans {0} jours. Pensez à le renouveler.',
+                  ),
           link: `/documents/${d.id}`,
           audience: 'documents:read',
           dedupeKey: `document_expiring:${d.id}:${d.e}:${days < 0 ? 'late' : 'soon'}`,
@@ -240,15 +252,21 @@ export class NotificationsService {
           title:
             total === 1
               ? firstDays < 0
-                ? `${first.name} est périmé`
-                : `${first.name} périme ${firstDays === 0 ? 'aujourd’hui' : firstDays === 1 ? 'demain' : `dans ${firstDays} jours`}`
-              : `${total} produits périment bientôt`,
+                ? msg('{0} est périmé', [first.name])
+                : firstDays === 0
+                  ? msg('{0} périme aujourd’hui', [first.name])
+                  : firstDays === 1
+                    ? msg('{0} périme demain', [first.name])
+                    : msg('{0} périme dans {1} jours', [first.name, firstDays])
+              : msg('{0} produits périment bientôt', [total]),
           body:
             total === 1
               ? 'Faites une promo pour le vendre à temps, ou retirez-le de la vente.'
-              : `${expired > 0 ? `Dont ${expired} déjà périmé${expired > 1 ? 's' : ''}. ` : ''}${r
-                  .map((x) => x.name)
-                  .join(', ')}${total > 3 ? '…' : ''} : faites une promo ou retirez-les de la vente.`,
+              : msg('{0}{1}{2} : faites une promo ou retirez-les de la vente.', [
+                  expired > 0 ? pl(expired, 'Dont {0} déjà périmé. ', 'Dont {0} déjà périmés. ') : '',
+                  r.map((x) => x.name).join(', '),
+                  total > 3 ? '…' : '',
+                ]),
           link: '/stock?expiring=1',
           audience: 'inventory:read',
           dedupeKey: `stock_expiring:${isoWeek(now)}`,
@@ -271,11 +289,13 @@ export class NotificationsService {
           kind: 'purchase_expected',
           title:
             total === 1
-              ? `Marchandise attendue aujourd’hui : ${r.supplier}`
-              : `${total} livraisons de fournisseurs attendues aujourd’hui`,
+              ? msg('Marchandise attendue aujourd’hui : {0}', [r.supplier])
+              : msg('{0} livraisons de fournisseurs attendues aujourd’hui', [total]),
           body:
             total === 1
-              ? `Bon ${r.number}. À l’arrivée, vérifiez les quantités et les prix, puis « Valider la réception ».`
+              ? msg('Bon {0}. À l’arrivée, vérifiez les quantités et les prix, puis « Valider la réception ».', [
+                  r.number,
+                ])
               : 'À l’arrivée, vérifiez les quantités et les prix, puis « Valider la réception ».',
           link: total === 1 ? `/purchases/${r.id}` : '/purchases',
           audience: 'purchasing:read',
@@ -297,7 +317,10 @@ export class NotificationsService {
         const n = Number(r.suppliers);
         await this.push(tx, businessId, {
           kind: 'supplier_debt',
-          title: `Vous devez ${francs(Number(r.due))} ${n > 1 ? `à ${n} fournisseurs` : 'à un fournisseur'}`,
+          title:
+            n > 1
+              ? msg('Vous devez {0} à {1} fournisseurs', [money(Number(r.due)), n])
+              : msg('Vous devez {0} à un fournisseur', [money(Number(r.due))]),
           body: 'Marchandise reçue il y a plus de 15 jours, pas encore payée. Réglez-la pour garder de bons prix.',
           link: '/purchases?tab=suppliers',
           audience: 'purchasing:read',
@@ -318,7 +341,7 @@ export class NotificationsService {
       for (const o of waiting) {
         await this.push(tx, businessId, {
           kind: 'shop_order_waiting',
-          title: `${o.customer_name} attend : commande ${o.number}`,
+          title: msg('{0} attend : commande {1}', [o.customer_name, o.number]),
           body: 'Commande en ligne pas encore confirmée. Confirmez-la vite, ou appelez le client.',
           link: `/shop/orders/${o.id}`,
           audience: 'sales:read',
@@ -343,12 +366,12 @@ export class NotificationsService {
           kind: 'courier_cash',
           title:
             n === 1
-              ? `${r.name} a encore ${francs(Number(r.amount))} à vous remettre`
-              : `${n} livreurs ont encore de l’argent à vous remettre`,
+              ? msg('{0} a encore {1} à vous remettre', [r.name, money(Number(r.amount))])
+              : msg('{0} livreurs ont encore de l’argent à vous remettre', [n]),
           body:
             n === 1
               ? 'Encaissé sur des livraisons d’hier ou avant. À la remise : « Argent reçu ».'
-              : `Dont ${r.name} : ${francs(Number(r.amount))}. À la remise : « Argent reçu ».`,
+              : msg('Dont {0} : {1}. À la remise : « Argent reçu ».', [r.name, money(Number(r.amount))]),
           link: '/deliveries/couriers',
           audience: 'sales:void',
           dedupeKey: `courier_cash:${today}`,
@@ -388,11 +411,15 @@ export class NotificationsService {
           WHERE status = 'completed' AND sold_at >= ${prev.toISOString()} AND sold_at < ${first.toISOString()}`)
       ).rows[0] as { n: number; revenue: string };
       if (Number(r.n) > 0) {
-        const month = new Intl.DateTimeFormat('fr-FR', { month: 'long', timeZone: 'UTC' }).format(prev);
         await this.push(tx, businessId, {
           kind: 'monthly_report',
-          title: `Votre bilan de ${month} est prêt`,
-          body: `${fcfa(Number(r.revenue))} de ventes (${plural(Number(r.n), 'vente', 'ventes')}). Bénéfice, dépenses et meilleurs produits : à partager en PDF.`,
+          title: msg('Votre bilan de {0} est prêt', [monthOf(prev)]),
+          body: pl(
+            Number(r.n),
+            '{1} de ventes ({0} vente). Bénéfice, dépenses et meilleurs produits : à partager en PDF.',
+            '{1} de ventes ({0} ventes). Bénéfice, dépenses et meilleurs produits : à partager en PDF.',
+            [money(Number(r.revenue))],
+          ),
           link: '/reports?period=lastMonth',
           audience: 'reports:read',
           dedupeKey: `monthly_report:${prev.toISOString().slice(0, 7)}`,
@@ -422,11 +449,18 @@ export class NotificationsService {
         if (step) {
           await this.push(tx, businessId, {
             kind: 'free_limit',
-            title: step === 'full' ? `Limite gratuite atteinte : ${max} produits` : `${n} produits sur ${max} gratuits`,
+            title:
+              step === 'full'
+                ? msg('Limite gratuite atteinte : {0} produits', [max])
+                : msg('{0} produits sur {1} gratuits', [n, max]),
             body:
               step === 'full'
-                ? `Pour en ajouter d’autres, passez à XIM Pro : produits illimités, dès ${fcfa(PRO_PRICES.weekly)} la semaine.`
-                : `Bientôt la limite de l’offre gratuite. Avec XIM Pro, produits illimités dès ${fcfa(PRO_PRICES.weekly)} la semaine.`,
+                ? msg('Pour en ajouter d’autres, passez à XIM Pro : produits illimités, dès {0} la semaine.', [
+                    money(PRO_PRICES.weekly),
+                  ])
+                : msg('Bientôt la limite de l’offre gratuite. Avec XIM Pro, produits illimités dès {0} la semaine.', [
+                    money(PRO_PRICES.weekly),
+                  ]),
             link: '/pro?feature=catalog',
             audience: 'business:update',
             dedupeKey: `free_limit:${step}`,
@@ -448,8 +482,12 @@ export class NotificationsService {
         const total = Number(rdv.total);
         await this.push(tx, businessId, {
           kind: 'appointments_today',
-          title: total === 1 ? '1 rendez-vous aujourd’hui' : `${total} rendez-vous aujourd’hui`,
-          body: `Premier à ${hourLabel(new Date(rdv.starts_at))} : ${rdv.customer_name} (${rdv.service_name}).`,
+          title: total === 1 ? '1 rendez-vous aujourd’hui' : msg('{0} rendez-vous aujourd’hui', [total]),
+          body: msg('Premier à {0} : {1} ({2}).', [
+            hourLabel(new Date(rdv.starts_at)),
+            rdv.customer_name,
+            rdv.service_name,
+          ]),
           link: '/booking',
           audience: 'sales:read',
           dedupeKey: `appointments_today:${today}`,
@@ -469,7 +507,9 @@ export class NotificationsService {
         await this.push(tx, businessId, {
           kind: 'weekly_report',
           title: 'Votre rapport de la semaine est prêt',
-          body: `${fcfa(Number(r.revenue))} de ventes. Heures de pointe, produits qui dorment, marges : à envoyer sur WhatsApp.`,
+          body: msg('{0} de ventes. Heures de pointe, produits qui dorment, marges : à envoyer sur WhatsApp.', [
+            money(Number(r.revenue)),
+          ]),
           link: '/insights/week',
           audience: 'reports:read',
           dedupeKey: `weekly_report:${isoWeek(now)}`,
@@ -490,12 +530,12 @@ export class NotificationsService {
           kind: 'birthday',
           title:
             names.length === 1
-              ? `Anniversaire de ${names[0]} aujourd’hui`
-              : `${names.length} anniversaires aujourd’hui`,
+              ? msg('Anniversaire de {0} aujourd’hui', [names[0]])
+              : msg('{0} anniversaires aujourd’hui', [names.length]),
           body:
             names.length === 1
               ? 'Envoyez-lui un petit message : un client fêté revient.'
-              : `${names.slice(0, 3).join(', ')}${names.length > 3 ? '…' : ''} : envoyez un petit message.`,
+              : msg('{0}{1} : envoyez un petit message.', [names.slice(0, 3).join(', '), names.length > 3 ? '…' : '']),
           link: '/loyalty',
           audience: 'contacts:read',
           dedupeKey: `birthday:${today}`,
@@ -522,8 +562,10 @@ export class NotificationsService {
         await this.push(tx, businessId, {
           kind: 'credit_stale',
           title:
-            n > 1 ? `${n} clients n’ont rien remboursé depuis 30 jours` : '1 client n’a rien remboursé depuis 30 jours',
-          body: `${francs(Number(due))} de crédit en attente.`,
+            n > 1
+              ? msg('{0} clients n’ont rien remboursé depuis 30 jours', [n])
+              : '1 client n’a rien remboursé depuis 30 jours',
+          body: msg('{0} de crédit en attente.', [money(Number(due))]),
           link: '/reminders',
           audience: 'contacts:read',
           dedupeKey: `credit_stale:${isoWeek(now)}`,
@@ -547,10 +589,15 @@ export class NotificationsService {
         const losses = await this.proLosses(tx, businessId, now);
         await this.push(tx, businessId, {
           kind: 'pro_ending',
-          title: p.daysLeft <= 1 ? `${what} se termine demain` : `${what} se termine dans ${p.daysLeft} jours`,
+          title:
+            p.daysLeft <= 1
+              ? msg('{0} se termine demain', [what])
+              : msg('{0} se termine dans {1} jours', [what, p.daysLeft]),
           body: losses.length
-            ? `Sans Pro, vous perdez : ${losses.join(', ')}. Dès ${fcfa(PRO_PRICES.weekly)} la semaine.`
-            : `Gardez les produits illimités, tout l’historique et la boutique en ligne. Dès ${fcfa(PRO_PRICES.weekly)} la semaine.`,
+            ? msg('Sans Pro, vous perdez : {0}. Dès {1} la semaine.', [listOf(losses), money(PRO_PRICES.weekly)])
+            : msg('Gardez les produits illimités, tout l’historique et la boutique en ligne. Dès {0} la semaine.', [
+                money(PRO_PRICES.weekly),
+              ]),
           link: '/pro',
           audience: 'business:update',
           dedupeKey: `pro_ending:${end}:${bucket}`,
@@ -558,7 +605,7 @@ export class NotificationsService {
       } else if (p.state === 'expired' && p.endsAt && now.getTime() - Date.parse(p.endsAt) < 30 * 86_400_000) {
         await this.push(tx, businessId, {
           kind: 'pro_ended',
-          title: `${what} est terminé`,
+          title: msg('{0} est terminé', [what]),
           body: 'Vos ventes, votre stock et vos clients restent là. Passez à Pro pour retrouver le reste.',
           link: '/pro',
           audience: 'business:update',
@@ -569,7 +616,7 @@ export class NotificationsService {
   }
 
   /** Ce que la fin de Pro enlèverait à ce commerce, d'après ce qu'il utilise vraiment. */
-  private async proLosses(tx: Tx, businessId: string, now: Date): Promise<string[]> {
+  private async proLosses(tx: Tx, businessId: string, now: Date): Promise<Msg[]> {
     const since = new Date(now.getTime() - 30 * 86_400_000);
     const r = (
       await tx.execute(sql`
@@ -580,21 +627,24 @@ export class NotificationsService {
           (SELECT count(*)::int FROM shop.orders WHERE created_at >= ${since}) AS orders,
           (SELECT count(*)::int FROM sales.deliveries WHERE created_at >= ${since}) AS deliveries`)
     ).rows[0] as { products: number; staff: number; orders: number; deliveries: number };
-    const out: string[] = [];
+    const out: Msg[] = [];
     if (r.products > FREE_LIMITS.products)
-      out.push(`l’ajout de produits (vous en avez ${r.products}, ${FREE_LIMITS.products} en gratuit)`);
-    if (r.staff > 0) out.push(r.staff === 1 ? 'votre vendeur' : `vos ${r.staff} vendeurs`);
-    if (r.orders > 0) out.push(`la boutique en ligne (${r.orders} commande${r.orders > 1 ? 's' : ''} ce mois)`);
-    if (r.deliveries > 0) out.push('les livraisons');
+      out.push(msg('l’ajout de produits (vous en avez {0}, {1} en gratuit)', [r.products, FREE_LIMITS.products]));
+    if (r.staff > 0) out.push(r.staff === 1 ? msg('votre vendeur') : msg('vos {0} vendeurs', [r.staff]));
+    if (r.orders > 0)
+      out.push(
+        pl(r.orders, 'la boutique en ligne ({0} commande ce mois)', 'la boutique en ligne ({0} commandes ce mois)'),
+      );
+    if (r.deliveries > 0) out.push(msg('les livraisons'));
     return out;
   }
 
   /** Notifications visibles par ce membre, les plus récentes d'abord. */
-  async list(businessId: string, userId: string, permissions: readonly string[], limit = 50) {
+  async list(businessId: string, userId: string, permissions: readonly string[], limit = 50, lang: Lang = 'fr') {
     return this.dbs.withTenant(businessId, async (tx) => {
       await this.refreshReminders(tx, businessId, userId, permissions);
       const items = await tx.execute(sql`
-        SELECT n.id, n.kind, n.title, n.body, n.link, n.created_at, (r.user_id IS NOT NULL) AS read
+        SELECT n.id, n.kind, n.title, n.body, n.i18n, n.link, n.created_at, (r.user_id IS NOT NULL) AS read
         FROM core.notifications n
         LEFT JOIN core.notification_reads r ON r.notification_id = n.id AND r.user_id = ${userId}
         WHERE ${this.visible(userId, permissions)}
@@ -605,8 +655,7 @@ export class NotificationsService {
         items: (items.rows as Array<Record<string, unknown>>).map((r): NotificationView => ({
           id: r.id as string,
           kind: r.kind as string,
-          title: r.title as string,
-          body: r.body as string,
+          ...localized(r, lang),
           link: (r.link as string | null) ?? null,
           createdAt: new Date(r.created_at as string).toISOString(),
           read: Boolean(r.read),
@@ -679,4 +728,11 @@ export function isoWeek(d: Date): string {
   const year = t.getUTCFullYear();
   const week = Math.ceil(((t.getTime() - Date.UTC(year, 0, 1)) / 86_400_000 + 1) / 7);
   return `${year}-W${String(week).padStart(2, '0')}`;
+}
+
+/** Titre et texte d'une notification dans la langue du lecteur (français stocké, sinon gabarit traduit). */
+export function localized(r: Record<string, unknown>, lang: Lang): { title: string; body: string } {
+  const i18n = r.i18n as { title: string | Msg; body: string | Msg } | null | undefined;
+  if (lang === 'fr' || !i18n) return { title: r.title as string, body: r.body as string };
+  return { title: t(i18n.title, lang).slice(0, 160), body: t(i18n.body ?? '', lang).slice(0, 400) };
 }

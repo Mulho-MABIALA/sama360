@@ -7,6 +7,7 @@ import { OutboxService } from '../../shared/events/outbox.service';
 import { AppError } from '../../shared/http/app-error';
 import { newId } from '../../shared/ids';
 import { fcfa, SalesService } from './sales.service';
+import { msg, money } from '../../shared/i18n/i18n';
 
 export type CustomerFilter = 'all' | 'debt' | 'over_limit';
 export type CustomerSort = 'name' | 'balance' | 'recent';
@@ -254,7 +255,7 @@ export class CustomersService {
       if (input.amount < 0 && -input.amount > balance) {
         throw new AppError(
           'REPAYMENT_EXCEEDS_BALANCE',
-          `Vous effacez plus que la dette du client (${fcfa(Math.max(0, balance))})`,
+          msg('Vous effacez plus que la dette du client ({0})', [money(Math.max(0, balance))]),
           422,
           { balance },
         );

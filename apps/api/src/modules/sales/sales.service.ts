@@ -21,6 +21,7 @@ import { NotificationsService } from '../notifications/notifications.service';
 import { LineInput, priceSale, PricingError, catalogUnitPrice } from './pricing';
 import { dayCash } from './cash-flows';
 import { resyncSettled } from './settlement';
+import { listOf, money, msg } from '../../shared/i18n/i18n';
 
 export interface CreateSaleInput {
   id?: string; // id généré par le mobile : rend la création idempotente (hors ligne)
@@ -103,13 +104,18 @@ export class SalesService {
       const lines: LineInput[] = input.items.map((it, i) => {
         if (it.productId) {
           const p = byId.get(it.productId);
-          if (!p) throw new AppError('NOT_FOUND', `Produit introuvable (ligne ${i + 1})`, HttpStatus.NOT_FOUND);
+          if (!p)
+            throw new AppError('NOT_FOUND', msg('Produit introuvable (ligne {0})', [i + 1]), HttpStatus.NOT_FOUND);
           if (p.variantAxes?.length) throw variantRequired(p.name);
           // Suppléments (restaurant) : chacun doit exister sur la fiche ; leur prix s'ajoute
           const chosen = (it.extras ?? []).map((name) => {
             const e = (p.extras ?? []).find((x) => x.name.toLowerCase() === name.toLowerCase());
             if (!e)
-              throw new AppError('VALIDATION_FAILED', `« ${name} » n’est pas un supplément de « ${p.name} »`, 422);
+              throw new AppError(
+                'VALIDATION_FAILED',
+                msg('« {0} » n’est pas un supplément de « {1} »', [name, p.name]),
+                422,
+              );
             return e;
           });
           // Téléphonie : un numéro de série (IMEI) par appareil vendu
@@ -118,7 +124,7 @@ export class SalesService {
             if (!serials || serials.length !== it.quantity) {
               throw new AppError(
                 'VALIDATION_FAILED',
-                `« ${p.name} » : indiquez un numéro de série (IMEI) par appareil vendu`,
+                msg('« {0} » : indiquez un numéro de série (IMEI) par appareil vendu', [p.name]),
                 422,
                 { productId: p.id },
               );
@@ -153,7 +159,11 @@ export class SalesService {
           };
         }
         if (!it.name || it.unitPrice === undefined) {
-          throw new AppError('VALIDATION_FAILED', `Ligne ${i + 1} : nom et prix requis pour un article libre`, 422);
+          throw new AppError(
+            'VALIDATION_FAILED',
+            msg('Ligne {0} : nom et prix requis pour un article libre', [i + 1]),
+            422,
+          );
         }
         return {
           productId: null,
@@ -173,7 +183,7 @@ export class SalesService {
       try {
         totals = priceSale(lines, (input.discount ?? 0) + reward.discount);
       } catch (e) {
-        if (e instanceof PricingError) throw new AppError('VALIDATION_FAILED', e.message, 422);
+        if (e instanceof PricingError) throw new AppError('VALIDATION_FAILED', e.msg, 422);
         throw e;
       }
 
@@ -284,14 +294,24 @@ export class SalesService {
         const loss = priceChanges.some((c) => c.cost > 0 && c.sold < c.cost);
         await this.notifications.push(tx, businessId, {
           kind: 'price_changed',
-          title: `${who?.name ?? 'Un vendeur'} a ${loss ? 'vendu à perte' : lower ? 'baissé un prix' : 'changé un prix'} (${number})`,
-          body: priceChanges
-            .map(
-              (c) =>
-                `${c.name} : ${fcfa(c.sold)} au lieu de ${fcfa(c.normal)}${c.quantity !== 1 ? ` (× ${c.quantity})` : ''}` +
-                (c.cost > 0 && c.sold < c.cost ? `, sous le prix d’achat (${fcfa(c.cost)})` : ''),
-            )
-            .join(' · '),
+          title: msg(
+            loss ? '{0} a vendu à perte ({1})' : lower ? '{0} a baissé un prix ({1})' : '{0} a changé un prix ({1})',
+            [who?.name ?? msg('Un vendeur'), number],
+          ),
+          body: msg('{0}', [
+            listOf(
+              priceChanges.map((c) =>
+                msg('{0} : {1} au lieu de {2}{3}{4}', [
+                  c.name,
+                  money(c.sold),
+                  money(c.normal),
+                  c.quantity !== 1 ? ` (× ${c.quantity})` : '',
+                  c.cost > 0 && c.sold < c.cost ? msg(', sous le prix d’achat ({0})', [money(c.cost)]) : '',
+                ]),
+              ),
+              ' · ',
+            ),
+          ]),
           link: `/sales/${id}`,
           audience: 'sales:void',
           actorId: cashierId,
@@ -307,8 +327,16 @@ export class SalesService {
           const [who] = await tx.select({ name: users.fullName }).from(users).where(eq(users.id, cashierId));
           await this.notifications.push(tx, businessId, {
             kind: 'big_discount',
-            title: `${who?.name ?? 'Le gérant'} a fait une remise de ${Math.round((manual / gross) * 100)} % (${number})`,
-            body: `${fcfa(manual)} de remise sur ${fcfa(gross)}. Total encaissé : ${fcfa(totals.total)}.`,
+            title: msg('{0} a fait une remise de {1} % ({2})', [
+              who?.name ?? msg('Le gérant'),
+              Math.round((manual / gross) * 100),
+              number,
+            ]),
+            body: msg('{0} de remise sur {1}. Total encaissé : {2}.', [
+              money(manual),
+              money(gross),
+              money(totals.total),
+            ]),
             link: `/sales/${id}`,
             audience: 'business:update',
             actorId: cashierId,
@@ -498,8 +526,8 @@ export class SalesService {
           throw new AppError(
             'VALIDATION_FAILED',
             left <= 0
-              ? `« ${item.name} » a déjà été entièrement rendu`
-              : `« ${item.name} » : ${fmtQty(left)} au plus peut être rendu`,
+              ? msg('« {0} » a déjà été entièrement rendu', [item.name])
+              : msg('« {0} » : {1} au plus peut être rendu', [item.name, fmtQty(left)]),
             422,
             { saleItemId: id, left },
           );
@@ -531,8 +559,11 @@ export class SalesService {
           throw new AppError(
             'VALIDATION_FAILED',
             cashOnHand > 0
-              ? `Il n’y a que ${fcfa(cashOnHand)} en espèces dans la caisse : remboursez ${fcfa(refund)} avec un autre moyen`
-              : `Pas d’espèces dans la caisse aujourd’hui : remboursez ${fcfa(refund)} avec un autre moyen`,
+              ? msg('Il n’y a que {0} en espèces dans la caisse : remboursez {1} avec un autre moyen', [
+                  money(cashOnHand),
+                  money(refund),
+                ])
+              : msg('Pas d’espèces dans la caisse aujourd’hui : remboursez {0} avec un autre moyen', [money(refund)]),
             422,
             { available: cashOnHand, refund },
           );
@@ -621,7 +652,7 @@ export class SalesService {
     if (sale.voidRequestStatus === 'pending' && sale.voidRequestedBy && sale.voidRequestedBy !== actorId) {
       await this.notifications.push(tx, businessId, {
         kind: 'void_accepted',
-        title: `Annulation de ${sale.number} acceptée`,
+        title: msg('Annulation de {0} acceptée', [sale.number]),
         body: 'La vente est annulée et la marchandise est revenue en stock.',
         link: `/sales/${sale.id}`,
         audience: 'sales:read',
@@ -660,8 +691,8 @@ export class SalesService {
         .where(eq(users.id, actorId));
       await this.notifications.push(tx, businessId, {
         kind: 'void_request',
-        title: `Demande d’annulation : ${sale.number}`,
-        body: `${who?.name ?? who?.phone ?? 'Un vendeur'} · ${reason}`,
+        title: msg('Demande d’annulation : {0}', [sale.number]),
+        body: msg('{0} · {1}', [who?.name ?? who?.phone ?? msg('Un vendeur'), reason]),
         link: `/sales/${sale.id}`,
         audience: 'sales:void',
         actorId,
@@ -686,8 +717,8 @@ export class SalesService {
       if (sale.voidRequestedBy && sale.voidRequestedBy !== actorId) {
         await this.notifications.push(tx, businessId, {
           kind: 'void_rejected',
-          title: `Annulation de ${sale.number} refusée`,
-          body: reason ? `Motif : ${reason}` : 'La vente reste valable.',
+          title: msg('Annulation de {0} refusée', [sale.number]),
+          body: reason ? msg('Motif : {0}', [reason]) : 'La vente reste valable.',
           link: `/sales/${sale.id}`,
           audience: 'sales:read',
           userId: sale.voidRequestedBy,
@@ -760,7 +791,7 @@ export class SalesService {
             'VALIDATION_FAILED',
             left === 0
               ? 'Il n’y a pas d’espèces dans la caisse aujourd’hui : choisissez un autre moyen (Wave, Orange Money…)'
-              : `Il n’y a que ${fcfa(left)} en espèces dans la caisse aujourd’hui`,
+              : msg('Il n’y a que {0} en espèces dans la caisse aujourd’hui', [money(left)]),
             422,
             { available: left },
           );
@@ -855,8 +886,8 @@ export class SalesService {
         throw new AppError(
           'INSUFFICIENT_STOCK',
           left === 0
-            ? `« ${want.name} » n’est plus en stock`
-            : `« ${want.name} » : ${left.toLocaleString('fr-FR')} disponible(s) seulement`,
+            ? msg('« {0} » n’est plus en stock', [want.name])
+            : msg('« {0} » : {1} disponible(s) seulement', [want.name, left]),
           422,
           { productId: r.id, available: left },
         );
@@ -877,8 +908,12 @@ export class SalesService {
       throw new AppError(
         'CREDIT_LIMIT_EXCEEDED',
         available === 0
-          ? `${row.name} a atteint son crédit maximum (${fcfa(limit)})`
-          : `Crédit possible pour ${row.name} : ${fcfa(available)} au plus (crédit maximum ${fcfa(limit)})`,
+          ? msg('{0} a atteint son crédit maximum ({1})', [row.name, money(limit)])
+          : msg('Crédit possible pour {0} : {1} au plus (crédit maximum {2})', [
+              row.name,
+              money(available),
+              money(limit),
+            ]),
         422,
         { limit, balance, available, requested: newDebt },
       );
@@ -987,7 +1022,7 @@ export function saleDate(soldAt: Date | undefined, now = new Date()): Date {
   if (now.getTime() - soldAt.getTime() > OFFLINE_MAX_AGE_DAYS * 24 * 3600 * 1000) {
     throw new AppError(
       'VALIDATION_FAILED',
-      `Vente trop ancienne pour être enregistrée (plus de ${OFFLINE_MAX_AGE_DAYS} jours)`,
+      msg('Vente trop ancienne pour être enregistrée (plus de {0} jours)', [OFFLINE_MAX_AGE_DAYS]),
       422,
       { soldAt: soldAt.toISOString() },
     );

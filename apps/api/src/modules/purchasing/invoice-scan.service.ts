@@ -16,6 +16,7 @@ import {
   matchSupplier,
   normLabel,
 } from './invoice-scan';
+import { msg } from '../../shared/i18n/i18n';
 
 /** Taille maximale d'une photo envoyée au modèle (l'API refuse au-delà de 5 Mo). */
 const MAX_BYTES = 4_500_000;
@@ -76,7 +77,11 @@ export class InvoiceScanService {
     });
     if (used > limit) {
       await this.refund(t.businessId);
-      throw new AppError('SCAN_LIMIT', `Limite de ${limit} factures par jour atteinte. Réessayez demain.`, 429);
+      throw new AppError(
+        'SCAN_LIMIT',
+        msg('Limite de {0} factures par jour atteinte. Réessayez demain.', [limit]),
+        429,
+      );
     }
 
     let raw: unknown;

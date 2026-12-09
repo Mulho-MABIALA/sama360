@@ -23,6 +23,7 @@ import { AppError } from '../../shared/http/app-error';
 import { parse } from '../../shared/http/zod';
 import { DOCUMENT_CATEGORIES, downloadName } from './documents';
 import { DocumentsService } from './documents.service';
+import { msg } from '../../shared/i18n/i18n';
 
 const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'date au format AAAA-MM-JJ');
 const Fields = z.object({
@@ -92,7 +93,7 @@ export class DocumentsController {
       throw new AppError('VALIDATION_FAILED', 'Ajoutez une photo ou un PDF (champ « file »)', 422);
     const maxMb = env().MAX_UPLOAD_MB;
     if (file.size > maxMb * 1024 * 1024) {
-      throw new AppError('PAYLOAD_TOO_LARGE', `Fichier trop lourd (maximum ${maxMb} Mo)`, 413);
+      throw new AppError('PAYLOAD_TOO_LARGE', msg('Fichier trop lourd (maximum {0} Mo)', [maxMb]), 413);
     }
     return this.documents.create(t.businessId, user.id, input, file.buffer);
   }

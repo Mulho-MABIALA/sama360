@@ -17,6 +17,7 @@ import {
   hourLabel,
   overlappingIds,
 } from './booking';
+import { msg } from '../../shared/i18n/i18n';
 
 type Row = Record<string, unknown>;
 
@@ -217,7 +218,7 @@ export class BookingService {
         await this.notifications.push(tx, String(b.id), {
           kind: 'appointment_online',
           title: 'Nouveau rendez-vous en ligne',
-          body: `${input.name} · ${service.name} · ${when} à ${hourLabel(startsAt)}`,
+          body: msg('{0} · {1} · {2} à {3}', [input.name, service.name, when, hourLabel(startsAt)]),
           link: '/booking',
           audience: 'sales:read',
           dedupeKey: `appointment_online:${input.id}`,

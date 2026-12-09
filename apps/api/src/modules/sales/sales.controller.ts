@@ -15,6 +15,7 @@ import { SalesService } from './sales.service';
 import { dayCash } from './cash-flows';
 import { daySummary } from './day-summary';
 import { localEnd, localStart, localToday, timeZoneOf } from './reports';
+import { msg } from '../../shared/i18n/i18n';
 
 const amount = z.coerce.number().int().min(0).max(1_000_000_000_000);
 const positive = z.coerce.number().int().min(1).max(1_000_000_000_000);
@@ -226,7 +227,7 @@ export class SalesController {
           WHERE i.serials @> ARRAY[${code}]::text[]
           ORDER BY s.sold_at DESC LIMIT 1`)
       ).rows as Record<string, unknown>[];
-      if (!row) throw new AppError('NOT_FOUND', `Aucune vente avec le numéro ${code}`, 404);
+      if (!row) throw new AppError('NOT_FOUND', msg('Aucune vente avec le numéro {0}', [code]), 404);
       const until = row.warranty_until as string | null;
       return {
         saleId: row.id,

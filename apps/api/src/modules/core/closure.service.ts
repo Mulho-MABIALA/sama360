@@ -4,6 +4,7 @@ import type { TenantContext } from '../../shared/auth/auth.types';
 import { DbService } from '../../shared/db/db.service';
 import { AppError } from '../../shared/http/app-error';
 import { FilesService } from '../files/files.service';
+import { msg } from '../../shared/i18n/i18n';
 
 type Row = Record<string, unknown>;
 
@@ -106,7 +107,7 @@ export class ClosureService implements OnApplicationShutdown {
    */
   async deleteAccount(userId: string, confirm: string, now = new Date()) {
     if (confirm.trim().toUpperCase() !== ACCOUNT_CONFIRM_WORD) {
-      throw new AppError('VALIDATION_FAILED', `Tapez ${ACCOUNT_CONFIRM_WORD} pour confirmer`, 422);
+      throw new AppError('VALIDATION_FAILED', msg('Tapez {0} pour confirmer', [ACCOUNT_CONFIRM_WORD]), 422);
     }
     return this.dbs.transaction(async (tx) => {
       const owned = (

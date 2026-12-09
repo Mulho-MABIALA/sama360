@@ -11,6 +11,7 @@ import { AppError } from '../../shared/http/app-error';
 import { parse } from '../../shared/http/zod';
 import { FilesService } from '../files/files.service';
 import { AuthService } from './auth.service';
+import { msg } from '../../shared/i18n/i18n';
 
 const UpdateMe = z.object({
   fullName: z.string().trim().min(2).max(120).optional(),
@@ -101,7 +102,7 @@ export class MeController {
     if (!file?.buffer?.length) throw new AppError('VALIDATION_FAILED', 'Ajoutez une photo (champ « file »)', 422);
     const maxMb = env().MAX_UPLOAD_MB;
     if (file.size > maxMb * 1024 * 1024) {
-      throw new AppError('PAYLOAD_TOO_LARGE', `Photo trop lourde (maximum ${maxMb} Mo)`, 413);
+      throw new AppError('PAYLOAD_TOO_LARGE', msg('Photo trop lourde (maximum {0} Mo)', [maxMb]), 413);
     }
     return this.dbs.transaction(async (tx) => {
       const [before] = await tx

@@ -11,6 +11,7 @@ import { normalizePhone } from '../../shared/phone';
 import { catalogUnitPrice } from '../sales/pricing';
 import { TIME_ZONE } from '../sales/reports';
 import { fcfa, SalesService } from '../sales/sales.service';
+import { msg, money } from '../../shared/i18n/i18n';
 
 export type ShopOrderStatus = 'new' | 'confirmed' | 'ready' | 'delivering' | 'completed' | 'cancelled';
 export type PayMethod =
@@ -373,7 +374,7 @@ export class ShopService {
     const home = COUNTRIES[b.country];
     if (!phone.startsWith(`+${home.dial}`)) {
       const of = { SN: 'du Sénégal', CI: 'de Côte d’Ivoire', CG: 'du Congo' }[b.country];
-      throw new AppError('PHONE_INVALID', `Entrez un numéro ${of} (+${home.dial})`, 422);
+      throw new AppError('PHONE_INVALID', msg('Entrez un numéro {0} (+{1})', [of, home.dial]), 422);
     }
     return this.dbs.withTenant(b.id, async (tx) => {
       const existing = await this.findOrder(tx, input.id);
@@ -433,7 +434,9 @@ export class ShopService {
           const left = Math.max(0, Math.floor(Number(p.on_hand)));
           throw new AppError(
             'VALIDATION_FAILED',
-            left === 0 ? `« ${p.name} » n’est plus en stock` : `« ${p.name} » : ${left} disponible(s) seulement`,
+            left === 0
+              ? msg('« {0} » n’est plus en stock', [p.name])
+              : msg('« {0} » : {1} disponible(s) seulement', [p.name, left]),
             422,
             { productId: p.id, available: left },
           );
@@ -456,7 +459,7 @@ export class ShopService {
       });
       const subtotal = lines.reduce((s, l) => s + l.total, 0);
       if (subtotal < settings.minOrder) {
-        throw new AppError('VALIDATION_FAILED', `Commande minimum : ${fcfa(settings.minOrder)}`, 422, {
+        throw new AppError('VALIDATION_FAILED', msg('Commande minimum : {0}', [money(settings.minOrder)]), 422, {
           minOrder: settings.minOrder,
         });
       }
@@ -675,7 +678,7 @@ export class ShopService {
       const taken = await tx.execute(sql`
         SELECT 1 FROM core.businesses WHERE slug = ${slug} AND id <> ${businessId}
         UNION ALL SELECT 1 FROM core.business_old_slugs WHERE slug = ${slug} AND business_id <> ${businessId}`);
-      if (taken.rows.length) throw AppError.conflict(`L’adresse « ${slug} » est déjà prise`);
+      if (taken.rows.length) throw AppError.conflict(msg('L’adresse « {0} » est déjà prise', [slug]));
       const [cur] = (await tx.execute(sql`SELECT slug FROM core.businesses WHERE id = ${businessId}`)).rows as Row[];
       if (cur.slug === slug) return { slug, path: `/s/${slug}` };
       // L'ancienne adresse reste valable (QR codes imprimés, liens partagés) et réservée
@@ -810,7 +813,10 @@ export class ShopService {
     if (!canMove(from, input.status, before.mode as 'pickup' | 'delivery')) {
       throw new AppError(
         'DOCUMENT_LOCKED',
-        `Une commande « ${STATUS_LABELS[from].toLowerCase()} » ne peut pas passer à « ${STATUS_LABELS[input.status].toLowerCase()} »`,
+        msg('Une commande « {0} » ne peut pas passer à « {1} »', [
+          STATUS_LABELS[from].toLowerCase(),
+          STATUS_LABELS[input.status].toLowerCase(),
+        ]),
         409,
       );
     }

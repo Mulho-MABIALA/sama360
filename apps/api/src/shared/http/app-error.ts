@@ -1,4 +1,5 @@
 import { HttpStatus } from '@nestjs/common';
+import { Msg, msg, t } from '../i18n/i18n';
 
 /** Codes d'erreur stables, exposés aux clients (mobile, back-office). */
 export type ErrorCode =
@@ -55,34 +56,38 @@ export type ErrorCode =
   | 'INTERNAL';
 
 export class AppError extends Error {
+  /** Message à traduire selon la langue de la requête (le français sert de clé). */
+  readonly msg: Msg;
+
   constructor(
     readonly code: ErrorCode,
-    message: string,
+    message: string | Msg,
     readonly status: HttpStatus = HttpStatus.BAD_REQUEST,
     readonly details?: unknown,
   ) {
-    super(message);
+    super(t(message));
+    this.msg = typeof message === 'string' ? { fr: message } : message;
   }
 
   static notFound(what = 'Ressource'): AppError {
-    return new AppError('NOT_FOUND', `${what} introuvable`, HttpStatus.NOT_FOUND);
+    return new AppError('NOT_FOUND', msg('{0} introuvable', [msg(what)]), HttpStatus.NOT_FOUND);
   }
 
-  static forbidden(message = 'Action non autorisée'): AppError {
+  static forbidden(message: string | Msg = 'Action non autorisée'): AppError {
     return new AppError('FORBIDDEN', message, HttpStatus.FORBIDDEN);
   }
 
-  static conflict(message: string): AppError {
+  static conflict(message: string | Msg): AppError {
     return new AppError('CONFLICT', message, HttpStatus.CONFLICT);
   }
 }
 
 /** Modèle à variantes : on vend, achète ou compte une variante (taille, couleur…), pas le modèle. */
 export function variantRequired(name: string) {
-  return new AppError('VARIANT_REQUIRED', `Choisissez la variante de « ${name} » (taille, couleur…)`, 422);
+  return new AppError('VARIANT_REQUIRED', msg('Choisissez la variante de « {0} » (taille, couleur…)', [name]), 422);
 }
 
 /** Fonction ou limite XIM Pro : l'app propose de passer à Pro (details.feature). */
-export function proRequired(feature: string, message: string, details: Record<string, unknown> = {}) {
+export function proRequired(feature: string, message: string | Msg, details: Record<string, unknown> = {}) {
   return new AppError('PRO_REQUIRED', message, 402, { feature, ...details });
 }

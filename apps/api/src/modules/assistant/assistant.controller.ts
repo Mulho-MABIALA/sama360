@@ -1,10 +1,11 @@
-import { Body, Controller, Get, HttpCode, Post } from '@nestjs/common';
+import { Body, Controller, Get, Headers, HttpCode, Post } from '@nestjs/common';
 import { Throttle } from '@nestjs/throttler';
 import { z } from 'zod';
 import type { AuthUser, TenantContext } from '../../shared/auth/auth.types';
 import { CurrentTenant, CurrentUser, RequirePermission, RequirePro } from '../../shared/auth/decorators';
 import { parse } from '../../shared/http/zod';
 import { AssistantService } from './assistant.service';
+import { langOf } from '../../shared/i18n/i18n';
 
 const Chat = z.object({
   messages: z
@@ -21,8 +22,8 @@ export class AssistantController {
 
   @Get()
   @RequirePermission('business:read')
-  status(@CurrentTenant() t: TenantContext) {
-    return this.assistant.status(t);
+  status(@CurrentTenant() t: TenantContext, @Headers() headers: Record<string, string>) {
+    return this.assistant.status(t, langOf(headers));
   }
 
   @Post('chat')
@@ -30,7 +31,12 @@ export class AssistantController {
   @HttpCode(200)
   @RequirePermission('business:read')
   @Throttle({ default: { limit: 10, ttl: 60_000 } })
-  chat(@CurrentTenant() t: TenantContext, @CurrentUser() user: AuthUser, @Body() body: unknown) {
-    return this.assistant.chat(t, user.id, parse(Chat, body).messages);
+  chat(
+    @CurrentTenant() t: TenantContext,
+    @CurrentUser() user: AuthUser,
+    @Body() body: unknown,
+    @Headers() headers: Record<string, string>,
+  ) {
+    return this.assistant.chat(t, user.id, parse(Chat, body).messages, langOf(headers));
   }
 }

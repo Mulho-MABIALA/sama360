@@ -5,7 +5,7 @@ App de gestion pour commerçants, prestataires et petites entreprises d'Afrique 
 factures et devis, achats fournisseurs, livraisons, réservation en ligne, boutique en ligne, fidélité,
 rapports, équipe, documents. Abonnement **XIM Pro** payé en ligne (Chariow).
 
-L'app existe en **français et en anglais** (choix à la connexion ou dans Profil → Langue) ;
+L'app et le serveur existent en **français et en anglais** (choix à la connexion ou dans Profil → Langue) ;
 voir [Langues](#langues).
 
 Ce dépôt est un monorepo :
@@ -181,8 +181,20 @@ Sécurité : **connexion sur un nouvel appareil** (l'app envoie un identifiant d
   La traduction anglaise est dans `lib/l10n/en_core.dart` ; une phrase sans traduction s'affiche en français.
   Détails et outils : `apps/mobile/README.md`, section « Langues ».
 - **Back office** : reste en français.
-- **Serveur** (messages d'erreur, notifications, reçus et page de la boutique) : encore en français,
-  traduction prévue (étape 3).
+- **Serveur** (`apps/api`) : français et anglais, même principe (texte français = clé).
+  - Langue d'une requête : en-tête `X-Lang` (l'app l'envoie à chaque appel), sinon `Accept-Language`
+    (navigateur), sinon français.
+  - Traduits : messages d'erreur, liste des notifications, rapport de la semaine (WhatsApp), assistant IA,
+    SMS du code de connexion, page de la boutique en ligne et page de réservation (`?lang=en` pour forcer).
+  - Notifications push : envoyées dans la langue du compte (`users.locale`), mise à jour quand l'app
+    s'abonne aux notifications et quand on change de langue. Chaque notification garde son texte à
+    traduire (colonne `i18n`) : la liste s'affiche dans la langue de celui qui la lit.
+  - Restent en français : pages légales et annonces du back office.
+  - Code : `src/shared/i18n/` — `msg('{0} introuvable', [msg('Produit')])` pour un texte traduit à
+    l'affichage, `t(texte, lang)` pour l'afficher, `money(n)` pour un montant.
+  - Traductions : `apps/api/tools/i18n_en.json` (clé française → anglais). Après modification :
+    `python3 apps/api/tools/i18n_build.py` (régénère `src/shared/i18n/en.ts`).
+    `python3 apps/api/tools/i18n_keys.py` liste les textes du serveur à traduire.
 
 ## Tests
 

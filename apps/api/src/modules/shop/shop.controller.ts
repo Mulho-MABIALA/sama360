@@ -34,6 +34,9 @@ import { AppError } from '../../shared/http/app-error';
 import { parse } from '../../shared/http/zod';
 import { storefrontPage } from './storefront.page';
 import { DAYS, SHOP_PAY, ShopService } from './shop.service';
+import { msg } from '../../shared/i18n/i18n';
+import { pageLang } from '../../shared/i18n/i18n';
+import { localizeStorefront } from '../../shared/i18n/pages';
 
 const SLUG = /^[a-z0-9](?:[a-z0-9-]{0,78}[a-z0-9])?$/;
 const slugOf = (s: string) => {
@@ -127,11 +130,16 @@ export class ShopController {
   @Header('Content-Type', 'text/html; charset=utf-8')
   @UseInterceptors(HtmlPageInterceptor)
   @Header('Cache-Control', 'no-cache')
+  @Header('Vary', 'Accept-Language')
   async page(@Param('slug') slug: string, @Req() req: Request) {
     const s = slugOf(slug);
     // Aperçu du lien dans WhatsApp / Facebook : titre, texte et image de la boutique
     const proto = (req.header('x-forwarded-proto') ?? req.protocol).split(',')[0];
-    return storefrontPage(s, await this.shop.meta(s), `${proto}://${req.get('host')}`);
+    // En français ou en anglais selon le navigateur du client (ou ?lang=en dans le lien)
+    return localizeStorefront(
+      storefrontPage(s, await this.shop.meta(s), `${proto}://${req.get('host')}`),
+      pageLang(req),
+    );
   }
 
   // ------------------------------------------------------------ API publique
@@ -189,7 +197,7 @@ export class ShopController {
     if (!file?.buffer?.length) throw new AppError('VALIDATION_FAILED', 'Ajoutez une image (champ « file »)', 422);
     const maxMb = env().MAX_UPLOAD_MB;
     if (file.size > maxMb * 1024 * 1024) {
-      throw new AppError('PAYLOAD_TOO_LARGE', `Image trop lourde (maximum ${maxMb} Mo)`, 413);
+      throw new AppError('PAYLOAD_TOO_LARGE', msg('Image trop lourde (maximum {0} Mo)', [maxMb]), 413);
     }
     return this.shop.setCover(t.businessId, user.id, file.buffer);
   }

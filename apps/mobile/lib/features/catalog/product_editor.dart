@@ -348,7 +348,11 @@ class _ProductEditorScreenState extends ConsumerState<ProductEditorScreen> {
       if (!mounted) return;
       setState(() => _busy = false);
       if (e.code == 'CONFLICT') {
-        setState(() => _errors[e.message.startsWith('Ce code-barres') ? 'barcode' : 'sku'] = e.message);
+        final d = e.details;
+        final field = d is Map && d['field'] is String
+            ? d['field'] as String
+            : (e.message.startsWith('Ce code-barres') ? 'barcode' : 'sku');
+        setState(() => _errors[field] = e.message);
       } else {
         showError(context, e);
       }

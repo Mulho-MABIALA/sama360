@@ -15,6 +15,7 @@ import { AppError } from '../../shared/http/app-error';
 import { newId } from '../../shared/ids';
 import { InventoryService } from '../inventory/inventory.service';
 import { catalogUnitPrice, LineInput, priceSale, PricingError } from '../sales/pricing';
+import { msg } from '../../shared/i18n/i18n';
 
 export interface DocumentLineInput {
   productId?: string | null;
@@ -225,7 +226,9 @@ export class InvoicingService {
       }
       const due = doc.total - doc.paid;
       if (input.amount > due) {
-        throw new AppError('PAYMENT_EXCEEDS_DUE', `Le montant dépasse le reste à payer (${due} F)`, 422, { due });
+        throw new AppError('PAYMENT_EXCEEDS_DUE', msg('Le montant dépasse le reste à payer ({0} F)', [due]), 422, {
+          due,
+        });
       }
       await tx.insert(invoicePayments).values({
         id: input.id ?? newId(),
@@ -464,7 +467,7 @@ export class InvoicingService {
     const lines = input.map((l, i) => {
       if (l.productId) {
         const p = byId.get(l.productId);
-        if (!p) throw new AppError('NOT_FOUND', `Produit introuvable (ligne ${i + 1})`, HttpStatus.NOT_FOUND);
+        if (!p) throw new AppError('NOT_FOUND', msg('Produit introuvable (ligne {0})', [i + 1]), HttpStatus.NOT_FOUND);
         return {
           productId: p.id,
           name: l.name?.trim() || p.name,
@@ -477,7 +480,7 @@ export class InvoicingService {
         };
       }
       if (!l.name || l.unitPrice === undefined) {
-        throw new AppError('VALIDATION_FAILED', `Ligne ${i + 1} : désignation et prix requis`, 422);
+        throw new AppError('VALIDATION_FAILED', msg('Ligne {0} : désignation et prix requis', [i + 1]), 422);
       }
       return {
         productId: null,
@@ -494,7 +497,7 @@ export class InvoicingService {
       const t = priceSale(lines, discount);
       return { ...t, lines: t.lines.map((l, i) => ({ ...l, description: lines[i].description })) };
     } catch (e) {
-      if (e instanceof PricingError) throw new AppError('VALIDATION_FAILED', e.message, 422);
+      if (e instanceof PricingError) throw new AppError('VALIDATION_FAILED', e.msg, 422);
       throw e;
     }
   }

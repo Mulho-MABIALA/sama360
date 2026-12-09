@@ -5,6 +5,7 @@ import { AppError } from '../../shared/http/app-error';
 import { newId } from '../../shared/ids';
 import { fcfa } from './sales.service';
 import { NotificationsService } from '../notifications/notifications.service';
+import { money, msg } from '../../shared/i18n/i18n';
 
 export const CASH_METHODS = [
   'cash',
@@ -158,7 +159,7 @@ export class CashService implements OnApplicationShutdown {
       await this.closeStale(tx, businessId);
       const existing = await this.openFor(tx, userId);
       if (existing) {
-        throw new AppError('CONFLICT', `Votre caisse est déjà ouverte depuis ${existing.number}`, 409, {
+        throw new AppError('CONFLICT', msg('Votre caisse est déjà ouverte depuis {0}', [existing.number]), 409, {
           sessionId: existing.id,
         });
       }
@@ -198,7 +199,7 @@ export class CashService implements OnApplicationShutdown {
         if (input.amount > cash) {
           throw new AppError(
             'VALIDATION_FAILED',
-            `Il n’y a que ${fcfa(Math.max(0, cash))} en espèces dans la caisse`,
+            msg('Il n’y a que {0} en espèces dans la caisse', [money(Math.max(0, cash))]),
             422,
             {
               cash,
@@ -251,14 +252,18 @@ export class CashService implements OnApplicationShutdown {
   private async notifyGap(tx: Tx, businessId: string, s: Row, total: number, closedBy: string, note?: string | null) {
     const [u] = (await tx.execute(sql`SELECT full_name, phone FROM core.users WHERE id = ${s.user_id as string}`))
       .rows as Row[];
-    const who = ((u?.full_name as string | null) ?? '').trim().split(/\s+/)[0] || (u?.phone as string) || 'un vendeur';
-    const amount = fcfa(Math.abs(total));
+    const who =
+      ((u?.full_name as string | null) ?? '').trim().split(/\s+/)[0] || (u?.phone as string) || msg('un vendeur');
+    const amount = money(Math.abs(total));
     await this.notifications.push(tx, businessId, {
       kind: 'cash_gap',
-      title: total < 0 ? `Caisse de ${who} : il manque ${amount}` : `Caisse de ${who} : ${amount} en trop`,
-      body: [`${s.number as string} clôturée avec un écart.`, note?.trim() ? `Note : ${note.trim()}` : null]
-        .filter(Boolean)
-        .join(' '),
+      title:
+        total < 0
+          ? msg('Caisse de {0} : il manque {1}', [who, amount])
+          : msg('Caisse de {0} : {1} en trop', [who, amount]),
+      body: note?.trim()
+        ? msg('{0} clôturée avec un écart. Note : {1}', [s.number as string, note.trim()])
+        : msg('{0} clôturée avec un écart.', [s.number as string]),
       link: `/cash/sessions/${s.id as string}`,
       audience: 'sales:void',
       actorId: closedBy,

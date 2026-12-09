@@ -8,6 +8,7 @@ import { newId } from '../../shared/ids';
 import { normalizePhone } from '../../shared/phone';
 import { NotificationsService } from '../notifications/notifications.service';
 import { AdminService } from './admin.service';
+import { msg } from '../../shared/i18n/i18n';
 
 type Row = Record<string, unknown>;
 const n = (v: unknown) => Number(v ?? 0);
@@ -279,7 +280,7 @@ export class AdminGrowthService {
   }
 
   private async assertCodeFree(tx: Tx, code: string) {
-    if (await this.codeTaken(tx, code)) throw AppError.conflict(`Le code ${code} est déjà utilisé`);
+    if (await this.codeTaken(tx, code)) throw AppError.conflict(msg('Le code {0} est déjà utilisé', [code]));
   }
 
   // ─────────────────────────────── codes promo

@@ -1,8 +1,9 @@
-import { Body, Controller, Delete, Get, Header, HttpCode, Post } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Header, Headers, HttpCode, Post } from '@nestjs/common';
 import { z } from 'zod';
 import type { AuthUser } from '../../shared/auth/auth.types';
 import { CurrentUser, Public } from '../../shared/auth/decorators';
 import { parse } from '../../shared/http/zod';
+import { LANGS, type Lang } from '../../shared/i18n/i18n';
 import { PLATFORMS, PushService } from './push.service';
 
 const Register = z.object({ token: z.string().min(20).max(512), platform: z.enum(PLATFORMS) });
@@ -15,9 +16,11 @@ export class PushController {
 
   @Post('v1/me/push-tokens')
   @HttpCode(200)
-  register(@CurrentUser() user: AuthUser, @Body() body: unknown) {
+  register(@CurrentUser() user: AuthUser, @Body() body: unknown, @Headers('x-lang') xLang?: string) {
     const { token, platform } = parse(Register, body);
-    return this.push.register(user.id, token, platform);
+    // La langue de l'app (X-Lang) devient celle des notifications de ce compte.
+    const lang = LANGS.find((l) => l === xLang?.trim().toLowerCase()) as Lang | undefined;
+    return this.push.register(user.id, token, platform, new Date(), lang);
   }
 
   @Delete('v1/me/push-tokens')

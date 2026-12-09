@@ -4,6 +4,7 @@ import { DbService } from '../../shared/db/db.service';
 import { AppError } from '../../shared/http/app-error';
 import { newId } from '../../shared/ids';
 import { NotificationsService } from '../notifications/notifications.service';
+import { msg } from '../../shared/i18n/i18n';
 
 export type FeedbackKind = 'idea' | 'problem' | 'other';
 export type FeedbackStatus = 'new' | 'read' | 'done';
@@ -105,7 +106,7 @@ export class FeedbackService {
         this.notifications.push(tx, businessId, {
           kind: 'feedback_reply',
           title: 'L’équipe XIM vous a répondu',
-          body: reply.length > 140 ? `${reply.slice(0, 137)}…` : reply,
+          body: reply.length > 140 ? msg('{0}…', [reply.slice(0, 137)]) : reply,
           link: '/feedback',
           audience: 'sales:read',
           userId: f.user_id as string,

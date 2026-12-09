@@ -10,13 +10,18 @@ import { normalizePhone } from '../../shared/phone';
 import { generateOtp, generateRefreshToken, hmac, safeEqualHex } from './crypto';
 import { OTP_SENDER, OtpChannel, OtpSender } from './otp-sender';
 import { NotificationsService } from '../notifications/notifications.service';
+import { Lang, dateTimeOf, msg } from '../../shared/i18n/i18n';
 
 /** Renvoyer un code par le même moyen : 3 minutes (le code reste valable 5 minutes). */
 const RESEND_DELAY_MS = 180_000;
 /** Changer de moyen (WhatsApp → SMS…) : possible plus vite qu'un simple renvoi. */
 const SWITCH_DELAY_MS = 60_000;
 
-const CHANNEL_LABEL: Record<OtpChannel, string> = { sms: 'le SMS', whatsapp: 'le message WhatsApp', call: 'l’appel' };
+const CHANNEL_LABEL: Record<OtpChannel, string> = {
+  sms: 'Le SMS',
+  whatsapp: 'Le message WhatsApp',
+  call: 'L’appel',
+};
 
 export interface TokenPair {
   accessToken: string;
@@ -61,6 +66,7 @@ export class AuthService {
   async requestOtp(
     rawPhone: string,
     wanted?: OtpChannel,
+    lang: Lang = 'fr',
   ): Promise<{ phone: string; expiresIn: number; channel: OtpChannel }> {
     const phone = this.requirePhone(rawPhone);
     const e = env();
@@ -108,7 +114,7 @@ export class AuthService {
       expiresAt: new Date(Date.now() + e.OTP_TTL_SECONDS * 1000),
     });
     try {
-      if (!review) await this.sender.send(phone, code, channel);
+      if (!review) await this.sender.send(phone, code, channel, lang);
     } catch (err) {
       // Le code n'est pas parti : on l'efface pour pouvoir redemander tout de suite.
       await db.delete(otpCodes).where(eq(otpCodes.id, otpId));
@@ -118,7 +124,7 @@ export class AuthService {
       const what = CHANNEL_LABEL[channel];
       throw new AppError(
         'SMS_FAILED',
-        `${what.charAt(0).toUpperCase()}${what.slice(1)} n’a pas pu partir. Vérifiez le numéro, ou choisissez un autre moyen.`,
+        msg('{0} n’a pas pu partir. Vérifiez le numéro, ou choisissez un autre moyen.', [msg(what)]),
         503,
       );
     }
@@ -243,7 +249,7 @@ export class AuthService {
     return this.dbs.withTenant(businessId, (tx) =>
       this.notifications.push(tx, businessId, {
         kind: 'member_joined',
-        title: `${label} a rejoint votre équipe`,
+        title: msg('{0} a rejoint votre équipe', [label]),
         body: 'L’invitation est acceptée : il ou elle peut maintenant vendre avec son propre accès.',
         link: '/team',
         audience: 'members:read',
@@ -394,18 +400,12 @@ export class AuthService {
     );
     if (!m) return;
     const device = deviceLabel(deviceId);
-    const at = new Intl.DateTimeFormat('fr-FR', {
-      timeZone: 'Africa/Dakar',
-      day: 'numeric',
-      month: 'long',
-      hour: '2-digit',
-      minute: '2-digit',
-    }).format(now);
+    const at = dateTimeOf(now);
     await this.dbs.withTenant(m.businessId, (tx) =>
       this.notifications.push(tx, m.businessId, {
         kind: 'new_device',
-        title: `Nouvelle connexion sur ${device}`,
-        body: `Le ${at}. Si ce n’est pas vous : Profil → « Déconnecter tous les appareils ».`,
+        title: msg('Nouvelle connexion sur {0}', [device]),
+        body: msg('Le {0}. Si ce n’est pas vous : Profil → « Déconnecter tous les appareils ».', [at]),
         link: '/account',
         audience: 'sales:read',
         userId,

@@ -5,6 +5,7 @@ import { MovementType, products, warehouses } from '../../shared/db/schema';
 import { OutboxService } from '../../shared/events/outbox.service';
 import { AppError, variantRequired } from '../../shared/http/app-error';
 import { newId } from '../../shared/ids';
+import { msg } from '../../shared/i18n/i18n';
 
 export interface MovementInput {
   businessId: string;
@@ -78,7 +79,8 @@ export class InventoryService {
       .limit(1);
     if (!p) throw AppError.notFound('Produit');
     if (p.variantAxes?.length) throw variantRequired(p.name);
-    if (!p.trackStock) throw new AppError('PRODUCT_NOT_TRACKED', `« ${p.name} » n'est pas suivi en stock`, 422);
+    if (!p.trackStock)
+      throw new AppError('PRODUCT_NOT_TRACKED', msg("« {0} » n'est pas suivi en stock", [p.name]), 422);
     return p;
   }
 

@@ -1,5 +1,6 @@
 /** Analyses : calculs purs (testés sans base) et texte du rapport de la semaine. */
 import { DAY_MS, dayStart, toDay } from './reports';
+import { Lang, money, msg, plural, t } from '../../shared/i18n/i18n';
 
 export const INSIGHT_DAYS = [7, 14, 30, 60, 90] as const;
 export const DEFAULT_INSIGHT_DAYS = 30;
@@ -84,7 +85,7 @@ const shortDay = (d: string) => {
   const t = dayStart(d);
   return `${t.getUTCDate()} ${MONTHS[t.getUTCMonth()]}`;
 };
-const hourLabel = (h: number) => `${h} h`;
+const hourLabel = (h: number, lang: Lang = 'fr') => (lang === 'fr' ? `${h} h` : `${h}:00`);
 
 export type WeeklyReport = {
   businessName: string;
@@ -102,56 +103,82 @@ export type WeeklyReport = {
   customersOwe: number;
 };
 
-/** Texte prêt à envoyer sur WhatsApp (gras avec *…*, une idée par ligne). */
-export function weeklyReportText(r: WeeklyReport): string {
+/** Texte prêt à envoyer sur WhatsApp (gras avec *…*, une idée par ligne), dans la langue de l'app. */
+export function weeklyReportText(r: WeeklyReport, lang: Lang = 'fr'): string {
+  const T = (fr: string, args: unknown[] = []) => t(msg(fr, args), lang);
+  const pct = (v: number) => (lang === 'fr' ? String(v).replace('.', ',') : String(v));
+  const day = (d: string) => {
+    const x = dayStart(d);
+    return lang === 'fr'
+      ? `${x.getUTCDate()} ${MONTHS[x.getUTCMonth()]}`
+      : new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' }).format(x);
+  };
   const lines: string[] = [];
-  lines.push(`📊 *${r.businessName} — semaine du ${shortDay(r.from)} au ${shortDay(r.to)}*`);
+  lines.push(T('📊 *{0} — semaine du {1} au {2}*', [r.businessName, day(r.from), day(r.to)]));
   lines.push('');
   if (r.salesCount === 0) {
-    lines.push('Aucune vente enregistrée cette semaine.');
+    lines.push(T('Aucune vente enregistrée cette semaine.'));
   } else {
     const change =
       r.revenueChange === null
         ? ''
         : r.revenueChange >= 0
-          ? ` (+${String(r.revenueChange).replace('.', ',')} % ↗)`
-          : ` (${String(r.revenueChange).replace('.', ',').replace('-', '−')} % ↘)`;
-    lines.push(`💰 Chiffre d'affaires : *${fcfa(r.revenue)}*${change}`);
-    lines.push(`🧾 ${r.salesCount} vente${r.salesCount > 1 ? 's' : ''}`);
-    lines.push(`📈 Bénéfice net : *${fcfa(r.netProfit)}*`);
-    if (r.bestDay) lines.push(`📅 Meilleur jour : ${WEEKDAYS[r.bestDay.weekday - 1]} (${fcfa(r.bestDay.revenue)})`);
+          ? ` (+${pct(r.revenueChange)} % ↗)`
+          : ` (${pct(r.revenueChange).replace('-', '−')} % ↘)`;
+    lines.push(T('💰 Chiffre d’affaires : *{0}*{1}', [money(r.revenue), change]));
+    lines.push(t(plural(r.salesCount, '🧾 {0} vente', '🧾 {0} ventes'), lang));
+    lines.push(T('📈 Bénéfice net : *{0}*', [money(r.netProfit)]));
+    if (r.bestDay)
+      lines.push(T('📅 Meilleur jour : {0} ({1})', [msg(WEEKDAYS[r.bestDay.weekday - 1]), money(r.bestDay.revenue)]));
     if (r.peak)
       lines.push(
-        `⏰ Heure de pointe : ${hourLabel(r.peak.from)} – ${hourLabel(r.peak.to)} (${r.peak.share} % des ventes)`,
+        T('⏰ Heure de pointe : {0} – {1} ({2} % des ventes)', [
+          hourLabel(r.peak.from, lang),
+          hourLabel(r.peak.to, lang),
+          r.peak.share,
+        ]),
       );
   }
   if (r.topProducts.length > 0) {
     lines.push('');
-    lines.push('🏆 *Les plus vendus*');
-    r.topProducts.slice(0, 3).forEach((p, i) => lines.push(`${i + 1}. ${p.name} — ${fmtQty(p.quantity)} vendus`));
+    lines.push(T('🏆 *Les plus vendus*'));
+    r.topProducts
+      .slice(0, 3)
+      .forEach((p, i) => lines.push(T('{0}. {1} — {2} vendus', [i + 1, p.name, fmtQty(p.quantity, lang)])));
   }
   if (r.dormant.count > 0) {
     lines.push('');
     lines.push(
-      `😴 *${r.dormant.count} produit${r.dormant.count > 1 ? 's' : ''} sans vente depuis 30 jours* (${fcfa(r.dormant.stockValue)} de stock qui dort)`,
+      t(
+        plural(
+          r.dormant.count,
+          '😴 *{0} produit sans vente depuis 30 jours* ({1} de stock qui dort)',
+          '😴 *{0} produits sans vente depuis 30 jours* ({1} de stock qui dort)',
+          [money(r.dormant.stockValue)],
+        ),
+        lang,
+      ),
     );
     const names = r.dormant.names.slice(0, 3).join(', ');
-    lines.push(`${names}${r.dormant.count > 3 ? '…' : ''} : pensez à une promo.`);
+    lines.push(T('{0}{1} : pensez à une promo.', [names, r.dormant.count > 3 ? '…' : '']));
   }
   if (r.lowMargin.length > 0) {
     lines.push('');
-    lines.push('⚠️ *Marge faible*');
+    lines.push(T('⚠️ *Marge faible*'));
     for (const p of r.lowMargin.slice(0, 3)) {
-      lines.push(`• ${p.name} : ${p.marginRate === null ? '—' : `${String(p.marginRate).replace('.', ',')} %`}`);
+      lines.push(
+        `• ${p.name}${lang === 'fr' ? ' :' : ':'} ${p.marginRate === null ? '—' : `${pct(p.marginRate)}${lang === 'fr' ? ' %' : '%'}`}`,
+      );
     }
   }
   if (r.customersOwe > 0) {
     lines.push('');
-    lines.push(`📒 Vos clients vous doivent ${fcfa(r.customersOwe)}.`);
+    lines.push(T('📒 Vos clients vous doivent {0}.', [money(r.customersOwe)]));
   }
   lines.push('');
-  lines.push('_Envoyé depuis XIM_');
+  lines.push(T('_Envoyé depuis XIM_'));
   return lines.join('\n');
 }
 
-const fmtQty = (q: number) => (Number.isInteger(q) ? String(q) : String(Math.round(q * 100) / 100).replace('.', ','));
+const fmtQty = (q: number, lang: Lang = 'fr') =>
+  Number.isInteger(q) ? String(q) : String(Math.round(q * 100) / 100).replace('.', lang === 'fr' ? ',' : '.');

@@ -1,10 +1,11 @@
-import { Body, Controller, Get, HttpCode, Post } from '@nestjs/common';
+import { Body, Controller, Get, Headers, HttpCode, Post } from '@nestjs/common';
 import { Throttle } from '@nestjs/throttler';
 import { z } from 'zod';
 import { Public } from '../../shared/auth/decorators';
 import { parse } from '../../shared/http/zod';
 import { AuthService } from './auth.service';
 import { OTP_CHANNELS } from './otp-sender';
+import { langOf } from '../../shared/i18n/i18n';
 
 const RequestOtp = z.object({ phone: z.string().min(6).max(25), channel: z.enum(OTP_CHANNELS).optional() });
 const VerifyOtp = z.object({
@@ -29,9 +30,9 @@ export class AuthController {
   @Throttle({ default: { limit: 10, ttl: 60_000 } })
   @Post('otp/request')
   @HttpCode(200)
-  requestOtp(@Body() body: unknown) {
+  requestOtp(@Body() body: unknown, @Headers() headers: Record<string, string>) {
     const { phone, channel } = parse(RequestOtp, body);
-    return this.auth.requestOtp(phone, channel);
+    return this.auth.requestOtp(phone, channel, langOf(headers));
   }
 
   @Public()

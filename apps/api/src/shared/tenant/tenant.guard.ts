@@ -11,6 +11,7 @@ import { DbService } from '../db/db.service';
 import { businesses, memberships, moduleActivations, roles, subscriptions } from '../db/schema';
 import { AppError, proRequired } from '../http/app-error';
 import { newId } from '../ids';
+import { msg } from '../../shared/i18n/i18n';
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -106,17 +107,17 @@ export class TenantGuard implements CanActivate {
     const chosen = pinned ?? active(requested && UUID_RE.test(requested) ? requested : null);
 
     if (permission && !hasPermission(m.permissions, permission)) {
-      throw new AppError('INSUFFICIENT_PERMISSION', `Permission requise : ${permission}`, 403, { permission });
+      throw new AppError('INSUFFICIENT_PERMISSION', msg('Permission requise : {0}', [permission]), 403, { permission });
     }
     if (module && !modules.includes(module)) {
-      throw new AppError('MODULE_NOT_ENABLED', `Le module ${module} n'est pas activé`, 403, { module });
+      throw new AppError('MODULE_NOT_ENABLED', msg("Le module {0} n'est pas activé", [module]), 403, { module });
     }
 
     const pro = effectivePlan(
       m.plan ? { plan: m.plan, status: m.planStatus ?? 'active', currentPeriodEnd: m.periodEnd } : null,
     ).pro;
     if (proFeature && !pro) {
-      throw proRequired(proFeature, `${PRO_FEATURE_LABELS[proFeature]} : fonction XIM Pro`);
+      throw proRequired(proFeature, msg('{0} : fonction XIM Pro', [msg(PRO_FEATURE_LABELS[proFeature])]));
     }
 
     req.tenant = {

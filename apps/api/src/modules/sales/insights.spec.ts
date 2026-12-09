@@ -73,7 +73,7 @@ describe('analyses', () => {
     };
     const t = weeklyReportText(r);
     expect(t).toContain('*Awa Beauté — semaine du 9 nov. au 15 nov.*');
-    expect(t).toContain("Chiffre d'affaires : *318 500 F* (+12,5 % ↗)");
+    expect(t).toContain('Chiffre d’affaires : *318 500 F* (+12,5 % ↗)');
     expect(t).toContain('Meilleur jour : samedi (82 000 F)');
     expect(t).toContain('Heure de pointe : 18 h – 20 h (34 % des ventes)');
     expect(t).toContain('1. Beurre de karité 250 g — 18 vendus');
@@ -81,6 +81,14 @@ describe('analyses', () => {
     expect(t).toContain('Parfum Oud, Henné, Crème X… : pensez à une promo.');
     expect(t).toContain('• Huile de coco 500 ml : 8,3 %');
     expect(t).toContain('Vos clients vous doivent 27 500 F.');
+
+    const en = weeklyReportText(r, 'en');
+    expect(en).toContain('Revenue: *318,500 F*');
+    expect(en).toContain('42 sales');
+    expect(en).toContain('Best day: Saturday (82,000 F)');
+    expect(en).toContain('1. Beurre de karité 250 g — 18 sold');
+    expect(en).toContain('Your customers owe you 27,500 F.');
+    expect(en).toContain('_Sent from XIM_');
 
     const empty = weeklyReportText({
       ...r,

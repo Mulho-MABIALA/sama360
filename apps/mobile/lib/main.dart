@@ -70,6 +70,11 @@ final pushBootstrapProvider = Provider<void>((ref) {
     if ((next.value?.signedIn ?? false) && !SupportView.active) push.start();
     setCrashUser(next.value?.me?.id);
   }, fireImmediately: true);
+  // Nouvelle langue choisie : les notifications du téléphone suivent (la connexion l'envoie déjà via X-Lang).
+  ref.listen(languageProvider, (prev, lang) {
+    if (prev == lang || !(ref.read(authProvider).value?.signedIn ?? false) || SupportView.active) return;
+    ref.read(repoProvider).updateLocale(lang).catchError((_) {});
+  });
 });
 
 class SamaApp extends ConsumerWidget {

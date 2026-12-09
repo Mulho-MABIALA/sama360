@@ -12,6 +12,7 @@ import { PageQuery, parse } from '../../shared/http/zod';
 import { newId } from '../../shared/ids';
 import { CountryCode } from '../../shared/countries';
 import { normalizePhone } from '../../shared/phone';
+import { money, msg } from '../../shared/i18n/i18n';
 
 const ContactInput = z.object({
   type: z.enum(['customer', 'supplier', 'both']).default('customer'),
@@ -126,7 +127,12 @@ export class ContactsController {
       if (!current) throw AppError.notFound('Contact');
       const [contact] = await tx
         .update(contacts)
-        .set({ ...input, ...(phone !== undefined ? { phone } : {}), version: current.version + 1, updatedAt: new Date() })
+        .set({
+          ...input,
+          ...(phone !== undefined ? { phone } : {}),
+          version: current.version + 1,
+          updatedAt: new Date(),
+        })
         .where(eq(contacts.id, id))
         .returning();
       return contact;
@@ -146,7 +152,7 @@ export class ContactsController {
       if (balance > 0) {
         throw new AppError(
           'CUSTOMER_HAS_BALANCE',
-          `Ce client doit encore ${new Intl.NumberFormat('fr-FR').format(balance).replace(/\u202f|\u00a0/g, ' ')} F : soldez sa dette avant de le supprimer`,
+          msg('Ce client doit encore {0} : soldez sa dette avant de le supprimer', [money(balance)]),
           409,
           { balance },
         );

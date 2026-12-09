@@ -4,6 +4,7 @@ import type { BusinessCreated, MemberInvited, SaleVoided, ShopOrderPlaced, Stock
 import type { Tx } from '../../shared/db/db.service';
 import { OnDomainEvent } from '../../shared/events/on-domain-event.decorator';
 import { dayKey, francs, NotificationsService } from './notifications.service';
+import { money, msg } from '../../shared/i18n/i18n';
 
 /**
  * Transforme les événements métier en notifications dans l'app (cloche de l'accueil).
@@ -19,7 +20,7 @@ export class NotificationEventHandlers {
   async welcome(event: BusinessCreated, tx: Tx): Promise<void> {
     await this.notifications.push(tx, event.businessId, {
       kind: 'welcome',
-      title: `Bienvenue sur XIM, ${event.payload.name}`,
+      title: msg('Bienvenue sur XIM, {0}', [event.payload.name]),
       body: 'Ajoutez vos produits, puis faites votre première vente depuis la caisse.',
       link: '/stock',
       audience: 'sales:read',
@@ -40,11 +41,11 @@ export class NotificationEventHandlers {
     const out = p.onHand <= 0;
     await this.notifications.push(tx, event.businessId, {
       kind: out ? 'stock_out' : 'stock_low',
-      title: out ? `Rupture : ${p.name}` : `Stock bas : ${p.name}`,
+      title: out ? msg('Rupture : {0}', [p.name]) : msg('Stock bas : {0}', [p.name]),
       body:
         p.onHand <= 0
           ? 'Plus aucune unité en stock. Pensez à recommander.'
-          : `Il en reste ${p.onHand} (seuil d’alerte : ${p.threshold}).`,
+          : msg('Il en reste {0} (seuil d’alerte : {1}).', [p.onHand, p.threshold]),
       link: `/products/${p.productId}`,
       audience: 'inventory:read',
       dedupeKey: `${out ? 'stock_out' : 'stock_low'}:${p.productId}:${dayKey(new Date(event.occurredAt))}`,
@@ -57,8 +58,12 @@ export class NotificationEventHandlers {
     const p = event.payload;
     await this.notifications.push(tx, event.businessId, {
       kind: 'shop_order',
-      title: `Nouvelle commande ${p.number}`,
-      body: `${p.customerName} · ${francs(p.total)} · ${p.mode === 'delivery' ? 'à livrer' : 'retrait en boutique'}`,
+      title: msg('Nouvelle commande {0}', [p.number]),
+      body: msg('{0} · {1} · {2}', [
+        p.customerName,
+        money(p.total),
+        p.mode === 'delivery' ? msg('à livrer') : msg('retrait en boutique'),
+      ]),
       link: `/shop/orders/${p.orderId}`,
       audience: 'sales:read',
       dedupeKey: `shop_order:${p.orderId}`,
@@ -78,8 +83,10 @@ export class NotificationEventHandlers {
       : null;
     await this.notifications.push(tx, event.businessId, {
       kind: 'sale_voided',
-      title: `Vente ${p.number} annulée`,
-      body: who ? `Annulée par ${who}. La marchandise est revenue en stock.` : 'La marchandise est revenue en stock.',
+      title: msg('Vente {0} annulée', [p.number]),
+      body: who
+        ? msg('Annulée par {0}. La marchandise est revenue en stock.', [who])
+        : 'La marchandise est revenue en stock.',
       link: `/sales/${p.saleId}`,
       audience: 'sales:void',
       actorId: event.actorId ?? null,

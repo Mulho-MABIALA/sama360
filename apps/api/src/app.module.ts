@@ -28,6 +28,7 @@ import { EventsModule } from './shared/events/events.module';
 import { AllExceptionsFilter } from './shared/http/all-exceptions.filter';
 import { IdempotencyInterceptor } from './shared/http/idempotency.interceptor';
 import { TenantGuard } from './shared/tenant/tenant.guard';
+import { TranslateResponseInterceptor } from './shared/i18n/translate.interceptor';
 
 @Controller()
 class HealthController {
@@ -74,6 +75,7 @@ class HealthController {
     { provide: APP_FILTER, useClass: AllExceptionsFilter },
     // Après les gardes : l'utilisateur est connu
     { provide: APP_INTERCEPTOR, useClass: IdempotencyInterceptor },
+    { provide: APP_INTERCEPTOR, useClass: TranslateResponseInterceptor },
   ],
 })
 export class AppModule {}

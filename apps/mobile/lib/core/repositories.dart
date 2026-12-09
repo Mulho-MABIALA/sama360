@@ -454,6 +454,9 @@ class SamaRepository {
 
   Future<void> updateBrandColor(String? hex) => api.patch<void>('/v1/business', data: {'brandColor': hex});
 
+  /// Langue du compte : celle des notifications envoyées sur le téléphone.
+  Future<void> updateLocale(String lang) => api.patch<void>('/v1/me', data: {'locale': lang});
+
   Future<void> updateName(String fullName) => api.patch<void>('/v1/me', data: {'fullName': fullName});
 
   /// Nom et e-mail (e-mail vide = retiré).

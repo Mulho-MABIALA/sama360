@@ -7,6 +7,7 @@ import { CountryCode, tenantCountry } from '../../shared/countries';
 import { normalizePhone } from '../../shared/phone';
 import { ShopService } from '../shop/shop.service';
 import { canMoveDelivery, DELIVERY_LABELS, DeliveryStatus } from './delivery';
+import { msg } from '../../shared/i18n/i18n';
 
 type Row = Record<string, unknown>;
 const n = (v: unknown) => Number(v ?? 0);
@@ -244,7 +245,10 @@ export class DeliveryService {
     if (to !== from && !canMoveDelivery(from, to)) {
       throw new AppError(
         'DOCUMENT_LOCKED',
-        `Une livraison « ${DELIVERY_LABELS[from].toLowerCase()} » ne peut pas passer à « ${DELIVERY_LABELS[to].toLowerCase()} »`,
+        msg('Une livraison « {0} » ne peut pas passer à « {1} »', [
+          DELIVERY_LABELS[from].toLowerCase(),
+          DELIVERY_LABELS[to].toLowerCase(),
+        ]),
         409,
       );
     }

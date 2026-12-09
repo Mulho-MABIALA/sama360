@@ -98,6 +98,10 @@ L'app est en **français** et en **anglais**. La langue se choisit dès la conne
 l'écran) ou dans Profil → Langue ; elle est gardée sur le téléphone. Au premier lancement, l'app prend
 la langue du téléphone (anglais, sinon français). Le back office reste en français.
 
+Chaque appel à l'API envoie la langue (`X-Lang`, dans `core/api/api_client.dart`) : les messages
+d'erreur et la liste des notifications arrivent déjà traduits. Changer de langue met aussi à jour la
+langue du compte (`PATCH /v1/me {locale}`), utilisée pour les notifications push.
+
 **Écrire un texte affiché** : toujours en français, entouré de `tr()` ; les valeurs variables en `{0}`, `{1}`…
 
 ```dart

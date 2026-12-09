@@ -4,6 +4,7 @@ import 'dart:typed_data';
 import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:sama360/core/i18n.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:sama360/core/api/api_client.dart';
 import 'package:sama360/core/api/session_store.dart';
@@ -134,6 +135,23 @@ void main() {
       );
       await repo.postSale({'id': 's1'}, businessId: 'b-autre');
       expect(sentFor, 'b-autre');
+    });
+
+    test('chaque requête dit au serveur la langue de l’app (X-Lang)', () async {
+      final langs = <String?>[];
+      repo.api.dio.interceptors.add(
+        InterceptorsWrapper(
+          onRequest: (o, h) {
+            langs.add(o.headers['X-Lang'] as String?);
+            h.next(o);
+          },
+        ),
+      );
+      await repo.products();
+      setAppLang('en');
+      addTearDown(() => setAppLang('fr'));
+      await repo.products();
+      expect(langs, ['fr', 'en']);
     });
   });
 

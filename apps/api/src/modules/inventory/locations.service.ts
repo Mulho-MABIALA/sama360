@@ -6,6 +6,7 @@ import { AppError } from '../../shared/http/app-error';
 import { newId } from '../../shared/ids';
 import { PRO_FEATURE_LABELS } from '../../shared/plans';
 import { InventoryService } from './inventory.service';
+import { msg } from '../../shared/i18n/i18n';
 
 type Row = Record<string, unknown>;
 
@@ -68,7 +69,7 @@ export class LocationsService {
       if (count >= 1 && !t.pro) {
         throw new AppError(
           'PRO_REQUIRED',
-          `${PRO_FEATURE_LABELS.multi_shop} : fonction XIM Pro`,
+          msg('{0} : fonction XIM Pro', [PRO_FEATURE_LABELS.multi_shop]),
           HttpStatus.PAYMENT_REQUIRED,
           { feature: 'multi_shop' },
         );
@@ -116,7 +117,7 @@ export class LocationsService {
       if (Number(stock.n) > 0) {
         throw new AppError(
           'LOCATION_NOT_EMPTY',
-          `Il reste du stock dans ${w.name as string} : transférez-le d’abord vers un autre point de vente`,
+          msg('Il reste du stock dans {0} : transférez-le d’abord vers un autre point de vente', [w.name as string]),
           409,
           { products: Number(stock.n) },
         );
@@ -127,7 +128,11 @@ export class LocationsService {
         )
       ).rows[0] as Row;
       if (Number(cash.n) > 0) {
-        throw new AppError('LOCATION_NOT_EMPTY', `Une caisse est encore ouverte dans ${w.name as string}`, 409);
+        throw new AppError(
+          'LOCATION_NOT_EMPTY',
+          msg('Une caisse est encore ouverte dans {0}', [w.name as string]),
+          409,
+        );
       }
       await tx.execute(sql`UPDATE core.memberships SET warehouse_id = NULL WHERE warehouse_id = ${id}`);
       await tx.execute(sql`UPDATE inventory.warehouses SET archived_at = now() WHERE id = ${id}`);
@@ -162,7 +167,7 @@ export class LocationsService {
         if (l.quantity > available) {
           throw new AppError(
             'INSUFFICIENT_STOCK',
-            `${p.name} : ${available} disponible(s) à ${from.name as string}`,
+            msg('{0} : {1} disponible(s) à {2}', [p.name, available, from.name as string]),
             422,
             { productId: p.id, available },
           );
@@ -244,7 +249,7 @@ export class LocationsService {
     const r = await tx.execute(sql`
       SELECT 1 FROM inventory.warehouses
       WHERE archived_at IS NULL AND lower(name) = lower(${name}) AND id <> coalesce(${except ?? null}::uuid, gen_random_uuid())`);
-    if (r.rows.length) throw AppError.conflict(`Un point de vente s’appelle déjà « ${name} »`);
+    if (r.rows.length) throw AppError.conflict(msg('Un point de vente s’appelle déjà « {0} »', [name]));
   }
 
   private async findTransfer(tx: Tx, id: string) {

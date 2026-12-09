@@ -1,4 +1,4 @@
-import { Controller, Get, Query } from '@nestjs/common';
+import { Controller, Get, Headers, Query } from '@nestjs/common';
 import { sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { TenantContext } from '../../shared/auth/auth.types';
@@ -19,6 +19,7 @@ import {
   weekOf,
 } from './insights';
 import { changePct, DAY_MS, localEnd, localStart, toDay } from './reports';
+import { langOf } from '../../shared/i18n/i18n';
 
 type Row = Record<string, string | number | null>;
 const n = (v: unknown) => Number(v ?? 0);
@@ -62,8 +63,9 @@ export class InsightsController {
   @Get('weekly')
   @RequirePro('insights')
   @RequirePermission('reports:read')
-  weekly(@CurrentTenant() t: TenantContext, @Query() query: unknown) {
+  weekly(@CurrentTenant() t: TenantContext, @Query() query: unknown, @Headers() headers: Record<string, string>) {
     const { week } = parse(WeeklyQuery, query);
+    const lang = langOf(headers);
     const { from, to } = weekOf(week);
     const start = localStart(from, t.country);
     const end = localEnd(to, t.country);
@@ -119,7 +121,7 @@ export class InsightsController {
         lowMargin: margins.lowMargin.slice(0, 3).map((p) => ({ name: p.name, marginRate: p.marginRate })),
         customersOwe: n(owe.due),
       };
-      return { ...report, text: weeklyReportText(report) };
+      return { ...report, text: weeklyReportText(report, lang) };
     });
   }
 

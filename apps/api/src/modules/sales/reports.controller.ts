@@ -20,6 +20,7 @@ import {
   previousPeriod,
   spanDays,
 } from './reports';
+import { msg } from '../../shared/i18n/i18n';
 
 const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'format AAAA-MM-JJ');
 const Period = z.object({ from: day, to: day });
@@ -39,13 +40,15 @@ export class ReportsController {
     const { from, to } = parse(Period, query);
     if (to < from) throw new AppError('VALIDATION_FAILED', 'La date de fin précède la date de début', 422);
     if (spanDays(from, to) > MAX_REPORT_DAYS) {
-      throw new AppError('VALIDATION_FAILED', `Période trop longue (${MAX_REPORT_DAYS} jours maximum)`, 422);
+      throw new AppError('VALIDATION_FAILED', msg('Période trop longue ({0} jours maximum)', [MAX_REPORT_DAYS]), 422);
     }
     // Gratuit : les 30 derniers jours ; au-delà, c'est Pro
     if (!t.pro && from < freeHistoryStart()) {
       throw proRequired(
         'history',
-        `Version gratuite : rapports des ${FREE_LIMITS.historyDays} derniers jours. Passez à Pro pour tout votre historique`,
+        msg('Version gratuite : rapports des {0} derniers jours. Passez à Pro pour tout votre historique', [
+          FREE_LIMITS.historyDays,
+        ]),
         { days: FREE_LIMITS.historyDays },
       );
     }
