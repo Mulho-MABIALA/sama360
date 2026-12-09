@@ -26,18 +26,18 @@ String timeLabel(DateTime d) => DateFormat('HH:mm').format(d);
 
 /// « 1 h 30 », « 45 min ».
 String durationLabel(int minutes) {
-  if (minutes < 60) return '$minutes min';
+  if (minutes < 60) return tr('{0} min', [minutes]);
   final h = minutes ~/ 60;
   final m = minutes % 60;
-  return m == 0 ? '$h h' : '$h h ${m.toString().padLeft(2, '0')}';
+  return m == 0 ? tr('{0} h', [h]) : '$h h ${m.toString().padLeft(2, '0')}';
 }
 
 /// « Aujourd’hui », « Demain », sinon « Jeudi 19 novembre ».
 String dayTitle(DateTime d, DateTime today) {
   final diff = dayOnly(d).difference(dayOnly(today)).inDays;
-  if (diff == 0) return 'Aujourd’hui';
-  if (diff == 1) return 'Demain';
-  if (diff == -1) return 'Hier';
+  if (diff == 0) return tr('Aujourd’hui');
+  if (diff == 1) return tr('Demain');
+  if (diff == -1) return tr('Hier');
   final s = DateFormat('EEEE d MMMM', appLocale).format(d);
   return s[0].toUpperCase() + s.substring(1);
 }
@@ -46,12 +46,20 @@ String dayTitle(DateTime d, DateTime today) {
 String reminderMessage(Appointment a, String business, DateTime today) {
   final first = a.customerName.trim().split(' ').first;
   final when = switch (dayOnly(a.startsAt).difference(dayOnly(today)).inDays) {
-    0 => 'aujourd’hui',
-    1 => 'demain',
-    _ => 'le ${DateFormat('EEEE d MMMM', appLocale).format(a.startsAt)}',
+    0 => tr('aujourd’hui'),
+    1 => tr('demain'),
+    _ => tr('le {0}', [DateFormat('EEEE d MMMM', appLocale).format(a.startsAt)]),
   };
-  return 'Bonjour $first, petit rappel : votre rendez-vous (${a.serviceName}) chez $business est prévu '
-      '$when à ${DateFormat("H 'h' mm", appLocale).format(a.startsAt).replaceAll(' h 00', ' h')}. À bientôt !';
+  final time = appLang == 'fr'
+      ? DateFormat("H 'h' mm", appLocale).format(a.startsAt).replaceAll(' h 00', ' h')
+      : DateFormat.jm(appLocale).format(a.startsAt);
+  return tr('Bonjour {0}, petit rappel : votre rendez-vous ({1}) chez {2} est prévu {3} à {4}. À bientôt !', [
+    first,
+    a.serviceName,
+    business,
+    when,
+    time,
+  ]);
 }
 
 Color statusColor(AppointmentStatus s) => switch (s) {
@@ -82,13 +90,12 @@ class _BookingScreenState extends ConsumerState<BookingScreen> {
     final canBook = ref.can('sales:create');
     return AuroraScaffold(
       appBar: AppBar(
-        title: const Text('Réservations', style: TextStyle(fontWeight: FontWeight.w800)),
+        title: Text(tr('Réservations'), style: TextStyle(fontWeight: FontWeight.w800)),
         actions: [
-          if (_day != today)
-            TextButton(onPressed: () => setState(() => _day = today), child: const Text('Aujourd’hui')),
+          if (_day != today) TextButton(onPressed: () => setState(() => _day = today), child: Text(tr('Aujourd’hui'))),
           if (ref.can('business:update'))
             IconButton(
-              tooltip: 'Réservation en ligne',
+              tooltip: tr('Réservation en ligne'),
               onPressed: () => context.push('/booking/settings'),
               icon: const Icon(Icons.public_rounded),
             ),
@@ -99,7 +106,7 @@ class _BookingScreenState extends ConsumerState<BookingScreen> {
               key: const Key('new_appointment'),
               onPressed: () => context.push('/booking/new?day=${_key(_day)}'),
               icon: const Icon(Icons.add_rounded),
-              label: const Text('Rendez-vous'),
+              label: Text(tr('Rendez-vous')),
             )
           : null,
       body: RefreshIndicator(
@@ -137,10 +144,10 @@ class _BookingScreenState extends ConsumerState<BookingScreen> {
                       children: [
                         Icon(Icons.event_available_rounded, size: 38, color: _blue),
                         const SizedBox(height: 8),
-                        const Text('Aucun rendez-vous', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
+                        Text(tr('Aucun rendez-vous'), style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
                         const SizedBox(height: 4),
                         Text(
-                          'Notez les rendez-vous de vos clients : rappel WhatsApp, encaissement en un geste.',
+                          tr('Notez les rendez-vous de vos clients : rappel WhatsApp, encaissement en un geste.'),
                           textAlign: TextAlign.center,
                           style: TextStyle(color: AppColors.muted),
                         ),
@@ -157,7 +164,7 @@ class _BookingScreenState extends ConsumerState<BookingScreen> {
                       Padding(
                         padding: const EdgeInsets.only(bottom: 10),
                         child: Text(
-                          '${active.length} à venir · ${moneyShort(expected)} attendus',
+                          tr('{0} à venir · {1} attendus', [active.length, moneyShort(expected)]),
                           style: TextStyle(color: AppColors.muted, fontWeight: FontWeight.w600),
                         ),
                       ),
@@ -202,7 +209,7 @@ class _BookingScreenState extends ConsumerState<BookingScreen> {
       }
     }
     if (!mounted) return;
-    if (a.serviceId == null) showInfo(context, 'Ajoutez « ${a.serviceName} » au panier');
+    if (a.serviceId == null) showInfo(context, tr('Ajoutez « {0} » au panier', [a.serviceName]));
     context.go('/pos');
   }
 
@@ -212,7 +219,7 @@ class _BookingScreenState extends ConsumerState<BookingScreen> {
     final ok = await ref
         .read(receiptActionsProvider)
         .openWhatsApp(whatsAppUri(reminderMessage(a, business, DateTime.now()), phone: a.customerPhone));
-    if (!ok && mounted) showInfo(context, 'Impossible d’ouvrir WhatsApp');
+    if (!ok && mounted) showInfo(context, tr('Impossible d’ouvrir WhatsApp'));
   }
 
   Future<void> _actions(Appointment a) async {
@@ -246,40 +253,40 @@ class _BookingScreenState extends ConsumerState<BookingScreen> {
             if ((a.customerPhone ?? '').isNotEmpty)
               ListTile(
                 leading: Icon(Icons.chat_rounded, color: AppColors.whatsapp),
-                title: const Text('Rappel WhatsApp'),
+                title: Text(tr('Rappel WhatsApp')),
                 onTap: () => Navigator.pop(ctx, 'remind'),
               ),
             if (canBook && a.status == AppointmentStatus.booked) ...[
               ListTile(
                 leading: Icon(Icons.point_of_sale_rounded, color: AppColors.green),
-                title: const Text('Client venu : encaisser'),
+                title: Text(tr('Client venu : encaisser')),
                 onTap: () => Navigator.pop(ctx, 'checkout'),
               ),
               ListTile(
                 leading: Icon(Icons.check_circle_rounded, color: AppColors.green),
-                title: const Text('Client venu'),
-                subtitle: const Text('Déjà encaissé ou gratuit'),
+                title: Text(tr('Client venu')),
+                subtitle: Text(tr('Déjà encaissé ou gratuit')),
                 onTap: () => Navigator.pop(ctx, 'done'),
               ),
               ListTile(
                 leading: const Icon(Icons.edit_calendar_rounded),
-                title: const Text('Déplacer ou modifier'),
+                title: Text(tr('Déplacer ou modifier')),
                 onTap: () => Navigator.pop(ctx, 'edit'),
               ),
               ListTile(
                 leading: Icon(Icons.person_off_rounded, color: AppColors.warn),
-                title: const Text('Client absent'),
+                title: Text(tr('Client absent')),
                 onTap: () => Navigator.pop(ctx, 'no_show'),
               ),
               ListTile(
                 leading: Icon(Icons.event_busy_rounded, color: AppColors.danger),
-                title: const Text('Annuler le rendez-vous'),
+                title: Text(tr('Annuler le rendez-vous')),
                 onTap: () => Navigator.pop(ctx, 'cancel'),
               ),
             ] else if (canBook)
               ListTile(
                 leading: const Icon(Icons.undo_rounded),
-                title: const Text('Remettre en « Prévu »'),
+                title: Text(tr('Remettre en « Prévu »')),
                 onTap: () => Navigator.pop(ctx, 'rebook'),
               ),
             const SizedBox(height: 8),
@@ -294,13 +301,13 @@ class _BookingScreenState extends ConsumerState<BookingScreen> {
       case 'checkout':
         await _checkout(a);
       case 'done':
-        await _set(a, AppointmentStatus.done, 'Rendez-vous terminé');
+        await _set(a, AppointmentStatus.done, tr('Rendez-vous terminé'));
       case 'no_show':
-        await _set(a, AppointmentStatus.noShow, 'Client noté absent');
+        await _set(a, AppointmentStatus.noShow, tr('Client noté absent'));
       case 'cancel':
-        await _set(a, AppointmentStatus.cancelled, 'Rendez-vous annulé');
+        await _set(a, AppointmentStatus.cancelled, tr('Rendez-vous annulé'));
       case 'rebook':
-        await _set(a, AppointmentStatus.booked, 'Rendez-vous remis en « Prévu »');
+        await _set(a, AppointmentStatus.booked, tr('Rendez-vous remis en « Prévu »'));
       case 'edit':
         await context.push('/booking/edit', extra: a);
     }
@@ -334,7 +341,7 @@ class _WeekStrip extends StatelessWidget {
           Row(
             children: [
               IconButton(
-                tooltip: 'Semaine précédente',
+                tooltip: tr('Semaine précédente'),
                 onPressed: () => onShift(-1),
                 icon: const Icon(Icons.chevron_left_rounded),
               ),
@@ -346,7 +353,7 @@ class _WeekStrip extends StatelessWidget {
                 ),
               ),
               IconButton(
-                tooltip: 'Semaine suivante',
+                tooltip: tr('Semaine suivante'),
                 onPressed: () => onShift(1),
                 icon: const Icon(Icons.chevron_right_rounded),
               ),
@@ -470,7 +477,7 @@ class _AppointmentTile extends StatelessWidget {
                       ),
                       if (a.online)
                         Text(
-                          'Réservé en ligne',
+                          tr('Réservé en ligne'),
                           style: TextStyle(color: _blue, fontSize: 11.5, fontWeight: FontWeight.w800),
                         ),
                       Text(
@@ -486,7 +493,7 @@ class _AppointmentTile extends StatelessWidget {
                             const SizedBox(width: 4),
                             Flexible(
                               child: Text(
-                                'Même heure qu’un autre rendez-vous',
+                                tr('Même heure qu’un autre rendez-vous'),
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                                 style: TextStyle(color: AppColors.warnText, fontSize: 12, fontWeight: FontWeight.w600),
@@ -595,9 +602,9 @@ class _AppointmentEditorScreenState extends ConsumerState<AppointmentEditorScree
   }
 
   Future<void> _save() async {
-    if (_customer == null && _name.text.trim().isEmpty) return showInfo(context, 'Indiquez le client');
-    if (_product == null && _service.text.trim().isEmpty) return showInfo(context, 'Indiquez la prestation');
-    if (_time == null) return showInfo(context, 'Choisissez l’heure');
+    if (_customer == null && _name.text.trim().isEmpty) return showInfo(context, tr('Indiquez le client'));
+    if (_product == null && _service.text.trim().isEmpty) return showInfo(context, tr('Indiquez la prestation'));
+    if (_time == null) return showInfo(context, tr('Choisissez l’heure'));
     final starts = DateTime(_date.year, _date.month, _date.day, _time!.hour, _time!.minute);
     final price = int.tryParse(_price.text.replaceAll(RegExp(r'\D'), ''));
     final d = AppointmentDraft(
@@ -631,7 +638,7 @@ class _AppointmentEditorScreenState extends ConsumerState<AppointmentEditorScree
       }
       ref.invalidate(appointmentsProvider);
       if (!mounted) return;
-      showInfo(context, _isNew ? 'Rendez-vous noté' : 'Rendez-vous modifié');
+      showInfo(context, _isNew ? tr('Rendez-vous noté') : tr('Rendez-vous modifié'));
       context.pop();
     } catch (e) {
       if (mounted) {
@@ -646,12 +653,15 @@ class _AppointmentEditorScreenState extends ConsumerState<AppointmentEditorScree
     final services = (ref.watch(productsProvider).value ?? const <Product>[]).where((p) => p.isService).toList();
     return AuroraScaffold(
       appBar: AppBar(
-        title: Text(_isNew ? 'Nouveau rendez-vous' : 'Modifier', style: const TextStyle(fontWeight: FontWeight.w800)),
+        title: Text(
+          _isNew ? tr('Nouveau rendez-vous') : tr('Modifier'),
+          style: const TextStyle(fontWeight: FontWeight.w800),
+        ),
       ),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 0, 16, 32),
         children: [
-          const _Label('Client'),
+          _Label(tr('Client')),
           if (_customer != null)
             Glass(
               radius: 18,
@@ -671,7 +681,7 @@ class _AppointmentEditorScreenState extends ConsumerState<AppointmentEditorScree
                     ),
                   ),
                   IconButton(
-                    tooltip: 'Changer de client',
+                    tooltip: tr('Changer de client'),
                     onPressed: () => setState(() => _customer = null),
                     icon: const Icon(Icons.close_rounded),
                   ),
@@ -683,26 +693,26 @@ class _AppointmentEditorScreenState extends ConsumerState<AppointmentEditorScree
               key: const Key('appt_name'),
               controller: _name,
               textCapitalization: TextCapitalization.words,
-              decoration: const InputDecoration(labelText: 'Nom du client'),
+              decoration: InputDecoration(labelText: tr('Nom du client')),
             ),
             const SizedBox(height: 10),
             TextField(
               key: const Key('appt_phone'),
               controller: _phone,
               keyboardType: TextInputType.phone,
-              decoration: const InputDecoration(labelText: 'Téléphone (pour le rappel WhatsApp)'),
+              decoration: InputDecoration(labelText: tr('Téléphone (pour le rappel WhatsApp)')),
             ),
             Align(
               alignment: Alignment.centerLeft,
               child: TextButton.icon(
                 onPressed: _pickCustomer,
                 icon: const Icon(Icons.person_search_rounded),
-                label: const Text('Choisir dans mes clients'),
+                label: Text(tr('Choisir dans mes clients')),
               ),
             ),
           ],
           const SizedBox(height: 10),
-          const _Label('Prestation'),
+          _Label(tr('Prestation')),
           if (services.isNotEmpty) ...[
             Wrap(
               spacing: 8,
@@ -733,7 +743,7 @@ class _AppointmentEditorScreenState extends ConsumerState<AppointmentEditorScree
                   onChanged: (_) {
                     if (_product != null) setState(() => _product = null);
                   },
-                  decoration: const InputDecoration(labelText: 'Prestation', hintText: 'Ex. Tresses, retouche…'),
+                  decoration: InputDecoration(labelText: tr('Prestation'), hintText: tr('Ex. Tresses, retouche…')),
                 ),
               ),
               const SizedBox(width: 10),
@@ -743,13 +753,13 @@ class _AppointmentEditorScreenState extends ConsumerState<AppointmentEditorScree
                   key: const Key('appt_price'),
                   controller: _price,
                   keyboardType: TextInputType.number,
-                  decoration: const InputDecoration(labelText: 'Prix (F)'),
+                  decoration: InputDecoration(labelText: tr('Prix (F)')),
                 ),
               ),
             ],
           ),
           const SizedBox(height: 16),
-          const _Label('Quand ?'),
+          _Label(tr('Quand ?')),
           Row(
             children: [
               Expanded(
@@ -783,7 +793,7 @@ class _AppointmentEditorScreenState extends ConsumerState<AppointmentEditorScree
                       const Icon(Icons.schedule_rounded, color: _blue),
                       const SizedBox(width: 8),
                       Text(
-                        _time == null ? 'Heure' : _time!.format(context),
+                        _time == null ? tr('Heure') : _time!.format(context),
                         style: TextStyle(
                           fontWeight: FontWeight.w700,
                           color: _time == null ? AppColors.muted : AppColors.ink,
@@ -810,14 +820,14 @@ class _AppointmentEditorScreenState extends ConsumerState<AppointmentEditorScree
             minLines: 1,
             maxLines: 3,
             textCapitalization: TextCapitalization.sentences,
-            decoration: const InputDecoration(labelText: 'Note (facultatif)', hintText: 'Ex. mèches fournies'),
+            decoration: InputDecoration(labelText: tr('Note (facultatif)'), hintText: tr('Ex. mèches fournies')),
           ),
           const SizedBox(height: 22),
           SizedBox(
             height: 52,
             child: BusyButton(
               icon: Icons.check_rounded,
-              label: _isNew ? 'Noter le rendez-vous' : 'Enregistrer',
+              label: _isNew ? tr('Noter le rendez-vous') : tr('Enregistrer'),
               busy: _busy,
               onPressed: _save,
             ),
@@ -850,15 +860,15 @@ const _dayNames = ['Lun', 'Mar', 'Mer', 'Jeu', 'Ven', 'Sam', 'Dim'];
 String hourText(String hhmm) {
   final p = hhmm.split(':');
   final h = int.parse(p[0]);
-  return p[1] == '00' ? '$h h' : '$h h ${p[1]}';
+  return p[1] == '00' ? tr('{0} h', [h]) : tr('{0} h {1}', [h, p[1]]);
 }
 
 /// « 1 h avant », « la veille »…
 String noticeLabel(int minutes) => switch (minutes) {
-  0 => 'Sans délai',
-  < 60 => '$minutes min avant',
-  1440 => 'La veille',
-  _ => '${minutes ~/ 60} h avant',
+  0 => tr('Sans délai'),
+  < 60 => tr('{0} min avant', [minutes]),
+  1440 => tr('La veille'),
+  _ => tr('{0} h avant', [minutes ~/ 60]),
 };
 
 class BookingSettingsScreen extends ConsumerStatefulWidget {
@@ -887,9 +897,9 @@ class _BookingSettingsScreenState extends ConsumerState<BookingSettingsScreen> {
   Future<void> _save() async {
     final s = _s!;
     if (s.closeTime.compareTo(s.openTime) <= 0) {
-      return showInfo(context, 'L’heure de fermeture doit suivre l’ouverture');
+      return showInfo(context, tr('L’heure de fermeture doit suivre l’ouverture'));
     }
-    if (s.openDays.isEmpty) return showInfo(context, 'Choisissez au moins un jour');
+    if (s.openDays.isEmpty) return showInfo(context, tr('Choisissez au moins un jour'));
     setState(() => _busy = true);
     try {
       final saved = await ref.read(repoProvider).saveBookingSettings(s);
@@ -899,7 +909,7 @@ class _BookingSettingsScreenState extends ConsumerState<BookingSettingsScreen> {
         _s = saved;
         _busy = false;
       });
-      showInfo(context, saved.onlineEnabled ? 'Réservation en ligne ouverte' : 'Réglages enregistrés');
+      showInfo(context, saved.onlineEnabled ? tr('Réservation en ligne ouverte') : tr('Réglages enregistrés'));
     } catch (e) {
       if (mounted) {
         setState(() => _busy = false);
@@ -912,8 +922,8 @@ class _BookingSettingsScreenState extends ConsumerState<BookingSettingsScreen> {
     final business = (await ref.read(currentBusinessProvider.future)).name;
     final ok = await ref
         .read(receiptActionsProvider)
-        .openWhatsApp(whatsAppUri('Prenez rendez-vous chez $business directement en ligne : $url'));
-    if (!ok && mounted) showInfo(context, 'Impossible d’ouvrir WhatsApp');
+        .openWhatsApp(whatsAppUri(tr('Prenez rendez-vous chez {0} directement en ligne : {1}', [business, url])));
+    if (!ok && mounted) showInfo(context, tr('Impossible d’ouvrir WhatsApp'));
   }
 
   @override
@@ -923,7 +933,7 @@ class _BookingSettingsScreenState extends ConsumerState<BookingSettingsScreen> {
     final services = (ref.watch(productsProvider).value ?? const <Product>[]).where((p) => p.isService).length;
     return AuroraScaffold(
       appBar: AppBar(
-        title: const Text('Réservation en ligne', style: TextStyle(fontWeight: FontWeight.w800)),
+        title: Text(tr('Réservation en ligne'), style: TextStyle(fontWeight: FontWeight.w800)),
       ),
       body: _s == null
           ? AsyncView<BookingSettings>(
@@ -948,12 +958,14 @@ class _BookingSettingsScreenState extends ConsumerState<BookingSettingsScreen> {
                         contentPadding: EdgeInsets.zero,
                         value: s.onlineEnabled,
                         onChanged: (v) => setState(() => _s = _s!.copyWith(onlineEnabled: v)),
-                        title: const Text(
-                          'Les clients réservent en ligne',
+                        title: Text(
+                          tr('Les clients réservent en ligne'),
                           style: TextStyle(fontWeight: FontWeight.w800),
                         ),
                         subtitle: Text(
-                          'Ils choisissent la prestation et un créneau libre ; le rendez-vous arrive dans votre agenda.',
+                          tr(
+                            'Ils choisissent la prestation et un créneau libre ; le rendez-vous arrive dans votre agenda.',
+                          ),
                           style: TextStyle(color: AppColors.muted, fontSize: 12.5),
                         ),
                       ),
@@ -966,8 +978,10 @@ class _BookingSettingsScreenState extends ConsumerState<BookingSettingsScreen> {
                         child: Padding(
                           padding: const EdgeInsets.all(12),
                           child: Text(
-                            'Ajoutez d’abord vos prestations dans le catalogue (type « Service », avec leur durée) : '
-                            'ce sont elles que vos clients pourront réserver.',
+                            tr(
+                              'Ajoutez d’abord vos prestations dans le catalogue (type « Service », avec leur durée) : '
+                              'ce sont elles que vos clients pourront réserver.',
+                            ),
                             key: const Key('booking_no_services'),
                             style: TextStyle(color: AppColors.warnText, fontWeight: FontWeight.w600, fontSize: 13),
                           ),
@@ -982,7 +996,10 @@ class _BookingSettingsScreenState extends ConsumerState<BookingSettingsScreen> {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Text('Votre lien de réservation', style: TextStyle(color: AppColors.muted, fontSize: 12.5)),
+                            Text(
+                              tr('Votre lien de réservation'),
+                              style: TextStyle(color: AppColors.muted, fontSize: 12.5),
+                            ),
                             const SizedBox(height: 4),
                             SelectableText(
                               url,
@@ -996,10 +1013,10 @@ class _BookingSettingsScreenState extends ConsumerState<BookingSettingsScreen> {
                                   child: OutlinedButton.icon(
                                     onPressed: () async {
                                       await Clipboard.setData(ClipboardData(text: url));
-                                      if (context.mounted) showInfo(context, 'Lien copié');
+                                      if (context.mounted) showInfo(context, tr('Lien copié'));
                                     },
                                     icon: const Icon(Icons.copy_rounded, size: 18),
-                                    label: const Text('Copier'),
+                                    label: Text(tr('Copier')),
                                   ),
                                 ),
                                 const SizedBox(width: 8),
@@ -1011,7 +1028,7 @@ class _BookingSettingsScreenState extends ConsumerState<BookingSettingsScreen> {
                                     ),
                                     onPressed: () => _share(url),
                                     icon: const Icon(Icons.chat_rounded, size: 18),
-                                    label: const Text('WhatsApp'),
+                                    label: Text(tr('WhatsApp')),
                                   ),
                                 ),
                               ],
@@ -1021,14 +1038,14 @@ class _BookingSettingsScreenState extends ConsumerState<BookingSettingsScreen> {
                       ),
                     ],
                     const SizedBox(height: 18),
-                    const _Label('Jours d’ouverture'),
+                    _Label(tr('Jours d’ouverture')),
                     Wrap(
                       spacing: 6,
                       runSpacing: 6,
                       children: [
                         for (var d = 1; d <= 7; d++)
                           Pill(
-                            label: _dayNames[d - 1],
+                            label: tr(_dayNames[d - 1]),
                             selected: s.openDays.contains(d),
                             onTap: () => setState(
                               () => _s = _s!.copyWith(
@@ -1041,7 +1058,7 @@ class _BookingSettingsScreenState extends ConsumerState<BookingSettingsScreen> {
                       ],
                     ),
                     const SizedBox(height: 16),
-                    const _Label('Horaires'),
+                    _Label(tr('Horaires')),
                     Row(
                       children: [
                         for (final open in [true, false]) ...[
@@ -1054,7 +1071,7 @@ class _BookingSettingsScreenState extends ConsumerState<BookingSettingsScreen> {
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
                                   Text(
-                                    open ? 'Ouverture' : 'Fermeture',
+                                    open ? tr('Ouverture') : tr('Fermeture'),
                                     style: TextStyle(color: AppColors.muted, fontSize: 12),
                                   ),
                                   Text(
@@ -1070,7 +1087,7 @@ class _BookingSettingsScreenState extends ConsumerState<BookingSettingsScreen> {
                       ],
                     ),
                     const SizedBox(height: 16),
-                    const _Label('Créneaux proposés toutes les'),
+                    _Label(tr('Créneaux proposés toutes les')),
                     Wrap(
                       spacing: 6,
                       children: [
@@ -1083,7 +1100,7 @@ class _BookingSettingsScreenState extends ConsumerState<BookingSettingsScreen> {
                       ],
                     ),
                     const SizedBox(height: 16),
-                    const _Label('Clients reçus en même temps'),
+                    _Label(tr('Clients reçus en même temps')),
                     Glass(
                       radius: 16,
                       padding: const EdgeInsets.fromLTRB(14, 4, 4, 4),
@@ -1092,14 +1109,14 @@ class _BookingSettingsScreenState extends ConsumerState<BookingSettingsScreen> {
                           Expanded(
                             child: Text(
                               s.capacity == 1
-                                  ? '1 à la fois'
-                                  : '${s.capacity} à la fois (ex. ${s.capacity} coiffeuses)',
+                                  ? tr('1 à la fois')
+                                  : tr('{0} à la fois (ex. {1} coiffeuses)', [s.capacity, s.capacity]),
                               style: const TextStyle(fontWeight: FontWeight.w700),
                             ),
                           ),
                           IconButton(
                             key: const Key('capacity_minus'),
-                            tooltip: 'Un client de moins en même temps',
+                            tooltip: tr('Un client de moins en même temps'),
                             onPressed: s.capacity > 1
                                 ? () => setState(() => _s = _s!.copyWith(capacity: _s!.capacity - 1))
                                 : null,
@@ -1112,7 +1129,7 @@ class _BookingSettingsScreenState extends ConsumerState<BookingSettingsScreen> {
                           ),
                           IconButton(
                             key: const Key('capacity_plus'),
-                            tooltip: 'Un client de plus en même temps',
+                            tooltip: tr('Un client de plus en même temps'),
                             onPressed: s.capacity < 20
                                 ? () => setState(() => _s = _s!.copyWith(capacity: _s!.capacity + 1))
                                 : null,
@@ -1122,7 +1139,7 @@ class _BookingSettingsScreenState extends ConsumerState<BookingSettingsScreen> {
                       ),
                     ),
                     const SizedBox(height: 16),
-                    const _Label('Réserver au plus tard'),
+                    _Label(tr('Réserver au plus tard')),
                     Wrap(
                       spacing: 6,
                       runSpacing: 6,
@@ -1136,13 +1153,13 @@ class _BookingSettingsScreenState extends ConsumerState<BookingSettingsScreen> {
                       ],
                     ),
                     const SizedBox(height: 16),
-                    const _Label('Jusqu’à combien de jours à l’avance'),
+                    _Label(tr('Jusqu’à combien de jours à l’avance')),
                     Wrap(
                       spacing: 6,
                       children: [
                         for (final d in const [7, 14, 30, 60])
                           Pill(
-                            label: '$d jours',
+                            label: tr('{0} jours', [d]),
                             selected: s.maxDaysAhead == d,
                             onTap: () => setState(() => _s = _s!.copyWith(maxDaysAhead: d)),
                           ),
@@ -1151,7 +1168,12 @@ class _BookingSettingsScreenState extends ConsumerState<BookingSettingsScreen> {
                     const SizedBox(height: 22),
                     SizedBox(
                       height: 52,
-                      child: BusyButton(icon: Icons.check_rounded, label: 'Enregistrer', busy: _busy, onPressed: _save),
+                      child: BusyButton(
+                        icon: Icons.check_rounded,
+                        label: tr('Enregistrer'),
+                        busy: _busy,
+                        onPressed: _save,
+                      ),
                     ),
                   ],
                 );

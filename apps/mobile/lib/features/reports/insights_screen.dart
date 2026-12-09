@@ -11,6 +11,7 @@ import '../../core/providers.dart';
 import '../../core/theme.dart';
 import '../../core/widgets.dart';
 import '../sales/receipt_screen.dart' show receiptActionsProvider, whatsAppUri;
+import '../../core/i18n.dart';
 
 const weekdayNames = ['lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi', 'dimanche'];
 const _weekdayLetters = ['L', 'M', 'M', 'J', 'V', 'S', 'D'];
@@ -22,14 +23,19 @@ String percent(double v) => '${v.toStringAsFixed(v.truncateToDouble() == v ? 0 :
 /// Phrase d'en-tête des heures de pointe.
 String peakSentence(Insights i) {
   final p = i.peak;
-  if (p == null) return 'Pas encore de ventes sur la période.';
-  final day = i.bestWeekday == null ? '' : ' Le ${weekdayNames[i.bestWeekday! - 1]} est votre meilleur jour.';
-  return 'Vos clients viennent surtout de ${p.from}\u00a0h à ${p.to}\u00a0h (${p.share}\u00a0% des ventes).$day';
+  if (p == null) return tr('Pas encore de ventes sur la période.');
+  final day = i.bestWeekday == null ? '' : tr(' Le {0} est votre meilleur jour.', [weekdayNames[i.bestWeekday! - 1]]);
+  return tr('Vos clients viennent surtout de {0}\u00a0h à {1}\u00a0h ({2}\u00a0% des ventes).{3}', [
+    p.from,
+    p.to,
+    p.share,
+    day,
+  ]);
 }
 
 /// « Jamais vendu » / « Dernière vente il y a 45 j ».
 String dormantWhen(DormantProduct d) =>
-    d.daysSinceSale == null ? 'Jamais vendu' : 'Dernière vente il y a ${d.daysSinceSale} j';
+    d.daysSinceSale == null ? tr('Jamais vendu') : tr('Dernière vente il y a {0} j', [d.daysSinceSale]);
 
 String _qty(double q) => q == q.roundToDouble() ? q.round().toString() : q.toStringAsFixed(1).replaceAll('.', ',');
 
@@ -57,7 +63,7 @@ class _InsightsScreenState extends ConsumerState<InsightsScreen> {
     final insights = ref.watch(insightsProvider(_days));
     return AuroraScaffold(
       appBar: AppBar(
-        title: const Text('Analyses', style: TextStyle(fontWeight: FontWeight.w800)),
+        title: Text(tr('Analyses'), style: TextStyle(fontWeight: FontWeight.w800)),
       ),
       body: RefreshIndicator(
         onRefresh: () async {
@@ -74,7 +80,11 @@ class _InsightsScreenState extends ConsumerState<InsightsScreen> {
                 for (final d in insightRanges)
                   Padding(
                     padding: const EdgeInsets.only(right: 8),
-                    child: Pill(label: '$d jours', selected: _days == d, onTap: () => setState(() => _days = d)),
+                    child: Pill(
+                      label: tr('{0} jours', [d]),
+                      selected: _days == d,
+                      onTap: () => setState(() => _days = d),
+                    ),
                   ),
               ],
             ),
@@ -123,8 +133,8 @@ class _WeeklyCard extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Text('Rapport de la semaine', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15)),
-              Text('Le résumé à envoyer sur WhatsApp', style: TextStyle(color: AppColors.muted, fontSize: 12.5)),
+              Text(tr('Rapport de la semaine'), style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15)),
+              Text(tr('Le résumé à envoyer sur WhatsApp'), style: TextStyle(color: AppColors.muted, fontSize: 12.5)),
             ],
           ),
         ),
@@ -191,7 +201,7 @@ class _PeakCard extends StatelessWidget {
     return _Section(
       icon: Icons.schedule_rounded,
       color: const Color(0xFF2F6FDB),
-      title: 'Heures de pointe',
+      title: tr('Heures de pointe'),
       subtitle: peakSentence(i),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -201,12 +211,14 @@ class _PeakCard extends StatelessWidget {
             values: [for (final h in hours) h.salesCount.toDouble()],
             labels: [for (final h in hours) h.key % 3 == 0 ? '${h.key}h' : ''],
             highlight: [for (final h in hours) p != null && h.key >= p.from && h.key < p.to],
-            semantics: [for (final h in hours) '${h.key} heures : ${h.salesCount} vente(s)'],
+            semantics: [
+              for (final h in hours) tr('{0} heures : {1} vente(s)', [h.key, h.salesCount]),
+            ],
             height: 92,
           ),
           const SizedBox(height: 14),
           Text(
-            'Par jour',
+            tr('Par jour'),
             style: TextStyle(color: AppColors.muted, fontWeight: FontWeight.w700, fontSize: 12.5),
           ),
           const SizedBox(height: 6),
@@ -220,7 +232,7 @@ class _PeakCard extends StatelessWidget {
           ),
           if (p != null) ...[
             const SizedBox(height: 12),
-            _Tip(text: 'Soyez au complet et bien approvisionné entre ${p.label} : c’est là que tout se joue.'),
+            _Tip(text: tr('Soyez au complet et bien approvisionné entre {0} : c’est là que tout se joue.', [p.label])),
           ],
         ],
       ),
@@ -325,28 +337,28 @@ class _MarginCard extends ConsumerWidget {
     return _Section(
       icon: Icons.trending_up_rounded,
       color: AppColors.green,
-      title: 'Marge par produit',
+      title: tr('Marge par produit'),
       subtitle: rate == null
-          ? 'Les marges apparaîtront avec vos premières ventes de produits dont le prix d’achat est connu.'
-          : 'Sur ${i.days} jours, vous gardez ${percent(rate)} de ce que vous vendez.',
+          ? tr('Les marges apparaîtront avec vos premières ventes de produits dont le prix d’achat est connu.')
+          : tr('Sur {0} jours, vous gardez {1} de ce que vous vendez.', [i.days, percent(rate)]),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           if (i.lowMargin.isNotEmpty) ...[
             Text(
-              'Marge faible (moins de ${i.lowMarginThreshold} %)',
+              tr('Marge faible (moins de {0} %)', [i.lowMarginThreshold]),
               style: TextStyle(color: AppColors.danger, fontWeight: FontWeight.w800, fontSize: 13),
             ),
             const SizedBox(height: 6),
             for (final p in i.lowMargin.take(5))
               _MarginRow(product: p, threshold: i.lowMarginThreshold, hidden: hidden),
             const SizedBox(height: 4),
-            const _Tip(text: 'Revoyez le prix de vente ou négociez le prix d’achat de ces produits.'),
+            _Tip(text: tr('Revoyez le prix de vente ou négociez le prix d’achat de ces produits.')),
             const SizedBox(height: 14),
           ],
           if (best.isNotEmpty) ...[
             Text(
-              'Ce qui vous rapporte le plus',
+              tr('Ce qui vous rapporte le plus'),
               style: TextStyle(color: AppColors.muted, fontWeight: FontWeight.w700, fontSize: 12.5),
             ),
             const SizedBox(height: 6),
@@ -356,8 +368,8 @@ class _MarginCard extends ConsumerWidget {
             const SizedBox(height: 10),
             Text(
               i.unknownCostCount == 1
-                  ? '1 article vendu sans prix d’achat : sa marge n’est pas comptée.'
-                  : '${i.unknownCostCount} articles vendus sans prix d’achat : leur marge n’est pas comptée.',
+                  ? tr('1 article vendu sans prix d’achat : sa marge n’est pas comptée.')
+                  : tr('{0} articles vendus sans prix d’achat : leur marge n’est pas comptée.', [i.unknownCostCount]),
               key: const Key('unknown_cost_hint'),
               style: TextStyle(color: AppColors.muted, fontSize: 12),
             ),
@@ -396,7 +408,7 @@ class _MarginRow extends StatelessWidget {
                     style: const TextStyle(fontWeight: FontWeight.w700),
                   ),
                   Text(
-                    '${_qty(p.quantity)} vendu(s) · bénéfice ${maskMoney(hidden, moneyShort(p.profit))}',
+                    tr('{0} vendu(s) · bénéfice {1}', [_qty(p.quantity), maskMoney(hidden, moneyShort(p.profit))]),
                     style: TextStyle(color: AppColors.muted, fontSize: 12),
                   ),
                 ],
@@ -431,11 +443,15 @@ class _DormantCard extends ConsumerWidget {
     return _Section(
       icon: Icons.bedtime_rounded,
       color: const Color(0xFF7A5AF8),
-      title: 'Produits qui ne se vendent plus',
+      title: tr('Produits qui ne se vendent plus'),
       subtitle: i.dormantCount == 0
-          ? 'Tous vos produits en stock se sont vendus ces ${i.days} derniers jours. Bravo !'
-          : '${i.dormantCount} produit${i.dormantCount > 1 ? 's' : ''} sans vente depuis ${i.days} jours : '
-                '${maskMoney(hidden, moneyShort(i.dormantValue))} d’argent qui dort en rayon.',
+          ? tr('Tous vos produits en stock se sont vendus ces {0} derniers jours. Bravo !', [i.days])
+          : plural(
+              i.dormantCount,
+              '{0} produit sans vente depuis {1} jours : {2} d’argent qui dort en rayon.',
+              '{0} produits sans vente depuis {1} jours : {2} d’argent qui dort en rayon.',
+              [i.days, maskMoney(hidden, moneyShort(i.dormantValue))],
+            ),
       child: i.dormant.isEmpty
           ? const SizedBox.shrink()
           : Column(
@@ -460,7 +476,7 @@ class _DormantCard extends ConsumerWidget {
                                   style: const TextStyle(fontWeight: FontWeight.w700),
                                 ),
                                 Text(
-                                  '${dormantWhen(d)} · ${_qty(d.onHand)} en stock',
+                                  tr('{0} · {1} en stock', [dormantWhen(d), _qty(d.onHand)]),
                                   style: TextStyle(color: AppColors.muted, fontSize: 12),
                                 ),
                               ],
@@ -475,8 +491,8 @@ class _DormantCard extends ConsumerWidget {
                     ),
                   ),
                 const SizedBox(height: 6),
-                const _Tip(
-                  text: 'Faites une promo, un lot ou mettez-les en avant à la caisse pour récupérer cet argent.',
+                _Tip(
+                  text: tr('Faites une promo, un lot ou mettez-les en avant à la caisse pour récupérer cet argent.'),
                 ),
               ],
             ),
@@ -502,12 +518,12 @@ class _WeeklyReportScreenState extends ConsumerState<WeeklyReportScreen> {
   Future<void> _send(WeeklyReport r) async {
     HapticFeedback.selectionClick();
     final ok = await ref.read(receiptActionsProvider).openWhatsApp(whatsAppUri(r.text));
-    if (!ok && mounted) showInfo(context, 'Impossible d’ouvrir WhatsApp');
+    if (!ok && mounted) showInfo(context, tr('Impossible d’ouvrir WhatsApp'));
   }
 
   Future<void> _copy(WeeklyReport r) async {
     await Clipboard.setData(ClipboardData(text: r.text));
-    if (mounted) showInfo(context, 'Rapport copié');
+    if (mounted) showInfo(context, tr('Rapport copié'));
   }
 
   @override
@@ -516,7 +532,7 @@ class _WeeklyReportScreenState extends ConsumerState<WeeklyReportScreen> {
     final thisMonday = DateTime.now().subtract(Duration(days: DateTime.now().weekday - 1));
     return AuroraScaffold(
       appBar: AppBar(
-        title: const Text('Rapport de la semaine', style: TextStyle(fontWeight: FontWeight.w800)),
+        title: Text(tr('Rapport de la semaine'), style: TextStyle(fontWeight: FontWeight.w800)),
       ),
       body: AsyncView<WeeklyReport>(
         value: report,
@@ -529,20 +545,20 @@ class _WeeklyReportScreenState extends ConsumerState<WeeklyReportScreen> {
               Row(
                 children: [
                   IconButton(
-                    tooltip: 'Semaine précédente',
+                    tooltip: tr('Semaine précédente'),
                     onPressed: () => setState(() => _week = _shift(r, -1)),
                     icon: const Icon(Icons.chevron_left_rounded),
                   ),
                   Expanded(
                     child: Text(
-                      'Du ${shortDate(r.from)} au ${shortDate(r.to)}',
+                      tr('Du {0} au {1}', [shortDate(r.from), shortDate(r.to)]),
                       key: const Key('week_label'),
                       textAlign: TextAlign.center,
                       style: const TextStyle(fontWeight: FontWeight.w800),
                     ),
                   ),
                   IconButton(
-                    tooltip: 'Semaine suivante',
+                    tooltip: tr('Semaine suivante'),
                     onPressed: isCurrent ? null : () => setState(() => _week = _shift(r, 1)),
                     icon: const Icon(Icons.chevron_right_rounded),
                   ),
@@ -562,7 +578,7 @@ class _WeeklyReportScreenState extends ConsumerState<WeeklyReportScreen> {
                         Icon(Icons.visibility_rounded, size: 17, color: AppColors.muted),
                         const SizedBox(width: 6),
                         Text(
-                          'Aperçu du message',
+                          tr('Aperçu du message'),
                           style: TextStyle(color: AppColors.muted, fontWeight: FontWeight.w700, fontSize: 12.5),
                         ),
                       ],
@@ -584,22 +600,21 @@ class _WeeklyReportScreenState extends ConsumerState<WeeklyReportScreen> {
                   ),
                   onPressed: () => _send(r),
                   icon: const Icon(Icons.chat_rounded),
-                  label: const Text(
-                    'Envoyer sur WhatsApp',
-                    style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16),
-                  ),
+                  label: Text(tr('Envoyer sur WhatsApp'), style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
                 ),
               ),
               const SizedBox(height: 8),
               TextButton.icon(
                 onPressed: () => _copy(r),
                 icon: const Icon(Icons.copy_rounded, size: 18),
-                label: const Text('Copier le texte'),
+                label: Text(tr('Copier le texte')),
               ),
               const SizedBox(height: 4),
               Text(
-                'Chaque lundi, une notification vous rappelle que le rapport est prêt. '
-                'Envoyez-le à vous-même, à un associé ou au groupe de la boutique.',
+                tr(
+                  'Chaque lundi, une notification vous rappelle que le rapport est prêt. '
+                  'Envoyez-le à vous-même, à un associé ou au groupe de la boutique.',
+                ),
                 textAlign: TextAlign.center,
                 style: TextStyle(color: AppColors.muted, fontSize: 12),
               ),
@@ -631,7 +646,10 @@ class _WeekHero extends ConsumerWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                LabelWithEye('Chiffre d’affaires', style: const TextStyle(color: Color(0xFFCDE9DD), fontSize: 12.5)),
+                LabelWithEye(
+                  tr('Chiffre d’affaires'),
+                  style: const TextStyle(color: Color(0xFFCDE9DD), fontSize: 12.5),
+                ),
                 Row(
                   crossAxisAlignment: CrossAxisAlignment.end,
                   children: [
@@ -664,10 +682,13 @@ class _WeekHero extends ConsumerWidget {
                   spacing: 8,
                   runSpacing: 8,
                   children: [
-                    _HeroChip(icon: Icons.receipt_rounded, text: '${r.salesCount} vente${r.salesCount > 1 ? 's' : ''}'),
+                    _HeroChip(
+                      icon: Icons.receipt_rounded,
+                      text: (r.salesCount > 1 ? tr('{0} ventes', [r.salesCount]) : tr('{0} vente', [r.salesCount])),
+                    ),
                     _HeroChip(
                       icon: Icons.savings_rounded,
-                      text: 'Bénéfice ${maskMoney(hidden, moneyShort(r.netProfit))}',
+                      text: tr('Bénéfice {0}', [maskMoney(hidden, moneyShort(r.netProfit))]),
                     ),
                     if (r.peak != null) _HeroChip(icon: Icons.schedule_rounded, text: r.peak!.label),
                     if (r.bestWeekday != null)

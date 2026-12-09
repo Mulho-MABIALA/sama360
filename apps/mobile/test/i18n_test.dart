@@ -99,7 +99,43 @@ void main() {
     setAppLang('en');
     final (c, _) = await pumpSama(tester);
     expect(find.text('Home'), findsWidgets);
-    for (final route in ['/pos', '/stock', '/customers', '/sales', '/account', '/guide']) {
+    for (final route in [
+      '/pos',
+      '/stock',
+      '/customers',
+      '/sales',
+      '/account',
+      '/guide',
+      '/cash',
+      '/notifications',
+      '/reminders',
+      '/settings/display',
+      '/loyalty',
+      '/shop',
+      '/shop/settings',
+      '/pro',
+      '/referral',
+      '/status',
+      '/purchases',
+      '/purchases/new',
+      '/locations',
+      '/team',
+      '/categories',
+      '/day',
+      '/reorder',
+      '/inventory/count',
+      '/reports',
+      '/deliveries',
+      '/booking',
+      '/booking/settings',
+      '/documents',
+      '/insights',
+      '/invoices',
+      '/invoices/new',
+      '/business/settings',
+      '/business/services',
+      '/feedback',
+    ]) {
       routerOf(c).go(route);
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull, reason: route);

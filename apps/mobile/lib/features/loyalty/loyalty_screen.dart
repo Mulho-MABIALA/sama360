@@ -17,25 +17,32 @@ import '../../core/i18n.dart';
 String loyaltyRuleText(LoyaltySettings s) {
   final pct = (s.rate * 100);
   final pctText = pct == pct.roundToDouble() ? pct.toStringAsFixed(0) : pct.toStringAsFixed(1).replaceAll('.', ',');
-  return '1 point pour ${moneyShort(s.earnPer)} · ${s.rewardPoints} points = ${moneyShort(s.rewardValue)} de réduction '
-      '($pctText % reversé)';
+  return tr(
+    '1 point pour {0} · {1} points = {2} de réduction '
+    '({3} % reversé)',
+    [moneyShort(s.earnPer), s.rewardPoints, moneyShort(s.rewardValue), pctText],
+  );
 }
 
 /// « aujourd’hui », « demain », « dans 5 j » — et la date.
 String birthdayWhen(UpcomingBirthday b) {
   final date = DateFormat('d MMMM', appLocale).format(DateTime(2000, b.month, b.day));
   return switch (b.inDays) {
-    0 => 'Aujourd’hui · $date',
-    1 => 'Demain · $date',
-    _ => 'Dans ${b.inDays} j · $date',
+    0 => tr('Aujourd’hui · {0}', [date]),
+    1 => tr('Demain · {0}', [date]),
+    _ => tr('Dans {0} j · {1}', [b.inDays, date]),
   };
 }
 
 /// Message d'anniversaire, avec les points du client s'il en a.
 String birthdayMessage(UpcomingBirthday b, String business) {
   final name = firstName(b.name);
-  final points = b.points > 0 ? ' Vous avez ${b.points} points fidélité à utiliser chez nous.' : '';
-  return 'Joyeux anniversaire $name ! Toute l’équipe de $business vous souhaite une belle journée.$points À bientôt !';
+  final points = b.points > 0 ? tr(' Vous avez {0} points fidélité à utiliser chez nous.', [b.points]) : '';
+  return tr('Joyeux anniversaire {0} ! Toute l’équipe de {1} vous souhaite une belle journée.{2} À bientôt !', [
+    name,
+    business,
+    points,
+  ]);
 }
 
 class LoyaltyScreen extends ConsumerWidget {
@@ -47,11 +54,11 @@ class LoyaltyScreen extends ConsumerWidget {
     final canManage = ref.can('sales:void');
     return AuroraScaffold(
       appBar: AppBar(
-        title: const Text('Fidélité', style: TextStyle(fontWeight: FontWeight.w800)),
+        title: Text(tr('Fidélité'), style: TextStyle(fontWeight: FontWeight.w800)),
         actions: [
           if (canManage)
             IconButton(
-              tooltip: 'Réglages du programme',
+              tooltip: tr('Réglages du programme'),
               onPressed: () => context.push('/loyalty/settings'),
               icon: const Icon(Icons.tune_rounded),
             ),
@@ -70,18 +77,25 @@ class LoyaltyScreen extends ConsumerWidget {
             children: [
               if (!d.settings.enabled) _Launch(canManage: canManage) else ...[_ProgramCard(dashboard: d)],
               const SizedBox(height: 18),
-              _Header(icon: Icons.cake_rounded, title: 'Anniversaires', subtitle: 'Les 30 prochains jours'),
+              _Header(icon: Icons.cake_rounded, title: tr('Anniversaires'), subtitle: tr('Les 30 prochains jours')),
               if (d.birthdays.isEmpty)
                 _Hint(
-                  text:
-                      'Ajoutez la date d’anniversaire dans la fiche de vos clients pour leur souhaiter un bon anniversaire.',
+                  text: tr(
+                    'Ajoutez la date d’anniversaire dans la fiche de vos clients pour leur souhaiter un bon anniversaire.',
+                  ),
                 )
               else
                 for (final b in d.birthdays) _BirthdayTile(birthday: b),
               const SizedBox(height: 18),
-              _Header(icon: Icons.emoji_events_rounded, title: 'Meilleurs clients', subtitle: '90 derniers jours'),
+              _Header(
+                icon: Icons.emoji_events_rounded,
+                title: tr('Meilleurs clients'),
+                subtitle: tr('90 derniers jours'),
+              ),
               if (d.top.isEmpty)
-                _Hint(text: 'Choisissez le client au moment de la vente : ses achats et ses points apparaîtront ici.')
+                _Hint(
+                  text: tr('Choisissez le client au moment de la vente : ses achats et ses points apparaîtront ici.'),
+                )
               else
                 for (final (i, t) in d.top.indexed) _TopTile(rank: i + 1, customer: t, showPoints: d.settings.enabled),
             ],
@@ -107,15 +121,20 @@ class _Launch extends StatelessWidget {
           children: [
             const GlossyOrb(icon: Icons.stars_rounded, color: Color(0xFFF2A93B), size: 46),
             const SizedBox(width: 12),
-            const Expanded(
-              child: Text('Faites revenir vos clients', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+            Expanded(
+              child: Text(
+                tr('Faites revenir vos clients'),
+                style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
+              ),
             ),
           ],
         ),
         const SizedBox(height: 10),
         Text(
-          'Vos clients gagnent des points à chaque achat et les échangent contre une réduction. '
-          'Exemple : 1 point pour 1 000 F, 100 points = 2 000 F de réduction.',
+          tr(
+            'Vos clients gagnent des points à chaque achat et les échangent contre une réduction. '
+            'Exemple : 1 point pour 1 000 F, 100 points = 2 000 F de réduction.',
+          ),
           style: TextStyle(color: AppColors.muted, height: 1.35),
         ),
         const SizedBox(height: 14),
@@ -123,11 +142,11 @@ class _Launch extends StatelessWidget {
           FilledButton.icon(
             onPressed: () => context.push('/loyalty/settings'),
             icon: const Icon(Icons.rocket_launch_rounded),
-            label: const Text('Lancer le programme'),
+            label: Text(tr('Lancer le programme')),
           )
         else
           Text(
-            'Demandez au gérant de lancer le programme.',
+            tr('Demandez au gérant de lancer le programme.'),
             style: TextStyle(color: AppColors.muted, fontWeight: FontWeight.w700),
           ),
       ],
@@ -154,12 +173,12 @@ class _ProgramCard extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Row(
+                Row(
                   children: [
                     Icon(Icons.stars_rounded, color: Color(0xFFFFC857)),
                     SizedBox(width: 8),
                     Text(
-                      'Programme actif',
+                      tr('Programme actif'),
                       style: TextStyle(color: Colors.white, fontWeight: FontWeight.w800),
                     ),
                   ],
@@ -170,13 +189,13 @@ class _ProgramCard extends StatelessWidget {
                 Row(
                   children: [
                     Expanded(
-                      child: _Stat(label: 'Clients avec des points', value: '${d.members}'),
+                      child: _Stat(label: tr('Clients avec des points'), value: '${d.members}'),
                     ),
                     Expanded(
-                      child: _Stat(label: 'Points en cours', value: '${d.pointsOutstanding}'),
+                      child: _Stat(label: tr('Points en cours'), value: '${d.pointsOutstanding}'),
                     ),
                     Expanded(
-                      child: _Stat(label: 'Points utilisés', value: '${d.pointsRedeemed}'),
+                      child: _Stat(label: tr('Points utilisés'), value: '${d.pointsRedeemed}'),
                     ),
                   ],
                 ),
@@ -274,14 +293,14 @@ class _BirthdayTile extends ConsumerWidget {
             ),
             if ((b.phone ?? '').isNotEmpty)
               IconButton.filledTonal(
-                tooltip: 'Souhaiter l’anniversaire de ${b.name}',
+                tooltip: tr('Souhaiter l’anniversaire de {0}', [b.name]),
                 onPressed: () async {
                   final business = (await ref.read(currentBusinessProvider.future)).name;
                   HapticFeedback.selectionClick();
                   final ok = await ref
                       .read(receiptActionsProvider)
                       .openWhatsApp(whatsAppUri(birthdayMessage(b, business), phone: b.phone));
-                  if (!ok && context.mounted) showInfo(context, 'Impossible d’ouvrir WhatsApp');
+                  if (!ok && context.mounted) showInfo(context, tr('Impossible d’ouvrir WhatsApp'));
                 },
                 icon: const Icon(Icons.cake_rounded),
               ),
@@ -332,7 +351,7 @@ class _TopTile extends StatelessWidget {
                 children: [
                   Text(c.name, style: const TextStyle(fontWeight: FontWeight.w800)),
                   Text(
-                    '${c.visits} achat${c.visits > 1 ? 's' : ''}${showPoints ? ' · ${c.points} pts' : ''}',
+                    plural(c.visits, '{0} achat', '{0} achats') + (showPoints ? tr(' · {0} pts', [c.points]) : ''),
                     style: TextStyle(color: AppColors.muted, fontSize: 12.5),
                   ),
                 ],
@@ -387,14 +406,14 @@ class _LoyaltySettingsScreenState extends ConsumerState<LoyaltySettingsScreen> {
 
   Future<void> _save() async {
     final d = _draft;
-    if (d == null) return showInfo(context, 'Vérifiez les montants');
-    if (d.rate > 1) return showInfo(context, 'La réduction ne peut pas dépasser ce que le client a dépensé');
+    if (d == null) return showInfo(context, tr('Vérifiez les montants'));
+    if (d.rate > 1) return showInfo(context, tr('La réduction ne peut pas dépasser ce que le client a dépensé'));
     setState(() => _saving = true);
     try {
       await ref.read(repoProvider).saveLoyaltySettings(d);
       refreshLoyalty(ref);
       if (!mounted) return;
-      showInfo(context, d.enabled ? 'Programme de fidélité enregistré' : 'Programme de fidélité désactivé');
+      showInfo(context, d.enabled ? tr('Programme de fidélité enregistré') : tr('Programme de fidélité désactivé'));
       context.pop();
     } catch (e) {
       if (mounted) showError(context, e);
@@ -408,7 +427,7 @@ class _LoyaltySettingsScreenState extends ConsumerState<LoyaltySettingsScreen> {
     final settings = ref.watch(loyaltySettingsProvider);
     return AuroraScaffold(
       appBar: AppBar(
-        title: const Text('Programme de fidélité', style: TextStyle(fontWeight: FontWeight.w800)),
+        title: Text(tr('Programme de fidélité'), style: TextStyle(fontWeight: FontWeight.w800)),
       ),
       body: AsyncView<LoyaltySettings>(
         value: settings,
@@ -425,9 +444,9 @@ class _LoyaltySettingsScreenState extends ConsumerState<LoyaltySettingsScreen> {
                 child: SwitchListTile(
                   value: _enabled,
                   onChanged: (v) => setState(() => _enabled = v),
-                  title: const Text('Programme actif', style: TextStyle(fontWeight: FontWeight.w800)),
+                  title: Text(tr('Programme actif'), style: TextStyle(fontWeight: FontWeight.w800)),
                   subtitle: Text(
-                    _enabled ? 'Les clients gagnent des points à chaque achat' : 'Les points restent gardés',
+                    _enabled ? tr('Les clients gagnent des points à chaque achat') : tr('Les points restent gardés'),
                     style: TextStyle(color: AppColors.muted, fontSize: 13),
                   ),
                 ),
@@ -442,7 +461,7 @@ class _LoyaltySettingsScreenState extends ConsumerState<LoyaltySettingsScreen> {
                     _NumberField(
                       key: const Key('earnPer'),
                       controller: _earnPer,
-                      label: 'Montant dépensé pour gagner 1 point',
+                      label: tr('Montant dépensé pour gagner 1 point'),
                       suffix: 'F',
                       onChanged: () => setState(() {}),
                     ),
@@ -453,7 +472,7 @@ class _LoyaltySettingsScreenState extends ConsumerState<LoyaltySettingsScreen> {
                           child: _NumberField(
                             key: const Key('rewardPoints'),
                             controller: _rewardPoints,
-                            label: 'Points nécessaires',
+                            label: tr('Points nécessaires'),
                             suffix: 'pts',
                             onChanged: () => setState(() {}),
                           ),
@@ -463,7 +482,7 @@ class _LoyaltySettingsScreenState extends ConsumerState<LoyaltySettingsScreen> {
                           child: _NumberField(
                             key: const Key('rewardValue'),
                             controller: _rewardValue,
-                            label: 'Réduction offerte',
+                            label: tr('Réduction offerte'),
                             suffix: 'F',
                             onChanged: () => setState(() {}),
                           ),
@@ -476,8 +495,11 @@ class _LoyaltySettingsScreenState extends ConsumerState<LoyaltySettingsScreen> {
                         padding: const EdgeInsets.all(12),
                         decoration: BoxDecoration(color: AppColors.greenSoft, borderRadius: BorderRadius.circular(14)),
                         child: Text(
-                          'Un client qui dépense ${moneyShort(d.earnPer * d.rewardPoints)} gagne '
-                          '${moneyShort(d.rewardValue)} de réduction.\n${loyaltyRuleText(d)}',
+                          tr(
+                            'Un client qui dépense {0} gagne '
+                            '{1} de réduction.\n{2}',
+                            [moneyShort(d.earnPer * d.rewardPoints), moneyShort(d.rewardValue), loyaltyRuleText(d)],
+                          ),
                           key: const Key('loyalty_preview'),
                           style: TextStyle(color: AppColors.greenDark, fontWeight: FontWeight.w700, height: 1.35),
                         ),
@@ -486,7 +508,7 @@ class _LoyaltySettingsScreenState extends ConsumerState<LoyaltySettingsScreen> {
                 ),
               ),
               const SizedBox(height: 20),
-              BusyButton(label: 'Enregistrer', busy: _saving, onPressed: _save),
+              BusyButton(label: tr('Enregistrer'), busy: _saving, onPressed: _save),
             ],
           );
         },

@@ -10,6 +10,7 @@ import '../../core/providers.dart';
 import '../../core/theme.dart';
 import '../../core/widgets.dart';
 import 'cash_screen.dart';
+import '../../core/i18n.dart';
 
 /// Billets et pièces en FCFA, du plus gros au plus petit.
 const cfaDenominations = [10000, 5000, 2000, 1000, 500, 250, 200, 100, 50, 25, 10, 5];
@@ -54,7 +55,7 @@ class _CashCloseScreenState extends ConsumerState<CashCloseScreen> {
 
   Future<void> _close(CashSession s) async {
     final cash = _value(PayMethod.cash);
-    if (cash == null) return showInfo(context, 'Comptez les espèces de la caisse');
+    if (cash == null) return showInfo(context, tr('Comptez les espèces de la caisse'));
     final counted = {
       for (final m in s.report.methods)
         if (_value(m.method) != null) m.method: _value(m.method)!,
@@ -63,17 +64,17 @@ class _CashCloseScreenState extends ConsumerState<CashCloseScreen> {
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Fermer la caisse ?'),
+        title: Text(tr('Fermer la caisse ?')),
         content: Text(
           diff == 0
-              ? 'Tout est juste. La caisse sera fermée et le résumé enregistré.'
+              ? tr('Tout est juste. La caisse sera fermée et le résumé enregistré.')
               : diff < 0
-              ? 'Il manque ${money(-diff)}. La caisse sera fermée avec cet écart.'
-              : 'Il y a ${money(diff)} en trop. La caisse sera fermée avec cet écart.',
+              ? tr('Il manque {0}. La caisse sera fermée avec cet écart.', [money(-diff)])
+              : tr('Il y a {0} en trop. La caisse sera fermée avec cet écart.', [money(diff)]),
         ),
         actions: dialogActions([
           CancelButton(onPressed: () => Navigator.pop(ctx, false)),
-          ConfirmButton(label: 'Fermer', onPressed: () => Navigator.pop(ctx, true)),
+          ConfirmButton(label: tr('Fermer'), onPressed: () => Navigator.pop(ctx, true)),
         ]),
       ),
     );
@@ -85,7 +86,7 @@ class _CashCloseScreenState extends ConsumerState<CashCloseScreen> {
           .closeCash(sessionId: widget.sessionId, counted: counted, note: _note.text);
       refreshCash(ref);
       if (!mounted) return;
-      showInfo(context, 'Caisse fermée');
+      showInfo(context, tr('Caisse fermée'));
       context.pushReplacement('/cash/sessions/${closed.id}');
     } catch (e) {
       if (mounted) {
@@ -102,7 +103,7 @@ class _CashCloseScreenState extends ConsumerState<CashCloseScreen> {
         : ref.watch(cashSessionProvider(widget.sessionId!)).whenData<CashSession?>((s) => s);
     return AuroraScaffold(
       appBar: AppBar(
-        title: const Text('Fin de journée', style: TextStyle(fontWeight: FontWeight.w800)),
+        title: Text(tr('Fin de journée'), style: TextStyle(fontWeight: FontWeight.w800)),
       ),
       body: AsyncView<CashSession?>(
         value: session,
@@ -110,7 +111,7 @@ class _CashCloseScreenState extends ConsumerState<CashCloseScreen> {
         data: (s) {
           if (s == null || !s.open) {
             return Center(
-              child: Text('Aucune caisse ouverte', style: TextStyle(color: AppColors.muted)),
+              child: Text(tr('Aucune caisse ouverte'), style: TextStyle(color: AppColors.muted)),
             );
           }
           final lines = s.report.methods;
@@ -145,9 +146,9 @@ class _CashCloseScreenState extends ConsumerState<CashCloseScreen> {
                     TextField(
                       key: const Key('closingNote'),
                       controller: _note,
-                      decoration: const InputDecoration(
-                        labelText: 'Note (facultatif)',
-                        hintText: 'Ex. 500 F rendus en trop à un client',
+                      decoration: InputDecoration(
+                        labelText: tr('Note (facultatif)'),
+                        hintText: tr('Ex. 500 F rendus en trop à un client'),
                       ),
                     ),
                   ],
@@ -165,7 +166,7 @@ class _CashCloseScreenState extends ConsumerState<CashCloseScreen> {
                         children: [
                           Expanded(
                             child: Text(
-                              'Écart',
+                              tr('Écart'),
                               style: TextStyle(color: AppColors.muted, fontWeight: FontWeight.w600),
                             ),
                           ),
@@ -173,7 +174,7 @@ class _CashCloseScreenState extends ConsumerState<CashCloseScreen> {
                         ],
                       ),
                       const SizedBox(height: 10),
-                      BusyButton(label: 'Fermer la caisse', busy: _busy, onPressed: () => _close(s)),
+                      BusyButton(label: tr('Fermer la caisse'), busy: _busy, onPressed: () => _close(s)),
                     ],
                   ),
                 ),
@@ -198,10 +199,10 @@ class DifferenceText extends StatelessWidget {
     final (text, color) = v == null
         ? ('—', AppColors.muted)
         : v == 0
-        ? ('Juste', AppColors.green)
+        ? (tr('Juste'), AppColors.green)
         : v < 0
-        ? ('Manque ${money(-v)}', AppColors.danger)
-        : ('En trop ${money(v)}', AppColors.warn);
+        ? (tr('Manque {0}', [money(-v)]), AppColors.danger)
+        : (tr('En trop {0}', [money(v)]), AppColors.warn);
     return Text(
       text,
       style: TextStyle(color: color, fontWeight: FontWeight.w800, fontSize: big ? 18 : 13),
@@ -239,13 +240,13 @@ class _CountTile extends StatelessWidget {
               Expanded(
                 child: Text(line.method.label, style: const TextStyle(fontWeight: FontWeight.w800)),
               ),
-              Text('Attendu ${moneyShort(line.expected)}', style: TextStyle(color: AppColors.muted)),
+              Text(tr('Attendu {0}', [moneyShort(line.expected)]), style: TextStyle(color: AppColors.muted)),
             ],
           ),
           const SizedBox(height: 10),
           // Libellé au-dessus du champ (pas de libellé flottant qui se décale dans la carte).
           Text(
-            line.method == PayMethod.cash ? 'Espèces comptées' : 'Montant vérifié',
+            line.method == PayMethod.cash ? tr('Espèces comptées') : tr('Montant vérifié'),
             style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: AppColors.muted),
           ),
           const SizedBox(height: 6),
@@ -278,7 +279,7 @@ class _CountTile extends StatelessWidget {
               child: TextButton.icon(
                 onPressed: onCounter,
                 icon: Icon(counterOpen ? Icons.expand_less_rounded : Icons.calculate_outlined, size: 18),
-                label: Text(counterOpen ? 'Fermer le compteur' : 'Compter billet par billet'),
+                label: Text(counterOpen ? tr('Fermer le compteur') : tr('Compter billet par billet')),
               ),
             ),
         ],
@@ -308,7 +309,7 @@ class _BanknoteCounter extends StatelessWidget {
                   child: Text(moneyShort(d), style: const TextStyle(fontWeight: FontWeight.w700)),
                 ),
                 IconButton(
-                  tooltip: 'Un billet de ${moneyShort(d)} de moins',
+                  tooltip: tr('Un billet de {0} de moins', [moneyShort(d)]),
                   onPressed: (pieces[d] ?? 0) == 0
                       ? null
                       : () {
@@ -327,7 +328,7 @@ class _BanknoteCounter extends StatelessWidget {
                   ),
                 ),
                 IconButton(
-                  tooltip: 'Un billet de ${moneyShort(d)} de plus',
+                  tooltip: tr('Un billet de {0} de plus', [moneyShort(d)]),
                   onPressed: () {
                     pieces[d] = (pieces[d] ?? 0) + 1;
                     onChanged();

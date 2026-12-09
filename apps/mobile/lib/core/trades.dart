@@ -1,9 +1,10 @@
 import 'package:material_ui/material_ui.dart';
 
 import 'models.dart';
+import 'i18n.dart';
 
 /// Métiers proposés à la création de l'entreprise (clé enregistrée → libellé).
-const tradeLabels = {
+const _tradeLabelsFr = {
   'boutique': 'Boutique',
   'mode': 'Habits & chaussures',
   'cosmetique': 'Parfumerie & cosmétique',
@@ -15,6 +16,9 @@ const tradeLabels = {
   'prestataire': 'Prestataire',
   'autre': 'Autre',
 };
+
+/// Libellés des métiers dans la langue choisie (clés inchangées).
+Map<String, String> get tradeLabels => {for (final e in _tradeLabelsFr.entries) e.key: tr(e.value)};
 
 /// Icône de chaque métier (création de l'entreprise, « Métier et services »).
 const tradeIcons = <String, IconData>{
@@ -44,10 +48,12 @@ enum BizService {
   team('team', 'Équipe', 'Vendeurs et gérants'),
   assistant('assistant', 'Assistant IA', 'Posez une question sur votre commerce');
 
-  const BizService(this.key, this.label, this.hint);
+  const BizService(this.key, this._label, this._hint);
   final String key;
-  final String label;
-  final String hint;
+  final String _label;
+  String get label => tr(_label);
+  final String _hint;
+  String get hint => tr(_hint);
 
   static BizService? of(String key) => values.where((s) => s.key == key).firstOrNull;
 }

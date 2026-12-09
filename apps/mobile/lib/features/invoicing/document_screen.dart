@@ -17,6 +17,7 @@ import '../sales/receipt_screen.dart' show receiptActionsProvider, whatsAppUri;
 import '../business/business_logo.dart';
 import 'invoice_pdf.dart';
 import 'invoices_screen.dart' show DocStatusPill;
+import '../../core/i18n.dart';
 
 class DocumentScreen extends ConsumerStatefulWidget {
   const DocumentScreen({super.key, required this.id});
@@ -34,7 +35,7 @@ class _DocumentScreenState extends ConsumerState<DocumentScreen> {
       await task();
       if (mounted && done != null) showInfo(context, done);
     } catch (e) {
-      if (mounted) showError(context, e is ApiException ? e : 'Action impossible : $e');
+      if (mounted) showError(context, e is ApiException ? e : tr('Action impossible : {0}', [e]));
     } finally {
       if (mounted) setState(() => _busy = null);
     }
@@ -55,7 +56,7 @@ class _DocumentScreenState extends ConsumerState<DocumentScreen> {
     final inv = await ref.read(repoProvider).convertQuote(d.id);
     refreshInvoicing(ref);
     if (mounted) context.pushReplacement('/invoices/${inv.id}');
-  }, done: 'Facture créée');
+  }, done: tr('Facture créée'));
 
   Future<void> _pay(DocDetail d) async {
     final paid = await showModalBottomSheet<bool>(
@@ -67,7 +68,7 @@ class _DocumentScreenState extends ConsumerState<DocumentScreen> {
     );
     if (paid == true && mounted) {
       refreshInvoicing(ref);
-      showInfo(context, 'Paiement enregistré');
+      showInfo(context, tr('Paiement enregistré'));
     }
   }
 
@@ -76,36 +77,36 @@ class _DocumentScreenState extends ConsumerState<DocumentScreen> {
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: Text('Annuler la facture ${d.number} ?'),
+        title: Text(tr('Annuler la facture {0} ?', [d.number])),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const Text('La marchandise revient en stock. La facture reste visible, marquée « Annulée ».'),
+            Text(tr('La marchandise revient en stock. La facture reste visible, marquée « Annulée ».')),
             const SizedBox(height: 12),
             TextField(
               key: const Key('cancelReason'),
               controller: reason,
               autofocus: true,
-              decoration: const InputDecoration(labelText: 'Motif'),
+              decoration: InputDecoration(labelText: tr('Motif')),
             ),
           ],
         ),
         actions: dialogActions([
-          CancelButton(label: 'Retour', onPressed: () => Navigator.pop(ctx, false)),
+          CancelButton(label: tr('Retour'), onPressed: () => Navigator.pop(ctx, false)),
           ConfirmButton(
             danger: true,
-            label: 'Oui, annuler',
+            label: tr('Oui, annuler'),
             onPressed: () => Navigator.pop(ctx, reason.text.trim().length >= 3),
           ),
         ]),
       ),
     );
     if (ok != true || !mounted) return;
-    if (!await confirmSensitive(context, ref, action: 'Annuler la facture ${d.number}')) return;
+    if (!await confirmSensitive(context, ref, action: tr('Annuler la facture {0}', [d.number]))) return;
     await _run('cancel', () async {
       await ref.read(repoProvider).cancelInvoice(d.id, reason.text.trim());
       refreshInvoicing(ref);
-    }, done: 'Facture annulée');
+    }, done: tr('Facture annulée'));
   }
 
   @override
@@ -117,11 +118,11 @@ class _DocumentScreenState extends ConsumerState<DocumentScreen> {
 
     return AuroraScaffold(
       appBar: AppBar(
-        title: Text(doc.value?.kind.label ?? 'Document', style: const TextStyle(fontWeight: FontWeight.w800)),
+        title: Text(doc.value?.kind.label ?? tr('Document'), style: const TextStyle(fontWeight: FontWeight.w800)),
         actions: [
           if (canWrite && doc.value != null && doc.value!.isQuote && doc.value!.status != 'invoiced')
             IconButton(
-              tooltip: 'Modifier le devis',
+              tooltip: tr('Modifier le devis'),
               onPressed: () => context.push('/invoices/${widget.id}/edit'),
               icon: const Icon(Icons.edit_rounded),
             ),
@@ -158,7 +159,9 @@ class _DocumentScreenState extends ConsumerState<DocumentScreen> {
                             const SizedBox(width: 10),
                             Expanded(
                               child: Text(
-                                d.isQuote ? 'Facture ${d.related!.number}' : 'Devis d’origine ${d.related!.number}',
+                                d.isQuote
+                                    ? tr('Facture {0}', [d.related!.number])
+                                    : tr('Devis d’origine {0}', [d.related!.number]),
                                 style: const TextStyle(fontWeight: FontWeight.w700),
                               ),
                             ),
@@ -184,7 +187,7 @@ class _DocumentScreenState extends ConsumerState<DocumentScreen> {
                           Expanded(
                             child: _SmallAction(
                               icon: Icons.chat_rounded,
-                              label: 'WhatsApp',
+                              label: tr('WhatsApp'),
                               busy: _busy == 'wa',
                               onTap: () => _run('wa', () async {
                                 await actions.openWhatsApp(whatsAppUri(docText(d, b), phone: d.customer.phone));
@@ -206,7 +209,7 @@ class _DocumentScreenState extends ConsumerState<DocumentScreen> {
                           Expanded(
                             child: _SmallAction(
                               icon: Icons.print_rounded,
-                              label: 'Imprimer',
+                              label: tr('Imprimer'),
                               busy: _busy == 'print',
                               onTap: () => _run('print', () async {
                                 await actions.printPdf(
@@ -237,23 +240,23 @@ class _DocumentScreenState extends ConsumerState<DocumentScreen> {
     if (d.isQuote) {
       return switch (d.status) {
         'pending' => [
-          BusyButton(label: 'Transformer en facture', busy: _busy == 'convert', onPressed: () => _convert(d)),
+          BusyButton(label: tr('Transformer en facture'), busy: _busy == 'convert', onPressed: () => _convert(d)),
           gap(),
           Row(
             children: [
               Expanded(
                 child: OutlinedButton.icon(
-                  onPressed: _busy == null ? () => _action(d, 'accept', 'Devis accepté') : null,
+                  onPressed: _busy == null ? () => _action(d, 'accept', tr('Devis accepté')) : null,
                   icon: const Icon(Icons.thumb_up_alt_outlined),
-                  label: const Text('Accepté'),
+                  label: Text(tr('Accepté')),
                 ),
               ),
               const SizedBox(width: 8),
               Expanded(
                 child: OutlinedButton.icon(
-                  onPressed: _busy == null ? () => _action(d, 'decline', 'Devis refusé') : null,
+                  onPressed: _busy == null ? () => _action(d, 'decline', tr('Devis refusé')) : null,
                   icon: const Icon(Icons.thumb_down_alt_outlined),
-                  label: const Text('Refusé'),
+                  label: Text(tr('Refusé')),
                 ),
               ),
             ],
@@ -261,14 +264,14 @@ class _DocumentScreenState extends ConsumerState<DocumentScreen> {
           gap(),
         ],
         'accepted' => [
-          BusyButton(label: 'Transformer en facture', busy: _busy == 'convert', onPressed: () => _convert(d)),
+          BusyButton(label: tr('Transformer en facture'), busy: _busy == 'convert', onPressed: () => _convert(d)),
           gap(),
         ],
         'declined' => [
           OutlinedButton.icon(
-            onPressed: _busy == null ? () => _action(d, 'reopen', 'Devis remis en attente') : null,
+            onPressed: _busy == null ? () => _action(d, 'reopen', tr('Devis remis en attente')) : null,
             icon: const Icon(Icons.undo_rounded),
-            label: const Text('Remettre en attente'),
+            label: Text(tr('Remettre en attente')),
           ),
           gap(),
         ],
@@ -277,10 +280,10 @@ class _DocumentScreenState extends ConsumerState<DocumentScreen> {
     }
     if (d.cancelled || d.status == 'paid') return const [];
     return [
-      BusyButton(label: 'Enregistrer un paiement', busy: false, onPressed: _busy == null ? () => _pay(d) : null),
+      BusyButton(label: tr('Enregistrer un paiement'), busy: false, onPressed: _busy == null ? () => _pay(d) : null),
       if (d.paid == 0) ...[
         const SizedBox(height: 6),
-        CancelButton(label: 'Annuler la facture', onPressed: _busy == null ? () => _cancel(d) : null),
+        CancelButton(label: tr('Annuler la facture'), onPressed: _busy == null ? () => _cancel(d) : null),
       ] else
         gap(),
     ];
@@ -313,18 +316,18 @@ class _StatusBanner extends StatelessWidget {
   Widget build(BuildContext context) {
     final d = doc;
     final text = switch (d.status) {
-      _ when d.overdue => 'Échéance dépassée : ${moneyShort(d.due)} restent à payer.',
-      'unpaid' => d.dueDate == null ? 'Payable à réception.' : 'À payer avant le ${docDate(d.dueDate!)}.',
-      'partial' => '${moneyShort(d.paid)} déjà payés, ${moneyShort(d.due)} restent à payer.',
-      'paid' => 'Facture entièrement payée.',
+      _ when d.overdue => tr('Échéance dépassée : {0} restent à payer.', [moneyShort(d.due)]),
+      'unpaid' => d.dueDate == null ? tr('Payable à réception.') : tr('À payer avant le {0}.', [docDate(d.dueDate!)]),
+      'partial' => tr('{0} déjà payés, {1} restent à payer.', [moneyShort(d.paid), moneyShort(d.due)]),
+      'paid' => tr('Facture entièrement payée.'),
       'cancelled' => 'Facture annulée${d.cancelReason == null ? '' : ' : ${d.cancelReason}'}.',
       'pending' =>
         d.dueDate == null
-            ? 'En attente de la réponse du client.'
-            : 'En attente de réponse · valable jusqu’au ${docDate(d.dueDate!)}.',
-      'accepted' => 'Le client a accepté : transformez le devis en facture.',
-      'declined' => 'Le client a refusé ce devis.',
-      'invoiced' => 'Ce devis a été transformé en facture.',
+            ? tr('En attente de la réponse du client.')
+            : tr('En attente de réponse · valable jusqu’au {0}.', [docDate(d.dueDate!)]),
+      'accepted' => tr('Le client a accepté : transformez le devis en facture.'),
+      'declined' => tr('Le client a refusé ce devis.'),
+      'invoiced' => tr('Ce devis a été transformé en facture.'),
       _ => '',
     };
     return Row(
@@ -387,7 +390,7 @@ class DocumentPaper extends StatelessWidget {
                       b.name,
                       style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16, color: AppColors.green),
                     ),
-                    if (b.phone != null) Text('Tél. ${b.phone}', style: small),
+                    if (b.phone != null) Text(tr('Tél. {0}', [b.phone]), style: small),
                     if (b.city != null) Text(b.city!, style: small),
                   ],
                 ),
@@ -412,7 +415,7 @@ class DocumentPaper extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(d.isQuote ? 'DEVIS POUR' : 'FACTURÉ À', style: small.copyWith(letterSpacing: 1)),
+                Text(d.isQuote ? tr('DEVIS POUR') : tr('FACTURÉ À'), style: small.copyWith(letterSpacing: 1)),
                 Text(d.customer.name, style: const TextStyle(fontWeight: FontWeight.w800)),
                 if (d.customer.phone != null) Text(intlPhone(d.customer.phone!), style: small),
               ],
@@ -431,10 +434,10 @@ class DocumentPaper extends StatelessWidget {
                       children: [
                         Text(l.name, style: const TextStyle(fontWeight: FontWeight.w700)),
                         if ((l.description ?? '').isNotEmpty) Text(l.description!, style: small),
-                        Text('${qty(l.quantity)} × ${moneyShort(l.unitPrice)}', style: small),
+                        Text(tr('{0} × {1}', [qty(l.quantity), moneyShort(l.unitPrice)]), style: small),
                         if (l.discount > 0)
                           Text(
-                            'Remise : −${moneyShort(l.discount)}',
+                            tr('Remise : −{0}', [moneyShort(l.discount)]),
                             style: small.copyWith(color: AppColors.warnText, fontWeight: FontWeight.w700),
                           ),
                       ],
@@ -446,28 +449,31 @@ class DocumentPaper extends StatelessWidget {
             ),
           const Divider(height: 22),
           if (d.discount > 0) ...[
-            total('Sous-total', moneyShort(d.subtotal)),
-            total('Réduction', '−${moneyShort(d.discount)}'),
+            total(tr('Sous-total'), moneyShort(d.subtotal)),
+            total(tr('Réduction'), '−${moneyShort(d.discount)}'),
           ],
           total('TOTAL', moneyShort(d.total), strong: true),
-          if (!d.isQuote && d.paid > 0) total('Déjà payé', moneyShort(d.paid)),
+          if (!d.isQuote && d.paid > 0) total(tr('Déjà payé'), moneyShort(d.paid)),
           if (!d.isQuote && !d.cancelled && d.due > 0)
             total(
-              'Reste à payer',
+              tr('Reste à payer'),
               moneyShort(d.due),
               strong: true,
               color: d.overdue ? AppColors.danger : AppColors.greenDark,
             ),
           if (d.payments.isNotEmpty) ...[
             const SizedBox(height: 10),
-            const Text('Paiements reçus', style: TextStyle(fontWeight: FontWeight.w800)),
+            Text(tr('Paiements reçus'), style: TextStyle(fontWeight: FontWeight.w800)),
             for (final p in d.payments)
               Text(
                 '${docDate(p.paidAt.toLocal())} · ${p.method?.label ?? 'Autre'} · ${moneyShort(p.amount)}',
                 style: small,
               ),
           ],
-          if (d.note != null) ...[const SizedBox(height: 10), Text('Note : ${d.note}', style: small)],
+          if (d.note != null) ...[
+            const SizedBox(height: 10),
+            Text(tr('Note : {0}', [d.note]), style: small),
+          ],
           if (docDueLine(d) != null && !d.cancelled && d.status != 'paid') ...[
             const SizedBox(height: 10),
             Text(docDueLine(d)!, style: const TextStyle(fontWeight: FontWeight.w700)),
@@ -510,8 +516,8 @@ class _PaymentSheetState extends ConsumerState<_PaymentSheet> {
 
   Future<void> _save() async {
     final amount = int.tryParse(_amount.text.replaceAll(' ', '')) ?? 0;
-    if (amount <= 0) return setState(() => _error = 'Montant invalide');
-    if (amount > widget.doc.due) return setState(() => _error = 'Au maximum ${money(widget.doc.due)}');
+    if (amount <= 0) return setState(() => _error = tr('Montant invalide'));
+    if (amount > widget.doc.due) return setState(() => _error = tr('Au maximum {0}', [money(widget.doc.due)]));
     setState(() {
       _busy = true;
       _error = null;
@@ -538,15 +544,15 @@ class _PaymentSheetState extends ConsumerState<_PaymentSheet> {
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const Text('Enregistrer un paiement', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
-        Text('Reste à payer : ${money(widget.doc.due)}', style: TextStyle(color: AppColors.muted)),
+        Text(tr('Enregistrer un paiement'), style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+        Text(tr('Reste à payer : {0}', [money(widget.doc.due)]), style: TextStyle(color: AppColors.muted)),
         const SizedBox(height: 14),
         TextField(
           key: const Key('payAmount'),
           controller: _amount,
           keyboardType: TextInputType.number,
           inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-          decoration: InputDecoration(labelText: 'Montant reçu', suffixText: 'F', errorText: _error),
+          decoration: InputDecoration(labelText: tr('Montant reçu'), suffixText: 'F', errorText: _error),
         ),
         const SizedBox(height: 12),
         Wrap(
@@ -560,13 +566,13 @@ class _PaymentSheetState extends ConsumerState<_PaymentSheet> {
         const SizedBox(height: 12),
         TextField(
           controller: _ref,
-          decoration: const InputDecoration(
-            labelText: 'Référence (facultatif)',
-            hintText: 'N° de transaction, de chèque…',
+          decoration: InputDecoration(
+            labelText: tr('Référence (facultatif)'),
+            hintText: tr('N° de transaction, de chèque…'),
           ),
         ),
         const SizedBox(height: 16),
-        BusyButton(label: 'Enregistrer', busy: _busy, onPressed: _save),
+        BusyButton(label: tr('Enregistrer'), busy: _busy, onPressed: _save),
       ],
     ),
   );

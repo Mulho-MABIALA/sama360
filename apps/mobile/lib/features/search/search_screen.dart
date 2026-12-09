@@ -17,6 +17,7 @@ import '../notifications/notifications_screen.dart' show tabRoutes;
 import '../sales/cart.dart';
 import '../sales/stock_guard.dart';
 import '../sales/sales_history_screen.dart' show saleSearchProvider;
+import '../../core/i18n.dart';
 
 /// Clients dont le nom ou le téléphone correspond (à partir de 2 lettres).
 final _customerSearchProvider = FutureProvider.autoDispose.family<List<Contact>, String>(
@@ -101,7 +102,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
           autofocus: true,
           textInputAction: TextInputAction.search,
           decoration: InputDecoration(
-            hintText: 'Produit, client, n° de reçu, action…',
+            hintText: tr('Produit, client, n° de reçu, action…'),
             border: InputBorder.none,
             enabledBorder: InputBorder.none,
             focusedBorder: InputBorder.none,
@@ -109,7 +110,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
             suffixIcon: _q.isEmpty
                 ? null
                 : IconButton(
-                    tooltip: 'Effacer',
+                    tooltip: tr('Effacer'),
                     icon: const Icon(Icons.close_rounded),
                     onPressed: () => setState(() {
                       _ctrl.clear();
@@ -132,7 +133,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
         children: [
           if (found.isNotEmpty) ...[
-            _Title(q.isEmpty ? 'Que voulez-vous faire ?' : 'Actions'),
+            _Title(q.isEmpty ? tr('Que voulez-vous faire ?') : tr('Actions')),
             for (final a in found)
               _Tile(
                 key: Key('action_${a.id}'),
@@ -143,7 +144,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
               ),
           ],
           if (products.isNotEmpty) ...[
-            const _Title('Produits'),
+            _Title(tr('Produits')),
             for (final p in products)
               _Tile(
                 key: Key('search_product_${p.id}'),
@@ -161,13 +162,13 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
                             context.go('/pos');
                           });
                         },
-                        child: const Text('Vendre'),
+                        child: Text(tr('Vendre')),
                       )
                     : null,
               ),
           ],
           if (customers.isNotEmpty) ...[
-            const _Title('Clients'),
+            _Title(tr('Clients')),
             for (final c in customers.take(6))
               _Tile(
                 key: Key('search_customer_${c.id}'),
@@ -181,7 +182,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
               ),
           ],
           if (receipts.isNotEmpty) ...[
-            const _Title('Reçus'),
+            _Title(tr('Reçus')),
             for (final s in receipts.take(6))
               _Tile(
                 key: Key('search_receipt_${s.id}'),
@@ -195,7 +196,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
             Padding(
               padding: const EdgeInsets.only(top: 18),
               child: Text(
-                'Au clavier : « / » pour rechercher, F2 pour vendre, F4 pour les ventes.',
+                tr('Au clavier : « / » pour rechercher, F2 pour vendre, F4 pour les ventes.'),
                 textAlign: TextAlign.center,
                 style: TextStyle(color: AppColors.muted, fontSize: 12.5),
               ),
@@ -204,7 +205,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
             Padding(
               padding: const EdgeInsets.all(32),
               child: Text(
-                'Rien trouvé pour « $q ».',
+                tr('Rien trouvé pour « {0} ».', [q]),
                 key: const Key('search_nothing'),
                 textAlign: TextAlign.center,
                 style: TextStyle(color: AppColors.muted),

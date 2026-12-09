@@ -197,7 +197,9 @@ class _StockScreenState extends ConsumerState<StockScreen> {
                                   return plural(
                                     n,
                                     '{0} produit sans prix d’achat : vos bénéfices sont faux. Touchez pour le compléter.',
-                                    '{0} produits sans prix d’achat : vos bénéfices sont faux. Touchez pour les compléter.',
+                                    tr(
+                                      '{0} produits sans prix d’achat : vos bénéfices sont faux. Touchez pour les compléter.',
+                                    ),
                                   );
                                 }(), style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13)),
                               ),

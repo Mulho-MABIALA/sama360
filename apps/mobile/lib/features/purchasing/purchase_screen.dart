@@ -15,6 +15,7 @@ import '../../core/op_key.dart';
 import '../sales/receipt_screen.dart' show receiptActionsProvider, whatsAppUri;
 import 'purchase_pdf.dart';
 import 'purchases_screen.dart';
+import '../../core/i18n.dart';
 
 /// Détail d'un bon de commande : lignes commandées et reçues, réceptions, paiements, actions.
 class PurchaseScreen extends ConsumerStatefulWidget {
@@ -56,7 +57,7 @@ class _PurchaseScreenState extends ConsumerState<PurchaseScreen> {
     );
     if (done == true && mounted) {
       refreshPurchasing(ref);
-      showInfo(context, 'Marchandise reçue : le stock est à jour');
+      showInfo(context, tr('Marchandise reçue : le stock est à jour'));
     }
   }
 
@@ -68,10 +69,10 @@ class _PurchaseScreenState extends ConsumerState<PurchaseScreen> {
       isScrollControlled: true,
       showDragHandle: true,
       builder: (_) => PaySheet(
-        title: 'Payer ${d.supplier.name}',
+        title: tr('Payer {0}', [d.supplier.name]),
         subtitle: d.summary.due > 0
-            ? 'Reste à payer sur ${d.number} : ${money(d.summary.due)}'
-            : 'Paiement d’avance sur ${d.number}',
+            ? tr('Reste à payer sur {0} : {1}', [d.number, money(d.summary.due)])
+            : tr('Paiement d’avance sur {0}', [d.number]),
         max: d.summary.due > 0 ? d.summary.due : d.payable,
         onPay: (amount, method) => ref
             .read(repoProvider)
@@ -80,7 +81,7 @@ class _PurchaseScreenState extends ConsumerState<PurchaseScreen> {
     );
     if (done == true && mounted) {
       refreshPurchasing(ref);
-      showInfo(context, 'Paiement enregistré');
+      showInfo(context, tr('Paiement enregistré'));
     }
   }
 
@@ -88,17 +89,17 @@ class _PurchaseScreenState extends ConsumerState<PurchaseScreen> {
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: Text('Annuler ${d.number} ?'),
-        content: const Text('La commande reste dans l’historique, marquée « Annulé ».'),
+        title: Text(tr('Annuler {0} ?', [d.number])),
+        content: Text(tr('La commande reste dans l’historique, marquée « Annulé ».')),
         actions: dialogActions([
-          CancelButton(label: 'Retour', onPressed: () => Navigator.pop(ctx, false)),
-          ConfirmButton(danger: true, label: 'Oui, annuler', onPressed: () => Navigator.pop(ctx, true)),
+          CancelButton(label: tr('Retour'), onPressed: () => Navigator.pop(ctx, false)),
+          ConfirmButton(danger: true, label: tr('Oui, annuler'), onPressed: () => Navigator.pop(ctx, true)),
         ]),
       ),
     );
     if (ok != true || !mounted) return;
-    if (!await confirmSensitive(context, ref, action: 'Annuler la commande ${d.number}')) return;
-    await _run('cancel', () => ref.read(repoProvider).cancelPurchase(d.id), done: 'Commande annulée');
+    if (!await confirmSensitive(context, ref, action: tr('Annuler la commande {0}', [d.number]))) return;
+    await _run('cancel', () => ref.read(repoProvider).cancelPurchase(d.id), done: tr('Commande annulée'));
   }
 
   @override
@@ -108,11 +109,11 @@ class _PurchaseScreenState extends ConsumerState<PurchaseScreen> {
     final d = detail.value;
     return AuroraScaffold(
       appBar: AppBar(
-        title: Text(d?.number ?? 'Commande fournisseur', style: const TextStyle(fontWeight: FontWeight.w800)),
+        title: Text(d?.number ?? tr('Commande fournisseur'), style: const TextStyle(fontWeight: FontWeight.w800)),
         actions: [
           if (d != null)
             PopupMenuButton<String>(
-              tooltip: 'Plus d’actions',
+              tooltip: tr('Plus d’actions'),
               onSelected: (v) async {
                 final actions = ref.read(receiptActionsProvider);
                 switch (v) {
@@ -133,37 +134,37 @@ class _PurchaseScreenState extends ConsumerState<PurchaseScreen> {
                 }
               },
               itemBuilder: (_) => [
-                const PopupMenuItem(
+                PopupMenuItem(
                   value: 'whatsapp',
                   child: ListTile(
                     contentPadding: EdgeInsets.zero,
                     leading: Icon(Icons.chat_rounded),
-                    title: Text('Envoyer au fournisseur'),
+                    title: Text(tr('Envoyer au fournisseur')),
                   ),
                 ),
-                const PopupMenuItem(
+                PopupMenuItem(
                   value: 'pdf',
                   child: ListTile(
                     contentPadding: EdgeInsets.zero,
                     leading: Icon(Icons.picture_as_pdf_outlined),
-                    title: Text('Commande en PDF'),
+                    title: Text(tr('Commande en PDF')),
                   ),
                 ),
-                const PopupMenuItem(
+                PopupMenuItem(
                   value: 'print',
                   child: ListTile(
                     contentPadding: EdgeInsets.zero,
                     leading: Icon(Icons.print_rounded),
-                    title: Text('Imprimer'),
+                    title: Text(tr('Imprimer')),
                   ),
                 ),
                 if (canWrite && d.editable)
-                  const PopupMenuItem(
+                  PopupMenuItem(
                     value: 'edit',
                     child: ListTile(
                       contentPadding: EdgeInsets.zero,
                       leading: Icon(Icons.edit_outlined),
-                      title: Text('Modifier'),
+                      title: Text(tr('Modifier')),
                     ),
                   ),
                 if (canWrite && d.status.open && d.summary.receivedTotal == 0 && d.summary.paid == 0)
@@ -172,7 +173,7 @@ class _PurchaseScreenState extends ConsumerState<PurchaseScreen> {
                     child: ListTile(
                       contentPadding: EdgeInsets.zero,
                       leading: Icon(Icons.block_rounded, color: AppColors.danger),
-                      title: Text('Annuler la commande'),
+                      title: Text(tr('Annuler la commande')),
                     ),
                   ),
               ],
@@ -194,7 +195,7 @@ class _PurchaseScreenState extends ConsumerState<PurchaseScreen> {
                     const SizedBox(height: 12),
                     _Amounts(d: d),
                     const SizedBox(height: 16),
-                    const Text('Produits', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800)),
+                    Text(tr('Produits'), style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800)),
                     const SizedBox(height: 8),
                     Card(
                       child: Column(
@@ -222,7 +223,7 @@ class _PurchaseScreenState extends ConsumerState<PurchaseScreen> {
                     ],
                     if (d.receipts.isNotEmpty || d.payments.isNotEmpty) ...[
                       const SizedBox(height: 16),
-                      const Text('Historique', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800)),
+                      Text(tr('Historique'), style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800)),
                       const SizedBox(height: 8),
                       Card(child: Column(children: [for (final e in _history(d)) e])),
                     ],
@@ -305,8 +306,10 @@ class _Header extends StatelessWidget {
             children: [
               Text(d.supplier.name, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
               Text(
-                'Commandé le ${purchaseDay(d.summary.orderDate)}'
-                '${d.summary.expectedDate == null || !d.status.open ? '' : ' · livraison ${purchaseDay(d.summary.expectedDate!)}'}',
+                tr('Commandé le {0}', [purchaseDay(d.summary.orderDate)]) +
+                    (d.summary.expectedDate == null || !d.status.open
+                        ? ''
+                        : tr(' · livraison {0}', [purchaseDay(d.summary.expectedDate!)])),
                 style: TextStyle(color: AppColors.muted, fontSize: 12.5),
               ),
             ],
@@ -338,7 +341,7 @@ class _Amounts extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  s.receivedTotal > 0 ? 'Reste à payer' : 'Total commandé',
+                  s.receivedTotal > 0 ? tr('Reste à payer') : tr('Total commandé'),
                   style: const TextStyle(color: Color(0xFFCDE9DD), fontSize: 12),
                 ),
                 Text(
@@ -365,9 +368,9 @@ class _Amounts extends StatelessWidget {
                     spacing: 16,
                     runSpacing: 4,
                     children: [
-                      _kv('Commandé', moneyShort(s.total)),
-                      _kv('Reçu', moneyShort(s.receivedTotal)),
-                      _kv('Payé', moneyShort(s.paid)),
+                      _kv(tr('Commandé'), moneyShort(s.total)),
+                      _kv(tr('Reçu'), moneyShort(s.receivedTotal)),
+                      _kv(tr('Payé'), moneyShort(s.paid)),
                     ],
                   ),
                 ],
@@ -403,12 +406,12 @@ class _LineRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final complete = line.receivedQty >= line.quantity;
-    final unit = line.unit == 'pièce' ? '' : ' ${line.unit}';
+    final unit = line.unit == 'pièce' ? '' : ' ${tr(line.unit)}';
     return ListTile(
       title: Text(line.name, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14)),
       subtitle: Text(
         '${qty(line.quantity)}$unit × ${moneyShort(line.unitCost)}'
-        '${showReceived ? ' · reçu ${qty(line.receivedQty)}/${qty(line.quantity)}' : ''}',
+        '${showReceived ? tr(' · reçu {0}/{1}', [qty(line.receivedQty), qty(line.quantity)]) : ''}',
         style: TextStyle(
           fontSize: 12.5,
           color: showReceived && complete ? AppColors.green : AppColors.muted,
@@ -440,17 +443,17 @@ class _ActionBar extends ConsumerWidget {
       if (d.status == PurchaseStatus.draft)
         Expanded(
           child: BusyButton(
-            label: 'Passer la commande',
+            label: tr('Passer la commande'),
             accent: true,
             busy: busy == 'confirm',
             onPressed: () =>
-                run('confirm', () => ref.read(repoProvider).confirmPurchase(d.id), done: 'Commande passée'),
+                run('confirm', () => ref.read(repoProvider).confirmPurchase(d.id), done: tr('Commande passée')),
           ),
         ),
       if (d.status.canReceive)
         Expanded(
           flex: 3,
-          child: BusyButton(label: 'Marchandise arrivée', busy: false, onPressed: () => onReceive(d)),
+          child: BusyButton(label: tr('Marchandise arrivée'), busy: false, onPressed: () => onReceive(d)),
         ),
       if (d.payable > 0 && d.status != PurchaseStatus.draft)
         Expanded(
@@ -459,7 +462,7 @@ class _ActionBar extends ConsumerWidget {
             style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(52)),
             onPressed: () => onPay(d),
             icon: const Icon(Icons.payments_outlined, size: 18),
-            label: const Text('Payer'),
+            label: Text(tr('Payer')),
           ),
         ),
     ];
@@ -519,13 +522,13 @@ class _ReceiveSheetState extends ConsumerState<_ReceiveSheet> {
     for (final l in _open) {
       final q = _q(l.id);
       final c = _c(l.id);
-      if (q < 0 || c < 0) return showInfo(context, 'Vérifiez la quantité et le prix de « ${l.name} »');
+      if (q < 0 || c < 0) return showInfo(context, tr('Vérifiez la quantité et le prix de « {0} »', [l.name]));
       if (q > l.remaining) {
-        return showInfo(context, '« ${l.name} » : ${qty(l.remaining)} au maximum restent à recevoir');
+        return showInfo(context, tr('« {0} » : {1} au maximum restent à recevoir', [l.name, qty(l.remaining)]));
       }
       if (q > 0) lines.add((lineId: l.id, quantity: q, unitCost: c));
     }
-    if (lines.isEmpty) return showInfo(context, 'Indiquez au moins une quantité reçue');
+    if (lines.isEmpty) return showInfo(context, tr('Indiquez au moins une quantité reçue'));
     final paid = int.tryParse(_paid.text) ?? 0;
     setState(() => _busy = true);
     try {
@@ -599,7 +602,7 @@ class _ReceiveSheetState extends ConsumerState<_ReceiveSheet> {
                 padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
                 decoration: BoxDecoration(color: warnBg, borderRadius: BorderRadius.circular(20)),
                 child: Text(
-                  'Attendu : ${qty(l.remaining)}${l.unit == 'pièce' ? '' : ' ${l.unit}'}',
+                  tr('Attendu : {0}', ['${qty(l.remaining)}${l.unit == 'pièce' ? '' : ' ${tr(l.unit)}'}']),
                   style: TextStyle(color: warnFg, fontSize: 11.5, fontWeight: FontWeight.w700),
                 ),
               ),
@@ -613,7 +616,7 @@ class _ReceiveSheetState extends ConsumerState<_ReceiveSheet> {
                   key: Key('rq_${l.id}'),
                   controller: _qty[l.id],
                   keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                  decoration: const InputDecoration(labelText: 'Reçu', isDense: true),
+                  decoration: InputDecoration(labelText: tr('Reçu'), isDense: true),
                   onChanged: (_) => setState(() {}),
                 ),
               ),
@@ -625,7 +628,7 @@ class _ReceiveSheetState extends ConsumerState<_ReceiveSheet> {
                   controller: _cost[l.id],
                   keyboardType: TextInputType.number,
                   inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-                  decoration: const InputDecoration(labelText: 'Prix unitaire', suffixText: 'F', isDense: true),
+                  decoration: InputDecoration(labelText: tr('Prix unitaire'), suffixText: 'F', isDense: true),
                   onChanged: (_) => setState(() {}),
                 ),
               ),
@@ -672,12 +675,12 @@ class _ReceiveSheetState extends ConsumerState<_ReceiveSheet> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const Text(
-                        'La marchandise est arrivée',
+                      Text(
+                        tr('La marchandise est arrivée'),
                         style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
                       ),
                       Text(
-                        'Vérifiez ce qui est arrivé et le prix. Le stock se met à jour tout seul.',
+                        tr('Vérifiez ce qui est arrivé et le prix. Le stock se met à jour tout seul.'),
                         style: TextStyle(color: AppColors.muted, fontSize: 12.5),
                       ),
                     ],
@@ -689,19 +692,16 @@ class _ReceiveSheetState extends ConsumerState<_ReceiveSheet> {
             Expanded(
               child: ListView(
                 children: [
-                  _sectionTitle(Icons.inventory_2_outlined, 'Produits reçus', AppColors.green),
+                  _sectionTitle(Icons.inventory_2_outlined, tr('Produits reçus'), AppColors.green),
                   for (final l in _open) _line(l),
                   const SizedBox(height: 6),
-                  _sectionTitle(Icons.payments_rounded, 'Payer le livreur', AppColors.accent),
+                  _sectionTitle(Icons.payments_rounded, tr('Payer le livreur'), AppColors.accent),
                   TextField(
                     key: const Key('receivePaid'),
                     controller: _paid,
                     keyboardType: TextInputType.number,
                     inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-                    decoration: const InputDecoration(
-                      labelText: 'Montant payé maintenant (facultatif)',
-                      suffixText: 'F',
-                    ),
+                    decoration: InputDecoration(labelText: tr('Montant payé maintenant (facultatif)'), suffixText: 'F'),
                     onChanged: (_) => setState(() {}),
                   ),
                   const SizedBox(height: 10),
@@ -717,9 +717,9 @@ class _ReceiveSheetState extends ConsumerState<_ReceiveSheet> {
                   TextField(
                     key: const Key('receiveNote'),
                     controller: _note,
-                    decoration: const InputDecoration(
-                      labelText: 'Note (facultatif)',
-                      hintText: 'Ex. 2 cartons abîmés',
+                    decoration: InputDecoration(
+                      labelText: tr('Note (facultatif)'),
+                      hintText: tr('Ex. 2 cartons abîmés'),
                       prefixIcon: Icon(Icons.edit_note_rounded),
                     ),
                   ),
@@ -736,7 +736,7 @@ class _ReceiveSheetState extends ConsumerState<_ReceiveSheet> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text('Valeur reçue', style: TextStyle(color: AppColors.greenDark, fontSize: 12)),
+                        Text(tr('Valeur reçue'), style: TextStyle(color: AppColors.greenDark, fontSize: 12)),
                         Text(
                           money(_value),
                           style: TextStyle(color: AppColors.greenDark, fontSize: 20, fontWeight: FontWeight.w800),
@@ -749,7 +749,7 @@ class _ReceiveSheetState extends ConsumerState<_ReceiveSheet> {
                       crossAxisAlignment: CrossAxisAlignment.end,
                       children: [
                         Text(
-                          rest > 0 ? 'Reste à payer' : 'Tout est payé',
+                          rest > 0 ? tr('Reste à payer') : tr('Tout est payé'),
                           style: TextStyle(color: AppColors.muted, fontSize: 12),
                         ),
                         if (rest > 0)
@@ -766,7 +766,7 @@ class _ReceiveSheetState extends ConsumerState<_ReceiveSheet> {
             BusyButton(
               accent: true,
               icon: Icons.check_circle_rounded,
-              label: 'Valider la réception',
+              label: tr('Valider la réception'),
               busy: _busy,
               onPressed: _save,
             ),

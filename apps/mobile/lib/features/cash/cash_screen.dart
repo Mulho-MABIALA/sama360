@@ -26,10 +26,10 @@ class CashScreen extends ConsumerWidget {
     final current = ref.watch(cashCurrentProvider);
     return AuroraScaffold(
       appBar: AppBar(
-        title: const Text('Ma caisse', style: TextStyle(fontWeight: FontWeight.w800)),
+        title: Text(tr('Ma caisse'), style: TextStyle(fontWeight: FontWeight.w800)),
         actions: [
           IconButton(
-            tooltip: 'Historique des caisses',
+            tooltip: tr('Historique des caisses'),
             icon: const Icon(Icons.history_rounded),
             onPressed: () => context.push('/cash/history'),
           ),
@@ -67,7 +67,7 @@ class _OpenFormState extends ConsumerState<_OpenForm> {
     try {
       await ref.read(repoProvider).openCash(openingFloat: int.tryParse(_float.text) ?? 0, note: _note.text);
       refreshCash(ref);
-      if (mounted) showInfo(context, 'Caisse ouverte : bonnes ventes !');
+      if (mounted) showInfo(context, tr('Caisse ouverte : bonnes ventes !'));
     } catch (e) {
       if (mounted) showError(context, e);
     } finally {
@@ -89,15 +89,17 @@ class _OpenFormState extends ConsumerState<_OpenForm> {
               child: GlossyOrb(icon: Icons.point_of_sale_rounded, color: AppColors.green, size: 68),
             ),
             const SizedBox(height: 14),
-            const Text(
-              'Ouvrir la caisse',
+            Text(
+              tr('Ouvrir la caisse'),
               textAlign: TextAlign.center,
               style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800),
             ),
             const SizedBox(height: 6),
             Text(
-              'Comptez la monnaie de départ. Le soir, XIM vous dira combien vous devez avoir '
-              'en espèces, Wave et Orange Money.',
+              tr(
+                'Comptez la monnaie de départ. Le soir, XIM vous dira combien vous devez avoir '
+                'en espèces, Wave et Orange Money.',
+              ),
               textAlign: TextAlign.center,
               style: TextStyle(color: AppColors.muted, height: 1.4),
             ),
@@ -107,7 +109,7 @@ class _OpenFormState extends ConsumerState<_OpenForm> {
               controller: _float,
               keyboardType: TextInputType.number,
               inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-              decoration: const InputDecoration(labelText: 'Fond de caisse (espèces)', suffixText: 'F'),
+              decoration: InputDecoration(labelText: tr('Fond de caisse (espèces)'), suffixText: 'F'),
               onChanged: (_) => setState(() {}),
             ),
             const SizedBox(height: 10),
@@ -117,7 +119,7 @@ class _OpenFormState extends ConsumerState<_OpenForm> {
               children: [
                 for (final v in const [0, 5000, 10000, 20000, 50000])
                   Pill(
-                    label: v == 0 ? 'Aucun' : moneyShort(v),
+                    label: v == 0 ? tr('Aucun') : moneyShort(v),
                     selected: (int.tryParse(_float.text) ?? 0) == v,
                     onTap: () => setState(() => _float.text = v == 0 ? '' : '$v'),
                   ),
@@ -127,10 +129,10 @@ class _OpenFormState extends ConsumerState<_OpenForm> {
             TextField(
               key: const Key('openingNote'),
               controller: _note,
-              decoration: const InputDecoration(labelText: 'Note (facultatif)'),
+              decoration: InputDecoration(labelText: tr('Note (facultatif)')),
             ),
             const SizedBox(height: 18),
-            BusyButton(label: 'Ouvrir ma caisse', busy: _busy, onPressed: _open),
+            BusyButton(label: tr('Ouvrir ma caisse'), busy: _busy, onPressed: _open),
           ],
         ),
       ),
@@ -152,7 +154,7 @@ class _OpenSession extends ConsumerWidget {
     );
     if (done == true && context.mounted) {
       refreshCash(ref);
-      showInfo(context, isIn ? 'Entrée enregistrée' : 'Sortie enregistrée');
+      showInfo(context, isIn ? tr('Entrée enregistrée') : tr('Sortie enregistrée'));
     }
   }
 
@@ -183,14 +185,14 @@ class _OpenSession extends ConsumerWidget {
                                 const Icon(Icons.circle, size: 10, color: AppColors.glow),
                                 const SizedBox(width: 6),
                                 Text(
-                                  'Ouverte à ${hourOf(session.openedAt)} · ${session.number}',
+                                  tr('Ouverte à {0} · {1}', [hourOf(session.openedAt), session.number]),
                                   style: const TextStyle(color: Color(0xFFCDE9DD), fontSize: 12.5),
                                 ),
                               ],
                             ),
                             const SizedBox(height: 6),
-                            const LabelWithEye(
-                              'Espèces attendues',
+                            LabelWithEye(
+                              tr('Espèces attendues'),
                               style: TextStyle(color: Color(0xFFCDE9DD), fontSize: 12.5),
                             ),
                             MaskedText(
@@ -207,9 +209,9 @@ class _OpenSession extends ConsumerWidget {
                               spacing: 16,
                               runSpacing: 4,
                               children: [
-                                _kv('Ventes', '${r.salesCount} · ${moneyShort(r.salesTotal)}'),
-                                if (r.creditTotal > 0) _kv('À crédit', moneyShort(r.creditTotal)),
-                                _kv('Fond', moneyShort(session.openingFloat)),
+                                _kv(tr('Ventes'), '${r.salesCount} · ${moneyShort(r.salesTotal)}'),
+                                if (r.creditTotal > 0) _kv(tr('À crédit'), moneyShort(r.creditTotal)),
+                                _kv(tr('Fond'), moneyShort(session.openingFloat)),
                               ],
                             ),
                           ],
@@ -219,7 +221,7 @@ class _OpenSession extends ConsumerWidget {
                   ),
                 ),
                 const SizedBox(height: 14),
-                const Text('Ce que vous devez avoir', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800)),
+                Text(tr('Ce que vous devez avoir'), style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800)),
                 const SizedBox(height: 8),
                 for (final m in r.methods)
                   Padding(
@@ -233,7 +235,7 @@ class _OpenSession extends ConsumerWidget {
                       child: OutlinedButton.icon(
                         onPressed: () => _movement(context, ref, true),
                         icon: const Icon(Icons.add_circle_outline_rounded),
-                        label: const Text('Entrée'),
+                        label: Text(tr('Entrée')),
                       ),
                     ),
                     const SizedBox(width: 10),
@@ -241,14 +243,14 @@ class _OpenSession extends ConsumerWidget {
                       child: OutlinedButton.icon(
                         onPressed: () => _movement(context, ref, false),
                         icon: const Icon(Icons.remove_circle_outline_rounded),
-                        label: const Text('Sortie'),
+                        label: Text(tr('Sortie')),
                       ),
                     ),
                   ],
                 ),
                 if (session.movements.isNotEmpty) ...[
                   const SizedBox(height: 16),
-                  const Text('Entrées et sorties', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800)),
+                  Text(tr('Entrées et sorties'), style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800)),
                   const SizedBox(height: 8),
                   CashMovementsCard(movements: session.movements),
                 ],
@@ -264,7 +266,7 @@ class _OpenSession extends ConsumerWidget {
             child: FilledButton.icon(
               onPressed: () => context.push('/cash/close'),
               icon: const Icon(Icons.lock_clock_rounded),
-              label: const Text('Fermer la caisse'),
+              label: Text(tr('Fermer la caisse')),
             ),
           ),
         ),
@@ -328,7 +330,8 @@ class CashMethodTile extends StatelessWidget {
                 ],
               ),
             ),
-          if (line.breakdown.isEmpty) Text('Aucun mouvement', style: TextStyle(color: AppColors.muted, fontSize: 13)),
+          if (line.breakdown.isEmpty)
+            Text(tr('Aucun mouvement'), style: TextStyle(color: AppColors.muted, fontSize: 13)),
         ],
       ),
     ),
@@ -381,8 +384,8 @@ class _MovementSheetState extends ConsumerState<_MovementSheet> {
   bool _busy = false;
 
   List<String> get _presets => widget.isIn
-      ? const ['Appoint du gérant', 'Monnaie ajoutée']
-      : const ['Dépôt à la banque', 'Remis au gérant', 'Monnaie rendue'];
+      ? [tr('Appoint du gérant'), tr('Monnaie ajoutée')]
+      : [tr('Dépôt à la banque'), tr('Remis au gérant'), tr('Monnaie rendue')];
 
   @override
   void dispose() {
@@ -393,13 +396,14 @@ class _MovementSheetState extends ConsumerState<_MovementSheet> {
 
   Future<void> _save() async {
     final a = int.tryParse(_amount.text) ?? 0;
-    if (a <= 0) return showInfo(context, 'Indiquez le montant');
-    if (_reason.text.trim().length < 3) return showInfo(context, 'Indiquez la raison');
+    if (a <= 0) return showInfo(context, tr('Indiquez le montant'));
+    if (_reason.text.trim().length < 3) return showInfo(context, tr('Indiquez la raison'));
     if (!widget.isIn && a > widget.cash) {
-      return showInfo(context, 'Il n’y a que ${money(widget.cash)} en espèces dans la caisse');
+      return showInfo(context, tr('Il n’y a que {0} en espèces dans la caisse', [money(widget.cash)]));
     }
     // Sortie d'argent : le code secret protège la caisse
-    if (!widget.isIn && !await confirmSensitive(context, ref, action: 'Sortie de caisse de ${money(a)}')) return;
+    final action = tr('Sortie de caisse de {0}', [money(a)]);
+    if (!widget.isIn && !await confirmSensitive(context, ref, action: action)) return;
     if (!mounted) return;
     setState(() => _busy = true);
     try {
@@ -423,13 +427,13 @@ class _MovementSheetState extends ConsumerState<_MovementSheet> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Text(
-          widget.isIn ? 'Entrée d’argent' : 'Sortie d’argent',
+          widget.isIn ? tr('Entrée d’argent') : tr('Sortie d’argent'),
           style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
         ),
         Text(
           widget.isIn
-              ? 'Espèces ajoutées dans la caisse (hors ventes)'
-              : 'Espèces retirées de la caisse (hors dépenses : utilisez « Dépense »)',
+              ? tr('Espèces ajoutées dans la caisse (hors ventes)')
+              : tr('Espèces retirées de la caisse (hors dépenses : utilisez « Dépense »)'),
           style: TextStyle(color: AppColors.muted, fontSize: 13),
         ),
         const SizedBox(height: 14),
@@ -439,13 +443,13 @@ class _MovementSheetState extends ConsumerState<_MovementSheet> {
           autofocus: true,
           keyboardType: TextInputType.number,
           inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-          decoration: const InputDecoration(labelText: 'Montant', suffixText: 'F'),
+          decoration: InputDecoration(labelText: tr('Montant'), suffixText: 'F'),
         ),
         const SizedBox(height: 10),
         TextField(
           key: const Key('movementReason'),
           controller: _reason,
-          decoration: const InputDecoration(labelText: 'Raison'),
+          decoration: InputDecoration(labelText: tr('Raison')),
         ),
         const SizedBox(height: 10),
         Wrap(
@@ -457,7 +461,7 @@ class _MovementSheetState extends ConsumerState<_MovementSheet> {
           ],
         ),
         const SizedBox(height: 16),
-        BusyButton(label: 'Enregistrer', busy: _busy, onPressed: _save),
+        BusyButton(label: tr('Enregistrer'), busy: _busy, onPressed: _save),
       ],
     ),
   );

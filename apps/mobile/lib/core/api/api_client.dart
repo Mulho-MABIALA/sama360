@@ -4,6 +4,7 @@ import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart' show ValueNotifier;
 
 import 'session_store.dart';
+import '../i18n.dart';
 
 /// Erreur métier renvoyée par l'API : { error: { code, message, details } }.
 class ApiException implements Exception {
@@ -214,14 +215,18 @@ class ApiClient {
       final err = data['error'] as Map;
       return ApiException(
         err['code'] as String? ?? 'INTERNAL',
-        err['message'] as String? ?? 'Erreur',
+        err['message'] as String? ?? tr('Erreur'),
         status: e.response?.statusCode,
         details: err['details'],
       );
     }
     if (e.response == null) {
-      return const ApiException(ApiException.network, 'Connexion impossible au serveur. Vérifiez votre connexion.');
+      return ApiException(ApiException.network, tr('Connexion impossible au serveur. Vérifiez votre connexion.'));
     }
-    return ApiException('INTERNAL', 'Erreur inattendue (${e.response?.statusCode})', status: e.response?.statusCode);
+    return ApiException(
+      'INTERNAL',
+      tr('Erreur inattendue ({0})', [e.response?.statusCode]),
+      status: e.response?.statusCode,
+    );
   }
 }

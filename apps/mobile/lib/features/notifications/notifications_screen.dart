@@ -9,6 +9,7 @@ import '../../core/providers.dart';
 import '../../core/push.dart';
 import '../../core/theme.dart';
 import '../../core/widgets.dart';
+import '../../core/i18n.dart';
 
 /// Écrans de la barre de navigation du bas.
 const tabRoutes = {'/', '/pos', '/stock', '/customers'};
@@ -39,13 +40,13 @@ const tabRoutes = {'/', '/pos', '/stock', '/customers'};
 /// « à l’instant », « il y a 12 min », « 14:20 », « hier, 09:05 », « 12 nov. ».
 String notificationTime(DateTime at, DateTime now) {
   final diff = now.difference(at);
-  if (diff.inMinutes < 1) return 'à l’instant';
-  if (diff.inMinutes < 60) return 'il y a ${diff.inMinutes} min';
+  if (diff.inMinutes < 1) return tr('à l’instant');
+  if (diff.inMinutes < 60) return tr('il y a {0} min', [diff.inMinutes]);
   final day = DateTime(at.year, at.month, at.day);
   final today = DateTime(now.year, now.month, now.day);
   final hm = '${at.hour.toString().padLeft(2, '0')}:${at.minute.toString().padLeft(2, '0')}';
   if (day == today) return hm;
-  if (today.difference(day).inDays == 1) return 'hier, $hm';
+  if (today.difference(day).inDays == 1) return tr('hier, {0}', [hm]);
   return shortDate(at);
 }
 
@@ -54,9 +55,9 @@ String notificationGroup(DateTime at, DateTime now) {
   final day = DateTime(at.year, at.month, at.day);
   final today = DateTime(now.year, now.month, now.day);
   final days = today.difference(day).inDays;
-  if (days <= 0) return 'Aujourd’hui';
-  if (days == 1) return 'Hier';
-  return 'Plus tôt';
+  if (days <= 0) return tr('Aujourd’hui');
+  if (days == 1) return tr('Hier');
+  return tr('Plus tôt');
 }
 
 class NotificationsScreen extends ConsumerStatefulWidget {
@@ -119,13 +120,13 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
         : page.value!.items.where((n) => !n.read && !_readHere.contains(n.id)).length;
     return AuroraScaffold(
       appBar: AppBar(
-        title: const Text('Notifications', style: TextStyle(fontWeight: FontWeight.w800)),
+        title: Text(tr('Notifications'), style: TextStyle(fontWeight: FontWeight.w800)),
         actions: [
           if (unread > 0)
             TextButton.icon(
               onPressed: _readAll,
               icon: const Icon(Icons.done_all_rounded, size: 18),
-              label: const Text('Tout lire'),
+              label: Text(tr('Tout lire')),
             ),
           const SizedBox(width: 8),
         ],
@@ -193,7 +194,7 @@ class _PushBannerState extends ConsumerState<PushBanner> {
     setState(() => _busy = true);
     try {
       final ok = await ref.read(pushProvider.notifier).enable();
-      if (mounted && ok) showInfo(context, 'Notifications activées sur cet appareil');
+      if (mounted && ok) showInfo(context, tr('Notifications activées sur cet appareil'));
     } catch (e) {
       if (mounted) showError(context, e);
     } finally {
@@ -224,14 +225,14 @@ class _PushBannerState extends ConsumerState<PushBanner> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    denied ? 'Notifications bloquées' : 'Être prévenu sur ce téléphone',
+                    denied ? tr('Notifications bloquées') : tr('Être prévenu sur ce téléphone'),
                     style: const TextStyle(fontWeight: FontWeight.w800),
                   ),
                   const SizedBox(height: 2),
                   Text(
                     denied
-                        ? 'Autorisez-les pour XIM dans les réglages du téléphone ou du navigateur.'
-                        : 'Commandes en ligne, stock bas, crédits en retard… même app fermée.',
+                        ? tr('Autorisez-les pour XIM dans les réglages du téléphone ou du navigateur.')
+                        : tr('Commandes en ligne, stock bas, crédits en retard… même app fermée.'),
                     style: TextStyle(color: AppColors.muted, fontSize: 13),
                   ),
                 ],
@@ -246,7 +247,7 @@ class _PushBannerState extends ConsumerState<PushBanner> {
                 onPressed: _busy ? null : _enable,
                 child: _busy
                     ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
-                    : const Text('Activer'),
+                    : Text(tr('Activer')),
               ),
             ],
           ],
@@ -267,7 +268,7 @@ class NotificationTile extends StatelessWidget {
     final n = notification;
     final (icon, color) = notificationStyle(n.kind);
     return Semantics(
-      label: n.read ? null : 'Non lue',
+      label: n.read ? null : tr('Non lue'),
       child: Glass(
         radius: 18,
         onTap: onTap,
@@ -337,10 +338,10 @@ class _Empty extends StatelessWidget {
         children: [
           Icon(Icons.notifications_none_rounded, size: 56, color: AppColors.muted),
           SizedBox(height: 12),
-          Text('Rien de nouveau', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 17)),
+          Text(tr('Rien de nouveau'), style: TextStyle(fontWeight: FontWeight.w800, fontSize: 17)),
           SizedBox(height: 6),
           Text(
-            'Stock bas, commandes en ligne, factures en retard, caisse restée ouverte : tout s’affichera ici.',
+            tr('Stock bas, commandes en ligne, factures en retard, caisse restée ouverte : tout s’affichera ici.'),
             textAlign: TextAlign.center,
             style: TextStyle(color: AppColors.muted),
           ),

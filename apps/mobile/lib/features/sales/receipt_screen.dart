@@ -196,7 +196,7 @@ class _ReceiptScreenState extends ConsumerState<ReceiptScreen> {
       title: tr('Demander l’annulation ?'),
       intro: tr('Le propriétaire ou le gérant reçoit votre demande et décide. La vente reste valable en attendant.'),
       label: tr('Motif (ex. erreur de saisie, client a rendu)'),
-      confirm: 'Envoyer la demande',
+      confirm: tr('Envoyer la demande'),
     );
     if (reason == null || !mounted) return;
     await _run('ask', () async {
@@ -213,7 +213,7 @@ class _ReceiptScreenState extends ConsumerState<ReceiptScreen> {
       title: tr('Refuser l’annulation ?'),
       intro: tr('La vente reste valable. Le vendeur est prévenu.'),
       label: tr('Motif (facultatif)'),
-      confirm: 'Refuser',
+      confirm: tr('Refuser'),
       required: false,
     );
     if (reason == null || !mounted) return;

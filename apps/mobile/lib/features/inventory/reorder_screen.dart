@@ -10,6 +10,7 @@ import '../../core/theme.dart';
 import '../../core/widgets.dart';
 import '../catalog/product_photo.dart' show ProductThumb;
 import '../team/team_screen.dart' show openUrlProvider;
+import '../../core/i18n.dart';
 
 final reorderProvider = FutureProvider.autoDispose<({List<ReorderItem> items, int? estimatedCost})>((ref) {
   ref.watch(scopeProvider);
@@ -31,20 +32,23 @@ class _ReorderScreenState extends ConsumerState<ReorderScreen> {
   int _q(ReorderItem i) => _qty[i.productId] ?? i.suggested;
 
   String _why(ReorderItem i) {
-    if (i.onHand <= 0) return 'En rupture';
-    if (i.daysLeft == null) return 'Il en reste ${qty(i.onHand)} (sous le seuil d’alerte)';
-    final rate = i.perDay >= 1 ? '${qty(i.perDay)} par jour' : '${qty(i.perDay * 7)} par semaine';
-    return 'Il en reste ${qty(i.onHand)} · vous en vendez $rate · '
-        '${i.daysLeft == 0 ? 'rupture aujourd’hui' : 'rupture dans ${i.daysLeft} j'}';
+    if (i.onHand <= 0) return tr('En rupture');
+    if (i.daysLeft == null) return tr('Il en reste {0} (sous le seuil d’alerte)', [qty(i.onHand)]);
+    final rate = i.perDay >= 1 ? tr('{0} par jour', [qty(i.perDay)]) : tr('{0} par semaine', [qty(i.perDay * 7)]);
+    return tr('Il en reste {0} · vous en vendez {1} · {2}', [
+      qty(i.onHand),
+      rate,
+      i.daysLeft == 0 ? tr('rupture aujourd’hui') : tr('rupture dans {0} j', [i.daysLeft]),
+    ]);
   }
 
   void _whatsApp(List<ReorderItem> items) {
     final chosen = items.where((i) => _q(i) > 0).toList();
-    final text = StringBuffer('Bonjour, je voudrais commander :\n');
+    final text = StringBuffer(tr('Bonjour, je voudrais commander :\n'));
     for (final i in chosen) {
       text.writeln('- ${i.name} : ${_q(i)}');
     }
-    text.write('Merci de me confirmer les prix et la livraison.');
+    text.write(tr('Merci de me confirmer les prix et la livraison.'));
     ref.read(openUrlProvider)(Uri.parse('https://wa.me/?text=${Uri.encodeComponent(text.toString())}'));
   }
 
@@ -69,18 +73,18 @@ class _ReorderScreenState extends ConsumerState<ReorderScreen> {
     final r = ref.watch(reorderProvider);
     return AuroraScaffold(
       appBar: AppBar(
-        title: const Text('À commander', style: TextStyle(fontWeight: FontWeight.w800)),
+        title: Text(tr('À commander'), style: TextStyle(fontWeight: FontWeight.w800)),
       ),
       body: AsyncView(
         value: r,
         onRetry: () => ref.invalidate(reorderProvider),
         data: (d) {
           if (d.items.isEmpty) {
-            return const EmptyHint(
+            return EmptyHint(
               key: Key('reorder_empty'),
               icon: Icons.inventory_rounded,
-              title: 'Rien à commander pour l’instant',
-              text: 'XIM surveille vos ventes : les articles qui vont manquer dans la semaine apparaîtront ici.',
+              title: tr('Rien à commander pour l’instant'),
+              text: tr('XIM surveille vos ventes : les articles qui vont manquer dans la semaine apparaîtront ici.'),
             );
           }
           final chosen = d.items.where((i) => _q(i) > 0).toList();
@@ -93,8 +97,10 @@ class _ReorderScreenState extends ConsumerState<ReorderScreen> {
                   padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
                   children: [
                     Text(
-                      'D’après vos ventes des 30 derniers jours : ce qui va manquer cette semaine, '
-                      'et de quoi tenir deux semaines. Ajustez les quantités si besoin.',
+                      tr(
+                        'D’après vos ventes des 30 derniers jours : ce qui va manquer cette semaine, '
+                        'et de quoi tenir deux semaines. Ajustez les quantités si besoin.',
+                      ),
                       style: TextStyle(color: AppColors.muted),
                     ),
                     const SizedBox(height: 12),
@@ -166,7 +172,9 @@ class _ReorderScreenState extends ConsumerState<ReorderScreen> {
                         Padding(
                           padding: const EdgeInsets.only(bottom: 8),
                           child: Text(
-                            '${chosen.length} article${chosen.length > 1 ? 's' : ''} · environ ${money(cost)} au prix d’achat',
+                            (chosen.length > 1
+                                ? tr('{0} articles · environ {1} au prix d’achat', [chosen.length, money(cost)])
+                                : tr('{0} article · environ {1} au prix d’achat', [chosen.length, money(cost)])),
                             key: const Key('reorder_total'),
                             textAlign: TextAlign.center,
                             style: const TextStyle(fontWeight: FontWeight.w800),
@@ -181,7 +189,7 @@ class _ReorderScreenState extends ConsumerState<ReorderScreen> {
                                 key: const Key('reorder_whatsapp'),
                                 onPressed: chosen.isEmpty ? null : () => _whatsApp(d.items),
                                 icon: const Icon(Icons.send_rounded),
-                                label: const Text('Envoyer au fournisseur'),
+                                label: Text(tr('Envoyer au fournisseur')),
                               ),
                             ),
                           ),
@@ -194,7 +202,7 @@ class _ReorderScreenState extends ConsumerState<ReorderScreen> {
                                   key: const Key('reorder_order'),
                                   onPressed: chosen.isEmpty ? null : () => _order(d.items),
                                   icon: const Icon(Icons.shopping_cart_checkout_rounded),
-                                  label: const Text('Créer la commande'),
+                                  label: Text(tr('Créer la commande')),
                                 ),
                               ),
                             ),

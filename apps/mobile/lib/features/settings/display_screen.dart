@@ -7,6 +7,7 @@ import '../../core/glass.dart';
 import '../../core/providers.dart';
 import '../../core/theme.dart';
 import '../../core/widgets.dart';
+import '../../core/i18n.dart';
 
 /// Affichage : mode clair / sombre, grands caractères et couleur de la boutique.
 class DisplaySettingsScreen extends ConsumerStatefulWidget {
@@ -25,7 +26,7 @@ class _DisplaySettingsScreenState extends ConsumerState<DisplaySettingsScreen> {
       await ref.read(repoProvider).updateBrandColor(hex);
       ref.invalidate(currentBusinessProvider);
       await ref.read(currentBusinessProvider.future);
-      if (mounted) showInfo(context, 'Couleur de la boutique enregistrée');
+      if (mounted) showInfo(context, tr('Couleur de la boutique enregistrée'));
     } catch (e) {
       if (mounted) showError(context, e);
     } finally {
@@ -41,12 +42,12 @@ class _DisplaySettingsScreenState extends ConsumerState<DisplaySettingsScreen> {
     final canBrand = ref.can('business:update');
     return AuroraScaffold(
       appBar: AppBar(
-        title: const Text('Affichage', style: TextStyle(fontWeight: FontWeight.w800)),
+        title: Text(tr('Affichage'), style: TextStyle(fontWeight: FontWeight.w800)),
       ),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 4, 16, 28),
         children: [
-          const _Title('Apparence'),
+          _Title(tr('Apparence')),
           Glass(
             radius: 22,
             padding: const EdgeInsets.all(14),
@@ -55,29 +56,37 @@ class _DisplaySettingsScreenState extends ConsumerState<DisplaySettingsScreen> {
               children: [
                 SegmentedButton<ThemeMode>(
                   showSelectedIcon: false,
-                  segments: const [
-                    ButtonSegment(value: ThemeMode.light, icon: Icon(Icons.light_mode_rounded), label: Text('Clair')),
+                  segments: [
+                    ButtonSegment(
+                      value: ThemeMode.light,
+                      icon: Icon(Icons.light_mode_rounded),
+                      label: Text(tr('Clair')),
+                    ),
                     ButtonSegment(
                       value: ThemeMode.system,
                       icon: Icon(Icons.brightness_auto_rounded),
-                      label: Text('Auto'),
+                      label: Text(tr('Auto')),
                     ),
-                    ButtonSegment(value: ThemeMode.dark, icon: Icon(Icons.dark_mode_rounded), label: Text('Sombre')),
+                    ButtonSegment(
+                      value: ThemeMode.dark,
+                      icon: Icon(Icons.dark_mode_rounded),
+                      label: Text(tr('Sombre')),
+                    ),
                   ],
                   selected: {display.mode},
                   onSelectionChanged: (s) => notifier.setMode(s.first),
                 ),
                 const SizedBox(height: 10),
                 Text(switch (display.mode) {
-                  ThemeMode.system => 'Suit le réglage du téléphone.',
-                  ThemeMode.light => 'Fond clair (par défaut) : idéal en plein soleil.',
-                  ThemeMode.dark => 'Toujours sombre : repose les yeux et économise la batterie.',
+                  ThemeMode.system => tr('Suit le réglage du téléphone.'),
+                  ThemeMode.light => tr('Fond clair (par défaut) : idéal en plein soleil.'),
+                  ThemeMode.dark => tr('Toujours sombre : repose les yeux et économise la batterie.'),
                 }, style: TextStyle(color: AppColors.muted, fontSize: 13)),
               ],
             ),
           ),
           const SizedBox(height: 18),
-          const _Title('Lecture'),
+          _Title(tr('Lecture')),
           Glass(
             radius: 22,
             padding: const EdgeInsets.fromLTRB(4, 4, 4, 12),
@@ -86,9 +95,9 @@ class _DisplaySettingsScreenState extends ConsumerState<DisplaySettingsScreen> {
                 SwitchListTile(
                   value: display.largeText,
                   onChanged: notifier.setLargeText,
-                  title: const Text('Grands caractères', style: TextStyle(fontWeight: FontWeight.w700)),
+                  title: Text(tr('Grands caractères'), style: TextStyle(fontWeight: FontWeight.w700)),
                   subtitle: Text(
-                    'Tous les textes de l’app en plus grand.',
+                    tr('Tous les textes de l’app en plus grand.'),
                     style: TextStyle(color: AppColors.muted, fontSize: 13),
                   ),
                 ),
@@ -96,9 +105,9 @@ class _DisplaySettingsScreenState extends ConsumerState<DisplaySettingsScreen> {
                   padding: const EdgeInsets.symmetric(horizontal: 16),
                   child: Row(
                     children: [
-                      Text('Aperçu : ', style: TextStyle(color: AppColors.muted)),
+                      Text(tr('Aperçu : '), style: TextStyle(color: AppColors.muted)),
                       Text(
-                        '${moneyShort(86500)} · 12 ventes',
+                        tr('{0} · 12 ventes', [moneyShort(86500)]),
                         key: const Key('display_preview'),
                         style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16),
                       ),
@@ -110,7 +119,7 @@ class _DisplaySettingsScreenState extends ConsumerState<DisplaySettingsScreen> {
           ),
           if (canBrand) ...[
             const SizedBox(height: 18),
-            const _Title('Couleur de la boutique'),
+            _Title(tr('Couleur de la boutique')),
             Glass(
               radius: 22,
               padding: const EdgeInsets.all(14),
@@ -118,7 +127,9 @@ class _DisplaySettingsScreenState extends ConsumerState<DisplaySettingsScreen> {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   Text(
-                    'Elle colore les boutons de l’app pour toute l’équipe, vos reçus, vos factures et votre boutique en ligne.',
+                    tr(
+                      'Elle colore les boutons de l’app pour toute l’équipe, vos reçus, vos factures et votre boutique en ligne.',
+                    ),
                     style: TextStyle(color: AppColors.muted, fontSize: 13),
                   ),
                   const SizedBox(height: 14),
@@ -128,7 +139,7 @@ class _DisplaySettingsScreenState extends ConsumerState<DisplaySettingsScreen> {
                     children: [
                       for (final (name, color) in brandChoices)
                         _Swatch(
-                          name: name,
+                          name: tr(name),
                           color: color,
                           selected: brand.toARGB32() == color.toARGB32(),
                           busy:
@@ -172,7 +183,7 @@ class _Swatch extends StatelessWidget {
   Widget build(BuildContext context) => Semantics(
     button: true,
     selected: selected,
-    label: 'Couleur $name',
+    label: tr('Couleur {0}', [name]),
     child: InkResponse(
       onTap: onTap,
       radius: 30,
@@ -221,14 +232,14 @@ class _BrandPreview extends StatelessWidget {
   Widget build(BuildContext context) => Row(
     children: [
       Expanded(
-        child: ConfirmButton(label: 'Encaisser', onPressed: () {}),
+        child: ConfirmButton(label: tr('Encaisser'), onPressed: () {}),
       ),
       const SizedBox(width: 12),
       Container(
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
         decoration: BoxDecoration(color: AppColors.greenSoft, borderRadius: BorderRadius.circular(999)),
         child: Text(
-          'Payée',
+          tr('Payée'),
           style: TextStyle(color: AppColors.greenDark, fontWeight: FontWeight.w800),
         ),
       ),

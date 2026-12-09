@@ -14,6 +14,7 @@ import '../../core/widgets.dart';
 import '../catalog/barcode_scanner.dart';
 import '../catalog/product_photo.dart';
 import 'invoice_scan_screen.dart';
+import '../../core/i18n.dart';
 
 /// Quantité proposée pour un produit en stock bas : de quoi remonter à deux fois le seuil.
 double suggestedReorder(StockItem i) {
@@ -125,7 +126,7 @@ class _PurchaseEditorScreenState extends ConsumerState<PurchaseEditorScreen> {
     final stock = await ref.read(stockProvider.future);
     final low = stock.items.where((i) => i.low).toList();
     if (low.isEmpty) {
-      if (!silent && mounted) showInfo(context, 'Aucun produit en stock bas');
+      if (!silent && mounted) showInfo(context, tr('Aucun produit en stock bas'));
       return;
     }
     final products = {for (final p in await ref.read(productsProvider.future)) p.id: p};
@@ -146,7 +147,7 @@ class _PurchaseEditorScreenState extends ConsumerState<PurchaseEditorScreen> {
     }
     if (mounted) {
       setState(() {});
-      if (!silent) showInfo(context, '$added produit(s) en stock bas ajouté(s)');
+      if (!silent) showInfo(context, tr('{0} produit(s) en stock bas ajouté(s)', [added]));
     }
   }
 
@@ -167,7 +168,9 @@ class _PurchaseEditorScreenState extends ConsumerState<PurchaseEditorScreen> {
     try {
       final p = await ref.read(repoProvider).productByCode(code);
       if (!mounted) return;
-      if (p == null) return showInfo(context, 'Aucun produit avec le code $code : créez sa fiche dans le stock');
+      if (p == null) {
+        return showInfo(context, tr('Aucun produit avec le code {0} : créez sa fiche dans le stock', [code]));
+      }
       _add(p);
     } catch (e) {
       if (mounted) showError(context, e);
@@ -197,10 +200,10 @@ class _PurchaseEditorScreenState extends ConsumerState<PurchaseEditorScreen> {
   }
 
   Future<void> _save({bool draft = false}) async {
-    if (_supplier == null) return showInfo(context, 'Choisissez le fournisseur');
-    if (_lines.isEmpty) return showInfo(context, 'Ajoutez au moins un produit');
+    if (_supplier == null) return showInfo(context, tr('Choisissez le fournisseur'));
+    if (_lines.isEmpty) return showInfo(context, tr('Ajoutez au moins un produit'));
     final paid = int.tryParse(_paid.text) ?? 0;
-    if (_alreadyReceived && paid > _total) return showInfo(context, 'Le montant payé dépasse le total');
+    if (_alreadyReceived && paid > _total) return showInfo(context, tr('Le montant payé dépasse le total'));
     final now = DateTime.now();
     final today = DateTime(now.year, now.month, now.day);
     final body = SamaRepository.purchaseBody(
@@ -222,12 +225,12 @@ class _PurchaseEditorScreenState extends ConsumerState<PurchaseEditorScreen> {
       showInfo(
         context,
         _editing
-            ? 'Bon modifié'
+            ? tr('Bon modifié')
             : _alreadyReceived
-            ? 'Achat enregistré : le stock est à jour'
+            ? tr('Achat enregistré : le stock est à jour')
             : draft
-            ? 'Enregistré, pas encore envoyé'
-            : 'Commande ${d.number} créée',
+            ? tr('Enregistré, pas encore envoyé')
+            : tr('Commande {0} créée', [d.number]),
       );
       if (_editing) {
         context.pop();
@@ -247,7 +250,10 @@ class _PurchaseEditorScreenState extends ConsumerState<PurchaseEditorScreen> {
     return AuroraScaffold(
       maxContentWidth: 760, // formulaire : largeur confortable sur grand écran
       appBar: AppBar(
-        title: Text(_editing ? 'Modifier le bon' : 'Nouvel achat', style: const TextStyle(fontWeight: FontWeight.w800)),
+        title: Text(
+          _editing ? tr('Modifier le bon') : tr('Nouvel achat'),
+          style: const TextStyle(fontWeight: FontWeight.w800),
+        ),
       ),
       body: !_loaded
           ? const Center(child: CircularProgressIndicator())
@@ -258,12 +264,12 @@ class _PurchaseEditorScreenState extends ConsumerState<PurchaseEditorScreen> {
                     padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
                     children: [
                       _Section(
-                        title: 'Fournisseur',
+                        title: tr('Fournisseur'),
                         child: _supplier == null
                             ? OutlinedButton.icon(
                                 onPressed: _pickSupplier,
                                 icon: const Icon(Icons.storefront_rounded),
-                                label: const Text('Choisir le fournisseur'),
+                                label: Text(tr('Choisir le fournisseur')),
                               )
                             : ListTile(
                                 contentPadding: EdgeInsets.zero,
@@ -274,12 +280,12 @@ class _PurchaseEditorScreenState extends ConsumerState<PurchaseEditorScreen> {
                                 ),
                                 title: Text(_supplier!.name, style: const TextStyle(fontWeight: FontWeight.w800)),
                                 subtitle: _supplier!.phone == null ? null : Text(intlPhone(_supplier!.phone!)),
-                                trailing: TextButton(onPressed: _pickSupplier, child: const Text('Changer')),
+                                trailing: TextButton(onPressed: _pickSupplier, child: Text(tr('Changer'))),
                               ),
                       ),
                       const SizedBox(height: 12),
                       _Section(
-                        title: 'Produits',
+                        title: tr('Produits'),
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
@@ -287,7 +293,7 @@ class _PurchaseEditorScreenState extends ConsumerState<PurchaseEditorScreen> {
                               Padding(
                                 padding: EdgeInsets.only(bottom: 8),
                                 child: Text(
-                                  'Ajoutez les produits à acheter : le prix proposé est votre coût d’achat actuel.',
+                                  tr('Ajoutez les produits à acheter : le prix proposé est votre coût d’achat actuel.'),
                                   style: TextStyle(color: AppColors.muted, fontSize: 13),
                                 ),
                               ),
@@ -308,13 +314,13 @@ class _PurchaseEditorScreenState extends ConsumerState<PurchaseEditorScreen> {
                             Row(
                               children: [
                                 for (final (i, b) in [
-                                  (Icons.inventory_2_rounded, 'Produit', _pickProduct, const Color(0xFF0F9D6B)),
-                                  (Icons.qr_code_scanner_rounded, 'Scanner', _scan, const Color(0xFF2563EB)),
-                                  (Icons.trending_down_rounded, 'Stock bas', _addLowStock, const Color(0xFFEA580C)),
+                                  (Icons.inventory_2_rounded, tr('Produit'), _pickProduct, const Color(0xFF0F9D6B)),
+                                  (Icons.qr_code_scanner_rounded, tr('Scanner'), _scan, const Color(0xFF2563EB)),
+                                  (Icons.trending_down_rounded, tr('Stock bas'), _addLowStock, const Color(0xFFEA580C)),
                                   if (!_editing && _lines.isEmpty)
                                     (
                                       Icons.document_scanner_rounded,
-                                      'Facture',
+                                      tr('Facture'),
                                       () => startInvoiceScan(context, ref, replace: true),
                                       const Color(0xFF7A5AF8),
                                     ),
@@ -358,7 +364,7 @@ class _PurchaseEditorScreenState extends ConsumerState<PurchaseEditorScreen> {
                       const SizedBox(height: 12),
                       if (!_editing) ...[
                         _Section(
-                          title: 'Livraison',
+                          title: tr('Livraison'),
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.stretch,
                             children: [
@@ -367,12 +373,12 @@ class _PurchaseEditorScreenState extends ConsumerState<PurchaseEditorScreen> {
                                 contentPadding: EdgeInsets.zero,
                                 value: _alreadyReceived,
                                 onChanged: (v) => setState(() => _alreadyReceived = v),
-                                title: const Text(
-                                  'Marchandise déjà reçue',
+                                title: Text(
+                                  tr('Marchandise déjà reçue'),
                                   style: TextStyle(fontWeight: FontWeight.w700),
                                 ),
-                                subtitle: const Text(
-                                  'Achat au marché ou chez le grossiste : le stock est mis à jour tout de suite',
+                                subtitle: Text(
+                                  tr('Achat au marché ou chez le grossiste : le stock est mis à jour tout de suite'),
                                   style: TextStyle(fontSize: 12),
                                 ),
                               ),
@@ -384,12 +390,12 @@ class _PurchaseEditorScreenState extends ConsumerState<PurchaseEditorScreen> {
                                   keyboardType: TextInputType.number,
                                   inputFormatters: [FilteringTextInputFormatter.digitsOnly],
                                   decoration: InputDecoration(
-                                    labelText: 'Montant payé maintenant',
+                                    labelText: tr('Montant payé maintenant'),
                                     suffixText: 'F',
-                                    helperText: _total > 0 ? 'Laissez vide si vous payez plus tard' : null,
+                                    helperText: _total > 0 ? tr('Laissez vide si vous payez plus tard') : null,
                                     suffixIcon: TextButton(
                                       onPressed: () => setState(() => _paid.text = '$_total'),
-                                      child: const Text('Tout'),
+                                      child: Text(tr('Tout')),
                                     ),
                                   ),
                                   onChanged: (_) => setState(() {}),
@@ -408,7 +414,7 @@ class _PurchaseEditorScreenState extends ConsumerState<PurchaseEditorScreen> {
                                   ],
                                 ),
                               ] else ...[
-                                Text('Livraison attendue', style: TextStyle(color: AppColors.muted, fontSize: 13)),
+                                Text(tr('Livraison attendue'), style: TextStyle(color: AppColors.muted, fontSize: 13)),
                                 const SizedBox(height: 8),
                                 Wrap(
                                   spacing: 8,
@@ -416,12 +422,12 @@ class _PurchaseEditorScreenState extends ConsumerState<PurchaseEditorScreen> {
                                   children: [
                                     for (final d in const [1, 3, 7, 14])
                                       Pill(
-                                        label: d == 1 ? 'Demain' : 'Sous $d jours',
+                                        label: d == 1 ? tr('Demain') : tr('Sous {0} jours', [d]),
                                         selected: _deliveryDays == d,
                                         onTap: () => setState(() => _deliveryDays = d),
                                       ),
                                     Pill(
-                                      label: 'Pas de date',
+                                      label: tr('Pas de date'),
                                       selected: _deliveryDays == null,
                                       onTap: () => setState(() => _deliveryDays = null),
                                     ),
@@ -434,13 +440,13 @@ class _PurchaseEditorScreenState extends ConsumerState<PurchaseEditorScreen> {
                         const SizedBox(height: 12),
                       ],
                       _Section(
-                        title: 'Note',
+                        title: tr('Note'),
                         child: TextField(
                           key: const Key('purchaseNote'),
                           controller: _note,
                           minLines: 1,
                           maxLines: 3,
-                          decoration: const InputDecoration(hintText: 'Ex. livrer à la boutique de Sandaga'),
+                          decoration: InputDecoration(hintText: tr('Ex. livrer à la boutique de Sandaga')),
                         ),
                       ),
                     ],
@@ -458,7 +464,7 @@ class _PurchaseEditorScreenState extends ConsumerState<PurchaseEditorScreen> {
                           children: [
                             Expanded(
                               child: Text(
-                                'Total',
+                                tr('Total'),
                                 style: TextStyle(color: AppColors.muted, fontWeight: FontWeight.w600),
                               ),
                             ),
@@ -468,10 +474,10 @@ class _PurchaseEditorScreenState extends ConsumerState<PurchaseEditorScreen> {
                         const SizedBox(height: 10),
                         BusyButton(
                           label: _editing
-                              ? 'Enregistrer les modifications'
+                              ? tr('Enregistrer les modifications')
                               : _alreadyReceived
-                              ? 'Enregistrer l’achat'
-                              : 'Passer la commande',
+                              ? tr('Enregistrer l’achat')
+                              : tr('Passer la commande'),
                           busy: _busy,
                           onPressed: () => _save(),
                           accent: true,
@@ -479,7 +485,7 @@ class _PurchaseEditorScreenState extends ConsumerState<PurchaseEditorScreen> {
                         if (!_editing && !_alreadyReceived)
                           TextButton(
                             onPressed: _busy ? null : () => _save(draft: true),
-                            child: const Text('Enregistrer sans envoyer'),
+                            child: Text(tr('Enregistrer sans envoyer')),
                           ),
                       ],
                     ),
@@ -535,21 +541,21 @@ class _LineTile extends StatelessWidget {
               children: [
                 Text(line.name, style: const TextStyle(fontWeight: FontWeight.w700)),
                 Text(
-                  '${qty(line.quantity)} × ${moneyShort(line.unitCost)} = ${moneyShort(line.total)}',
+                  tr('{0} × {1} = {2}', [qty(line.quantity), moneyShort(line.unitCost), moneyShort(line.total)]),
                   style: TextStyle(fontSize: 13, color: AppColors.muted),
                 ),
               ],
             ),
           ),
           IconButton(
-            tooltip: line.quantity <= 1 ? 'Retirer ${line.name}' : 'Une de moins',
+            tooltip: line.quantity <= 1 ? tr('Retirer {0}', [line.name]) : tr('Une de moins'),
             onPressed: onMinus,
             icon: line.quantity <= 1
                 ? Icon(Icons.delete_rounded, color: AppColors.danger)
                 : const Icon(Icons.remove_circle_outline_rounded),
           ),
           Text(qty(line.quantity), style: const TextStyle(fontWeight: FontWeight.w800)),
-          IconButton(tooltip: 'Une de plus', onPressed: onPlus, icon: const Icon(Icons.add_circle_outline_rounded)),
+          IconButton(tooltip: tr('Une de plus'), onPressed: onPlus, icon: const Icon(Icons.add_circle_outline_rounded)),
         ],
       ),
     ),
@@ -598,7 +604,7 @@ class _LineSheetState extends ConsumerState<_LineSheet> {
     var q = _q;
     var c = _c;
     if (q == null || q <= 0 || c == null) {
-      setState(() => _error = 'Quantité et prix d’achat sont nécessaires');
+      setState(() => _error = tr('Quantité et prix d’achat sont nécessaires'));
       return;
     }
     // Le stock et le coût restent à l'unité
@@ -629,7 +635,7 @@ class _LineSheetState extends ConsumerState<_LineSheet> {
               children: [
                 Pill(
                   key: const Key('plByUnit'),
-                  label: unit == null ? 'À la pièce' : 'Au $unit',
+                  label: unit == null ? tr('À la pièce') : tr('Au {0}', [unit]),
                   selected: !_byPack,
                   onTap: () => _switch(false, pack.packSize!),
                 ),
@@ -654,7 +660,7 @@ class _LineSheetState extends ConsumerState<_LineSheet> {
                   keyboardType: const TextInputType.numberWithOptions(decimal: true),
                   onChanged: (_) => setState(() {}),
                   decoration: InputDecoration(
-                    labelText: _byPack ? '${pack!.packName}s' : 'Quantité',
+                    labelText: _byPack ? '${pack!.packName}s' : tr('Quantité'),
                     suffixText: _byPack ? null : unit,
                   ),
                 ),
@@ -669,7 +675,9 @@ class _LineSheetState extends ConsumerState<_LineSheet> {
                   inputFormatters: [FilteringTextInputFormatter.digitsOnly],
                   onChanged: (_) => setState(() {}),
                   decoration: InputDecoration(
-                    labelText: _byPack ? 'Prix d’achat du ${pack!.packName!.toLowerCase()}' : 'Prix d’achat unitaire',
+                    labelText: _byPack
+                        ? tr('Prix d’achat du {0}', [pack!.packName!.toLowerCase()])
+                        : tr('Prix d’achat unitaire'),
                     suffixText: 'F',
                   ),
                 ),
@@ -680,8 +688,10 @@ class _LineSheetState extends ConsumerState<_LineSheet> {
             Padding(
               padding: const EdgeInsets.only(top: 8),
               child: Text(
-                '= ${qty(q * pack!.packSize!)}${unit == null ? ' pièces' : ' $unit'} en stock, '
-                '${moneyShort((c / pack.packSize!).round())} ${unit == null ? 'la pièce' : 'le $unit'}',
+                tr('= {0} en stock, {1}', [
+                  '${qty(q * pack!.packSize!)} ${unit == null ? tr('pièces') : tr(unit)}',
+                  '${moneyShort((c / pack.packSize!).round())}${unit == null ? tr(' la pièce') : tr(' le {0}', [tr(unit)])}',
+                ]),
                 style: TextStyle(color: AppColors.green, fontWeight: FontWeight.w700),
               ),
             ),
@@ -691,7 +701,7 @@ class _LineSheetState extends ConsumerState<_LineSheet> {
               child: Text(_error!, style: TextStyle(color: AppColors.danger)),
             ),
           const SizedBox(height: 16),
-          FilledButton(onPressed: _ok, child: const Text('Valider')),
+          FilledButton(onPressed: _ok, child: Text(tr('Valider'))),
         ],
       ),
     );
@@ -719,8 +729,8 @@ class ProductPickerState extends ConsumerState<ProductPicker> {
           children: [
             TextField(
               autofocus: true,
-              decoration: const InputDecoration(
-                hintText: 'Rechercher un produit',
+              decoration: InputDecoration(
+                hintText: tr('Rechercher un produit'),
                 prefixIcon: Icon(Icons.search),
                 isDense: true,
               ),
@@ -742,7 +752,10 @@ class ProductPickerState extends ConsumerState<ProductPicker> {
                       return ListTile(
                         leading: ProductThumb(name: p.name, fileId: p.imageFileId, size: 44),
                         title: Text(p.name, style: const TextStyle(fontWeight: FontWeight.w700)),
-                        subtitle: Text('Coût d’achat ${moneyShort(p.cost)}', style: const TextStyle(fontSize: 12)),
+                        subtitle: Text(
+                          tr('Coût d’achat {0}', [moneyShort(p.cost)]),
+                          style: const TextStyle(fontSize: 12),
+                        ),
                         onTap: () => Navigator.pop(context, p),
                       );
                     },
@@ -776,7 +789,7 @@ class SupplierPickerState extends ConsumerState<SupplierPicker> {
         var busy = false;
         return StatefulBuilder(
           builder: (ctx, setState) => AlertDialog(
-            title: const Text('Nouveau fournisseur'),
+            title: Text(tr('Nouveau fournisseur')),
             content: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
@@ -785,14 +798,14 @@ class SupplierPickerState extends ConsumerState<SupplierPicker> {
                   controller: name,
                   autofocus: true,
                   textCapitalization: TextCapitalization.words,
-                  decoration: const InputDecoration(labelText: 'Nom'),
+                  decoration: InputDecoration(labelText: tr('Nom')),
                 ),
                 const SizedBox(height: 12),
                 TextField(
                   controller: phone,
                   keyboardType: TextInputType.phone,
                   decoration: InputDecoration(
-                    labelText: 'Téléphone (facultatif)',
+                    labelText: tr('Téléphone (facultatif)'),
                     prefixText: '+${ref.read(countryProvider).dial} ',
                   ),
                 ),
@@ -826,7 +839,7 @@ class SupplierPickerState extends ConsumerState<SupplierPicker> {
                           if (ctx.mounted) showError(ctx, e);
                         }
                       },
-                child: const Text('Créer'),
+                child: Text(tr('Créer')),
               ),
             ]),
           ),
@@ -845,20 +858,20 @@ class SupplierPickerState extends ConsumerState<SupplierPicker> {
         children: [
           Row(
             children: [
-              const Expanded(
-                child: Text('Choisir le fournisseur', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+              Expanded(
+                child: Text(tr('Choisir le fournisseur'), style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
               ),
               TextButton.icon(
                 onPressed: _create,
                 icon: const Icon(Icons.add_business_rounded),
-                label: const Text('Nouveau'),
+                label: Text(tr('Nouveau')),
               ),
             ],
           ),
           const SizedBox(height: 8),
           TextField(
-            decoration: const InputDecoration(
-              hintText: 'Nom ou téléphone',
+            decoration: InputDecoration(
+              hintText: tr('Nom ou téléphone'),
               prefixIcon: Icon(Icons.search),
               isDense: true,
             ),
@@ -872,7 +885,7 @@ class SupplierPickerState extends ConsumerState<SupplierPicker> {
               data: (rows) => rows.isEmpty
                   ? Center(
                       child: Text(
-                        'Aucun fournisseur : créez-le avec « Nouveau »',
+                        tr('Aucun fournisseur : créez-le avec « Nouveau »'),
                         style: TextStyle(color: AppColors.muted),
                       ),
                     )
@@ -892,7 +905,7 @@ class SupplierPickerState extends ConsumerState<SupplierPicker> {
                           subtitle: s.phone == null ? null : Text(displayPhone(s.phone!)),
                           trailing: s.due > 0
                               ? Text(
-                                  'dû ${moneyShort(s.due)}',
+                                  tr('dû {0}', [moneyShort(s.due)]),
                                   style: TextStyle(color: AppColors.warn, fontWeight: FontWeight.w700),
                                 )
                               : null,

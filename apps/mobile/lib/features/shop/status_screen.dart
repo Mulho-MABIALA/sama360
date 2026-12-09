@@ -17,6 +17,7 @@ import '../../core/widgets.dart';
 import '../sales/receipt_screen.dart' show receiptActionsProvider, whatsAppUri;
 import '../catalog/product_photo.dart';
 import 'shop_screen.dart' show shopUrl;
+import '../../core/i18n.dart';
 
 // ───────────────────────────────────────────────────────────── logique
 
@@ -47,12 +48,12 @@ String statusCaption({
   String? link,
 }) {
   final lines = [
-    '${percent > 0 ? '🔥' : '✨'} $headline chez $business',
+    '${percent > 0 ? '🔥' : '✨'} ${tr('{0} chez {1}', [headline, business])}',
     for (final p in products)
       percent > 0
-          ? '• ${p.name} : ${_m(promoPrice(p.price, percent))} au lieu de ${_m(p.price)}'
+          ? tr('• {0} : {1} au lieu de {2}', [p.name, _m(promoPrice(p.price, percent)), _m(p.price)])
           : '• ${p.name} : ${_m(p.price)}',
-    if (link != null) '👉 Commandez ici : $link',
+    if (link != null) tr('👉 Commandez ici : {0}', [link]),
   ];
   return lines.join('\n');
 }
@@ -65,13 +66,17 @@ enum StatusTheme {
   soleil('Soleil', [Color(0xFFFF8A00), Color(0xFFD9381E)], Color(0xFFFFE27A)),
   rose('Rose', [Color(0xFFDB2777), Color(0xFF7A1F5C)], Color(0xFFFFD1E6));
 
-  const StatusTheme(this.label, this.colors, this.accent);
-  final String label;
+  const StatusTheme(this._label, this.colors, this.accent);
+  final String _label;
+  String get label => tr(_label);
   final List<Color> colors;
   final Color accent;
 }
 
-const statusHeadlines = ['Promo du jour', 'Nouveauté', 'Disponible', 'Arrivage', 'Prix choc'];
+const _statusHeadlinesFr = ['Promo du jour', 'Nouveauté', 'Disponible', 'Arrivage', 'Prix choc'];
+
+/// Accroches proposées, dans la langue choisie.
+List<String> get statusHeadlines => [for (final h in _statusHeadlinesFr) tr(h)];
 
 /// Partage de l'image (remplaçable dans les tests).
 class StatusActions {
@@ -156,7 +161,7 @@ class _StatusScreenState extends ConsumerState<StatusScreen> {
     final shop = ref.watch(shopProvider);
     return AuroraScaffold(
       appBar: AppBar(
-        title: const Text('Statut WhatsApp', style: TextStyle(fontWeight: FontWeight.w800)),
+        title: Text(tr('Statut WhatsApp'), style: TextStyle(fontWeight: FontWeight.w800)),
       ),
       body: AsyncView<List<Product>>(
         value: products,
@@ -192,7 +197,7 @@ class _StatusScreenState extends ConsumerState<StatusScreen> {
                     const SizedBox(width: 10),
                     Expanded(
                       child: Text(
-                        sel.isEmpty ? 'Choisir les produits (1 à 4)' : sel.map((p) => p.name).join(' · '),
+                        sel.isEmpty ? tr('Choisir les produits (1 à 4)') : sel.map((p) => p.name).join(' · '),
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
                         style: const TextStyle(fontWeight: FontWeight.w700),
@@ -203,7 +208,7 @@ class _StatusScreenState extends ConsumerState<StatusScreen> {
                 ),
               ),
               const SizedBox(height: 12),
-              _Label('Titre'),
+              _Label(tr('Titre')),
               Wrap(
                 spacing: 6,
                 runSpacing: 6,
@@ -213,21 +218,21 @@ class _StatusScreenState extends ConsumerState<StatusScreen> {
                 ],
               ),
               const SizedBox(height: 12),
-              _Label('Réduction'),
+              _Label(tr('Réduction')),
               Wrap(
                 spacing: 6,
                 runSpacing: 6,
                 children: [
                   for (final p in const [0, 10, 15, 20, 30, 50])
                     Pill(
-                      label: p == 0 ? 'Aucune' : '-$p %',
+                      label: p == 0 ? tr('Aucune') : '-$p %',
                       selected: _percent == p,
                       onTap: () => setState(() => _percent = p),
                     ),
                 ],
               ),
               const SizedBox(height: 12),
-              _Label('Couleurs'),
+              _Label(tr('Couleurs')),
               Row(
                 children: [
                   for (final t in StatusTheme.values)
@@ -236,7 +241,7 @@ class _StatusScreenState extends ConsumerState<StatusScreen> {
                       child: Semantics(
                         button: true,
                         selected: _theme == t,
-                        label: 'Couleurs ${t.label}',
+                        label: tr('Couleurs {0}', [t.label]),
                         child: GestureDetector(
                           behavior: HitTestBehavior.opaque,
                           onTap: () => setState(() => _theme = t),
@@ -266,8 +271,10 @@ class _StatusScreenState extends ConsumerState<StatusScreen> {
                   radius: 22,
                   padding: const EdgeInsets.all(22),
                   child: Text(
-                    'Choisissez un ou plusieurs produits : l’image se crée toute seule, prête pour votre statut '
-                    'ou vos groupes WhatsApp.',
+                    tr(
+                      'Choisissez un ou plusieurs produits : l’image se crée toute seule, prête pour votre statut '
+                      'ou vos groupes WhatsApp.',
+                    ),
                     textAlign: TextAlign.center,
                     style: TextStyle(color: AppColors.muted),
                   ),
@@ -302,7 +309,7 @@ class _StatusScreenState extends ConsumerState<StatusScreen> {
                   child: BusyButton(
                     key: const Key('status_share'),
                     icon: Icons.ios_share_rounded,
-                    label: 'Partager en statut',
+                    label: tr('Partager en statut'),
                     busy: _busy,
                     onPressed: () => _share(caption),
                   ),
@@ -315,7 +322,7 @@ class _StatusScreenState extends ConsumerState<StatusScreen> {
                         key: const Key('status_text'),
                         onPressed: () => ref.read(receiptActionsProvider).openWhatsApp(whatsAppUri(caption)),
                         icon: const Icon(Icons.chat_rounded),
-                        label: const Text('Texte seul'),
+                        label: Text(tr('Texte seul')),
                       ),
                     ),
                     const SizedBox(width: 8),
@@ -326,10 +333,10 @@ class _StatusScreenState extends ConsumerState<StatusScreen> {
                             ? null
                             : () async {
                                 await Clipboard.setData(ClipboardData(text: link));
-                                if (context.mounted) showInfo(context, 'Lien copié');
+                                if (context.mounted) showInfo(context, tr('Lien copié'));
                               },
                         icon: const Icon(Icons.link_rounded),
-                        label: const Text('Copier le lien'),
+                        label: Text(tr('Copier le lien')),
                       ),
                     ),
                   ],
@@ -337,8 +344,8 @@ class _StatusScreenState extends ConsumerState<StatusScreen> {
                 const SizedBox(height: 10),
                 Text(
                   shopPath != null
-                      ? 'Vos clients ouvrent la boutique en ligne avec ces produits en vedette.'
-                      : 'Votre boutique en ligne est fermée : le lien ouvre WhatsApp vers votre numéro.',
+                      ? tr('Vos clients ouvrent la boutique en ligne avec ces produits en vedette.')
+                      : tr('Votre boutique en ligne est fermée : le lien ouvre WhatsApp vers votre numéro.'),
                   textAlign: TextAlign.center,
                   style: TextStyle(color: AppColors.muted, fontSize: 13),
                 ),
@@ -384,7 +391,7 @@ class _ProductPickerState extends State<_ProductPicker> {
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
               child: TextField(
-                decoration: const InputDecoration(prefixIcon: Icon(Icons.search_rounded), hintText: 'Rechercher'),
+                decoration: InputDecoration(prefixIcon: Icon(Icons.search_rounded), hintText: tr('Rechercher')),
                 onChanged: (v) => setState(() => _q = v),
               ),
             ),
@@ -420,7 +427,7 @@ class _ProductPickerState extends State<_ProductPicker> {
                 child: FilledButton(
                   key: const Key('pick_done'),
                   onPressed: () => Navigator.pop(context, _sel),
-                  child: Text(_sel.isEmpty ? 'Fermer' : 'Valider (${_sel.length}/4)'),
+                  child: Text(_sel.isEmpty ? tr('Fermer') : tr('Valider ({0}/4)', [_sel.length])),
                 ),
               ),
             ),
@@ -556,12 +563,12 @@ class StatusCard extends ConsumerWidget {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            'Commandez maintenant',
+                            tr('Commandez maintenant'),
                             style: TextStyle(color: theme.colors.last, fontWeight: FontWeight.w900, fontSize: 16),
                           ),
                           const SizedBox(height: 3),
                           Text(
-                            link == null ? 'Écrivez-nous sur WhatsApp' : 'Scannez ou touchez le lien du statut',
+                            link == null ? tr('Écrivez-nous sur WhatsApp') : tr('Scannez ou touchez le lien du statut'),
                             style: const TextStyle(color: Color(0xFF5E6E66), fontSize: 12.5),
                           ),
                           if ((business?.phone ?? '').isNotEmpty) ...[

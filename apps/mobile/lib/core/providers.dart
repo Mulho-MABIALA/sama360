@@ -9,6 +9,7 @@ import 'offline/pending_sales.dart';
 import 'permissions.dart';
 import 'repositories.dart';
 import '../features/auth/auth_controller.dart';
+import 'i18n.dart';
 
 /// Remplacé dans main() (stockage sécurisé) et dans les tests (mémoire).
 final sessionStoreProvider = Provider<SessionStore>((ref) => throw UnimplementedError('sessionStoreProvider'));
@@ -527,7 +528,7 @@ void refreshBusinessData(WidgetRef ref) {
 /// Message lisible pour l'utilisateur à partir de n'importe quelle erreur.
 String errorMessage(Object error) {
   if (error is ApiException) return error.message;
-  return 'Une erreur est survenue. Réessayez.';
+  return tr('Une erreur est survenue. Réessayez.');
 }
 
 /// Vente bloquée : le patron oblige à ouvrir la caisse et la caisse de ce vendeur est fermée.
@@ -596,7 +597,7 @@ class AssistantChat extends Notifier<AssistantChatState> {
     } catch (e) {
       final why = e is ApiException && !e.isNetwork
           ? e.message
-          : 'Connexion impossible. Vérifiez internet et réessayez.';
+          : tr('Connexion impossible. Vérifiez internet et réessayez.');
       state = AssistantChatState(
         messages: [
           ...history.take(history.length - 1),

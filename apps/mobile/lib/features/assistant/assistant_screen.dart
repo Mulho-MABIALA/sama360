@@ -7,6 +7,7 @@ import '../../core/models.dart';
 import '../../core/providers.dart';
 import '../../core/theme.dart';
 import '../../core/widgets.dart';
+import '../../core/i18n.dart';
 
 const _violet = Color(0xFF7A5AF8);
 
@@ -80,11 +81,11 @@ class _AssistantScreenState extends ConsumerState<AssistantScreen> {
     final remaining = chat.remaining ?? status.value?.remaining;
     return AuroraScaffold(
       appBar: AppBar(
-        title: const Text('Assistant IA', style: TextStyle(fontWeight: FontWeight.w800)),
+        title: Text(tr('Assistant IA'), style: TextStyle(fontWeight: FontWeight.w800)),
         actions: [
           if (chat.messages.isNotEmpty)
             IconButton(
-              tooltip: 'Nouvelle conversation',
+              tooltip: tr('Nouvelle conversation'),
               onPressed: chat.busy ? null : () => ref.read(assistantChatProvider.notifier).reset(),
               icon: const Icon(Icons.add_comment_rounded),
             ),
@@ -132,15 +133,17 @@ class _Disabled extends StatelessWidget {
           children: [
             Icon(Icons.auto_awesome_rounded, size: 40, color: _violet),
             const SizedBox(height: 10),
-            const Text(
-              'L’assistant arrive bientôt',
+            Text(
+              tr('L’assistant arrive bientôt'),
               key: Key('assistant_disabled'),
               style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
             ),
             const SizedBox(height: 6),
             Text(
-              'Il n’est pas encore activé pour votre boutique. Il répondra à vos questions sur vos ventes, '
-              'vos clients et votre stock.',
+              tr(
+                'Il n’est pas encore activé pour votre boutique. Il répondra à vos questions sur vos ventes, '
+                'vos clients et votre stock.',
+              ),
               textAlign: TextAlign.center,
               style: TextStyle(color: AppColors.muted, height: 1.35),
             ),
@@ -173,14 +176,14 @@ class _Welcome extends StatelessWidget {
         ),
       ),
       const SizedBox(height: 14),
-      const Text(
-        'Posez une question sur votre boutique',
+      Text(
+        tr('Posez une question sur votre boutique'),
         textAlign: TextAlign.center,
         style: TextStyle(fontSize: 19, fontWeight: FontWeight.w800),
       ),
       const SizedBox(height: 6),
       Text(
-        'Je lis vos vraies données (ventes, clients, stock) pour vous répondre. En français ou en wolof.',
+        tr('Je lis vos vraies données (ventes, clients, stock) pour vous répondre. En français ou en wolof.'),
         textAlign: TextAlign.center,
         style: TextStyle(color: AppColors.muted, height: 1.35),
       ),
@@ -243,7 +246,7 @@ class _Bubble extends StatelessWidget {
                 TextButton.icon(
                   onPressed: onRetry,
                   icon: const Icon(Icons.refresh_rounded, size: 16),
-                  label: const Text('Non envoyé · Réessayer'),
+                  label: Text(tr('Non envoyé · Réessayer')),
                 ),
             ],
           ),
@@ -315,7 +318,7 @@ class _Typing extends StatelessWidget {
             children: [
               const SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2, color: _violet)),
               const SizedBox(width: 10),
-              Text('Je regarde vos chiffres…', style: TextStyle(color: AppColors.muted)),
+              Text(tr('Je regarde vos chiffres…'), style: TextStyle(color: AppColors.muted)),
             ],
           ),
         ),
@@ -354,18 +357,18 @@ class _InputBar extends StatelessWidget {
                     textCapitalization: TextCapitalization.sentences,
                     textInputAction: TextInputAction.send,
                     onSubmitted: (_) => onSend(),
-                    decoration: const InputDecoration(
+                    decoration: InputDecoration(
                       border: InputBorder.none,
                       enabledBorder: InputBorder.none,
                       focusedBorder: InputBorder.none,
                       filled: false,
                       counterText: '',
-                      hintText: 'Votre question…',
+                      hintText: tr('Votre question…'),
                     ),
                   ),
                 ),
                 IconButton.filled(
-                  tooltip: 'Envoyer',
+                  tooltip: tr('Envoyer'),
                   style: IconButton.styleFrom(backgroundColor: _violet, foregroundColor: Colors.white),
                   onPressed: busy ? null : onSend,
                   icon: const Icon(Icons.arrow_upward_rounded),
@@ -378,8 +381,10 @@ class _InputBar extends StatelessWidget {
               padding: const EdgeInsets.only(top: 4),
               child: Text(
                 remaining == 0
-                    ? 'Plus de questions pour aujourd’hui'
-                    : '$remaining question${remaining! > 1 ? 's' : ''} restante${remaining! > 1 ? 's' : ''} aujourd’hui',
+                    ? tr('Plus de questions pour aujourd’hui')
+                    : (remaining! > 1
+                          ? tr('{0} questions restantes aujourd’hui', [remaining])
+                          : tr('{0} question restante aujourd’hui', [remaining])),
                 style: TextStyle(color: AppColors.muted, fontSize: 11.5),
               ),
             ),

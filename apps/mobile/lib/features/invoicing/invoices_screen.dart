@@ -51,8 +51,9 @@ enum _InvoiceFilter {
   late('En retard', null, true),
   paid('Payées', 'paid', false);
 
-  const _InvoiceFilter(this.label, this.status, this.onlyOverdue);
-  final String label;
+  const _InvoiceFilter(this._label, this.status, this.onlyOverdue);
+  final String _label;
+  String get label => tr(_label);
   final String? status;
   final bool onlyOverdue;
 }
@@ -88,13 +89,13 @@ class _InvoicesScreenState extends ConsumerState<InvoicesScreen> {
                   DocKind.quote,
                   Icons.request_quote_rounded,
                   const Color(0xFF2F6FDB),
-                  'Proposez un prix au client avant la commande.',
+                  tr('Proposez un prix au client avant la commande.'),
                 ),
                 (
                   DocKind.invoice,
                   Icons.receipt_long_rounded,
                   const Color(0xFF7A5AF8),
-                  'Demandez le paiement d’une vente ou d’un service.',
+                  tr('Demandez le paiement d’une vente ou d’un service.'),
                 ),
               ])
                 Padding(
@@ -112,7 +113,7 @@ class _InvoicesScreenState extends ConsumerState<InvoicesScreen> {
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Text(
-                                k == DocKind.quote ? 'Nouveau devis' : 'Nouvelle facture',
+                                k == DocKind.quote ? tr('Nouveau devis') : tr('Nouvelle facture'),
                                 style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16),
                               ),
                               Text(text, style: TextStyle(color: AppColors.muted)),
@@ -139,7 +140,7 @@ class _InvoicesScreenState extends ConsumerState<InvoicesScreen> {
 
     return AuroraScaffold(
       appBar: AppBar(
-        title: const Text('Factures et devis', style: TextStyle(fontWeight: FontWeight.w800)),
+        title: Text(tr('Factures et devis'), style: TextStyle(fontWeight: FontWeight.w800)),
       ),
       floatingActionButton: canWrite
           ? FloatingActionButton.extended(
@@ -147,7 +148,7 @@ class _InvoicesScreenState extends ConsumerState<InvoicesScreen> {
               backgroundColor: AppColors.green,
               foregroundColor: Colors.white,
               icon: const Icon(Icons.add_rounded),
-              label: const Text('Nouveau', style: TextStyle(fontWeight: FontWeight.w800)),
+              label: Text(tr('Nouveau'), style: TextStyle(fontWeight: FontWeight.w800)),
             )
           : null,
       body: RefreshIndicator(
@@ -180,7 +181,7 @@ class _InvoicesScreenState extends ConsumerState<InvoicesScreen> {
                               borderRadius: BorderRadius.circular(12),
                             ),
                             child: Text(
-                              k == DocKind.invoice ? 'Factures' : 'Devis',
+                              k == DocKind.invoice ? tr('Factures') : tr('Devis'),
                               textAlign: TextAlign.center,
                               style: TextStyle(
                                 fontWeight: FontWeight.w800,
@@ -218,8 +219,8 @@ class _InvoicesScreenState extends ConsumerState<InvoicesScreen> {
                       padding: const EdgeInsets.all(32),
                       child: Text(
                         _kind == DocKind.quote
-                            ? 'Aucun devis pour l’instant.\nUn devis se transforme en facture en un geste.'
-                            : 'Aucune facture ici.',
+                            ? tr('Aucun devis pour l’instant.\nUn devis se transforme en facture en un geste.')
+                            : tr('Aucune facture ici.'),
                         textAlign: TextAlign.center,
                         style: TextStyle(color: AppColors.muted),
                       ),
@@ -260,7 +261,7 @@ class _SummaryCard extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const LabelWithEye('On vous doit (factures)', style: TextStyle(color: muted, fontSize: 12.5)),
+                LabelWithEye(tr('On vous doit (factures)'), style: TextStyle(color: muted, fontSize: 12.5)),
                 MaskedText(
                   moneyShort(summary.receivable),
                   style: const TextStyle(
@@ -271,7 +272,9 @@ class _SummaryCard extends StatelessWidget {
                   ),
                 ),
                 Text(
-                  '${summary.openInvoices} facture${summary.openInvoices > 1 ? 's' : ''} pas encore payée${summary.openInvoices > 1 ? 's' : ''}',
+                  (summary.openInvoices > 1
+                      ? tr('{0} factures pas encore payées', [summary.openInvoices])
+                      : tr('{0} facture pas encore payée', [summary.openInvoices])),
                   style: const TextStyle(color: muted, fontSize: 12.5),
                 ),
                 const SizedBox(height: 14),
@@ -279,17 +282,17 @@ class _SummaryCard extends StatelessWidget {
                   children: [
                     Expanded(
                       child: _Mini(
-                        label: 'En retard',
+                        label: tr('En retard'),
                         value: moneyShort(summary.overdue),
                         color: summary.overdue > 0 ? const Color(0xFFFFB4A8) : Colors.white,
                       ),
                     ),
                     Expanded(
-                      child: _Mini(label: 'Devis en cours', value: '${summary.openQuotes}', color: Colors.white),
+                      child: _Mini(label: tr('Devis en cours'), value: '${summary.openQuotes}', color: Colors.white),
                     ),
                     Expanded(
                       child: _Mini(
-                        label: 'Facturé ce mois',
+                        label: tr('Facturé ce mois'),
                         value: moneyShort(summary.invoicedThisMonth),
                         color: AppColors.glow,
                       ),
@@ -336,10 +339,10 @@ class _DocCard extends StatelessWidget {
     final d = doc;
     final when = DateFormat('d MMM', appLocale);
     final sub = [
-      'du ${when.format(d.issueDate)}',
+      tr('du {0}', [when.format(d.issueDate)]),
       if (d.dueDate != null && d.kind == DocKind.invoice && d.due > 0 && d.status != 'cancelled')
-        'échéance ${when.format(d.dueDate!)}',
-      if (d.dueDate != null && d.kind == DocKind.quote) 'valable au ${when.format(d.dueDate!)}',
+        tr('échéance {0}', [when.format(d.dueDate!)]),
+      if (d.dueDate != null && d.kind == DocKind.quote) tr('valable au {0}', [when.format(d.dueDate!)]),
     ].join(' · ');
     return Glass(
       radius: 20,

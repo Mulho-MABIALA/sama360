@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'glass.dart';
 import 'theme.dart';
+import 'i18n.dart';
 
 /// Reflet qui balaie les formes grises pendant le chargement (fixe si les animations sont coupées).
 class Shimmer extends StatefulWidget {
@@ -82,7 +83,7 @@ class SkeletonList extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Semantics(
-    label: 'Chargement',
+    label: tr('Chargement'),
     child: Shimmer(
       child: SingleChildScrollView(
         physics: const NeverScrollableScrollPhysics(),

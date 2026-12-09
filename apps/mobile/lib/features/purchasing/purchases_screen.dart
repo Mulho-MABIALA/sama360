@@ -40,7 +40,7 @@ class PurchaseStatusChip extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
       decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(20)),
       child: Text(
-        late ? 'En retard' : status.label,
+        late ? tr('En retard') : status.label,
         style: TextStyle(color: fg, fontSize: 11.5, fontWeight: FontWeight.w700),
       ),
     );
@@ -59,7 +59,7 @@ class PurchaseTile extends StatelessWidget {
     final sub = [
       if (showSupplier) p.supplierName,
       purchaseDay(p.orderDate),
-      '${p.lineCount} article${p.lineCount > 1 ? 's' : ''}',
+      (p.lineCount > 1 ? tr('{0} articles', [p.lineCount]) : tr('{0} article', [p.lineCount])),
     ].join(' · ');
     return Card(
       child: ListTile(
@@ -88,12 +88,12 @@ class PurchaseTile extends StatelessWidget {
             Text(moneyShort(p.total), style: const TextStyle(fontWeight: FontWeight.w800)),
             if (p.due > 0)
               Text(
-                'à payer ${moneyShort(p.due)}',
+                tr('à payer {0}', [moneyShort(p.due)]),
                 style: TextStyle(fontSize: 11.5, color: AppColors.warn, fontWeight: FontWeight.w700),
               )
             else if (p.status == PurchaseStatus.received && p.paid >= p.receivedTotal)
               Text(
-                'payé',
+                tr('payé'),
                 style: TextStyle(fontSize: 11.5, color: AppColors.green, fontWeight: FontWeight.w700),
               ),
           ],
@@ -123,7 +123,7 @@ class _PurchasesScreenState extends ConsumerState<PurchasesScreen> {
     final canContacts = ref.watch(canProvider('contacts:write'));
     return AuroraScaffold(
       appBar: AppBar(
-        title: const Text('Achats', style: TextStyle(fontWeight: FontWeight.w800)),
+        title: Text(tr('Achats'), style: TextStyle(fontWeight: FontWeight.w800)),
       ),
       floatingActionButton: _suppliers
           ? (canContacts
@@ -131,7 +131,7 @@ class _PurchasesScreenState extends ConsumerState<PurchasesScreen> {
                     heroTag: 'newSupplier',
                     onPressed: () => context.push('/suppliers/new'),
                     icon: const Icon(Icons.add_business_rounded),
-                    label: const Text('Nouveau fournisseur'),
+                    label: Text(tr('Nouveau fournisseur')),
                   )
                 : null)
           : (canWrite
@@ -139,7 +139,7 @@ class _PurchasesScreenState extends ConsumerState<PurchasesScreen> {
                     heroTag: 'newPurchase',
                     onPressed: () => context.push('/purchases/new'),
                     icon: const Icon(Icons.add_shopping_cart_rounded),
-                    label: const Text('Nouvel achat'),
+                    label: Text(tr('Nouvel achat')),
                   )
                 : null),
       body: RefreshIndicator(
@@ -157,9 +157,9 @@ class _PurchasesScreenState extends ConsumerState<PurchasesScreen> {
             const SizedBox(height: 12),
             Row(
               children: [
-                Pill(label: 'Commandes', selected: !_suppliers, onTap: () => setState(() => _suppliers = false)),
+                Pill(label: tr('Commandes'), selected: !_suppliers, onTap: () => setState(() => _suppliers = false)),
                 const SizedBox(width: 8),
-                Pill(label: 'Fournisseurs', selected: _suppliers, onTap: () => setState(() => _suppliers = true)),
+                Pill(label: tr('Fournisseurs'), selected: _suppliers, onTap: () => setState(() => _suppliers = true)),
               ],
             ),
             const SizedBox(height: 12),
@@ -195,10 +195,10 @@ class _PurchasesScreenState extends ConsumerState<PurchasesScreen> {
                   Icon(Icons.local_shipping_outlined, size: 44, color: AppColors.muted),
                   const SizedBox(height: 8),
                   Text(switch (_filter) {
-                    PurchaseFilter.open => 'Aucune commande en cours',
-                    PurchaseFilter.unpaid => 'Vous ne devez rien à vos fournisseurs',
-                    PurchaseFilter.received => 'Aucune commande reçue',
-                    PurchaseFilter.all => 'Enregistrez votre premier achat',
+                    PurchaseFilter.open => tr('Aucune commande en cours'),
+                    PurchaseFilter.unpaid => tr('Vous ne devez rien à vos fournisseurs'),
+                    PurchaseFilter.received => tr('Aucune commande reçue'),
+                    PurchaseFilter.all => tr('Enregistrez votre premier achat'),
                   }, style: TextStyle(color: AppColors.muted)),
                 ],
               ),
@@ -220,8 +220,8 @@ class _PurchasesScreenState extends ConsumerState<PurchasesScreen> {
     return [
       TextField(
         key: const Key('supplierSearch'),
-        decoration: const InputDecoration(
-          hintText: 'Rechercher un fournisseur',
+        decoration: InputDecoration(
+          hintText: tr('Rechercher un fournisseur'),
           prefixIcon: Icon(Icons.search),
           isDense: true,
         ),
@@ -235,7 +235,7 @@ class _PurchasesScreenState extends ConsumerState<PurchasesScreen> {
             ? Padding(
                 padding: EdgeInsets.symmetric(vertical: 40),
                 child: Center(
-                  child: Text('Ajoutez vos grossistes et fournisseurs', style: TextStyle(color: AppColors.muted)),
+                  child: Text(tr('Ajoutez vos grossistes et fournisseurs'), style: TextStyle(color: AppColors.muted)),
                 ),
               )
             : Column(
@@ -256,9 +256,9 @@ class _PurchasesScreenState extends ConsumerState<PurchasesScreen> {
                           title: Text(s.name, style: const TextStyle(fontWeight: FontWeight.w700)),
                           subtitle: Text(
                             s.ordersCount == 0
-                                ? (s.phone == null ? 'Aucune commande' : displayPhone(s.phone!))
-                                : '${s.ordersCount} commande${s.ordersCount > 1 ? 's' : ''}'
-                                      '${s.lastOrderAt == null ? '' : ' · dernière ${sinceText(s.lastOrderAt!)}'}',
+                                ? (s.phone == null ? tr('Aucune commande') : displayPhone(s.phone!))
+                                : plural(s.ordersCount, '{0} commande', '{0} commandes') +
+                                      (s.lastOrderAt == null ? '' : tr(' · dernière {0}', [sinceText(s.lastOrderAt!)])),
                             style: const TextStyle(fontSize: 12),
                           ),
                           trailing: Text(
@@ -318,7 +318,7 @@ class _Totals extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const LabelWithEye('À payer aux fournisseurs', style: TextStyle(color: _muted, fontSize: 12.5)),
+                LabelWithEye(tr('À payer aux fournisseurs'), style: TextStyle(color: _muted, fontSize: 12.5)),
                 MaskedText(
                   money(t.totalDue),
                   style: const TextStyle(
@@ -331,9 +331,9 @@ class _Totals extends StatelessWidget {
                 const SizedBox(height: 10),
                 Row(
                   children: [
-                    mini('En cours', '${t.openOrders}', PurchaseFilter.open),
-                    mini('À recevoir', moneyShort(t.toReceive), PurchaseFilter.open),
-                    mini('Fournisseurs à payer', '${t.suppliersOwed}', PurchaseFilter.unpaid),
+                    mini(tr('En cours'), '${t.openOrders}', PurchaseFilter.open),
+                    mini(tr('À recevoir'), moneyShort(t.toReceive), PurchaseFilter.open),
+                    mini(tr('Fournisseurs à payer'), '${t.suppliersOwed}', PurchaseFilter.unpaid),
                   ],
                 ),
               ],
@@ -361,8 +361,8 @@ class SupplierScreen extends ConsumerWidget {
       isScrollControlled: true,
       showDragHandle: true,
       builder: (_) => PaySheet(
-        title: 'Payer ${o.supplier.name}',
-        subtitle: 'Vous lui devez ${money(o.due)} · réparti sur les bons les plus anciens',
+        title: tr('Payer {0}', [o.supplier.name]),
+        subtitle: tr('Vous lui devez {0} · réparti sur les bons les plus anciens', [money(o.due)]),
         max: o.due,
         onPay: (amount, method) => ref
             .read(repoProvider)
@@ -371,7 +371,7 @@ class SupplierScreen extends ConsumerWidget {
     );
     if (done == true && context.mounted) {
       refreshPurchasing(ref);
-      showInfo(context, 'Paiement enregistré');
+      showInfo(context, tr('Paiement enregistré'));
     }
   }
 
@@ -383,11 +383,11 @@ class SupplierScreen extends ConsumerWidget {
     final actions = ref.read(receiptActionsProvider);
     return AuroraScaffold(
       appBar: AppBar(
-        title: const Text('Fournisseur', style: TextStyle(fontWeight: FontWeight.w800)),
+        title: Text(tr('Fournisseur'), style: TextStyle(fontWeight: FontWeight.w800)),
         actions: [
           if (canContacts && overview.value != null)
             IconButton(
-              tooltip: 'Modifier',
+              tooltip: tr('Modifier'),
               icon: const Icon(Icons.edit_outlined),
               onPressed: () => context.push('/suppliers/$supplierId/edit'),
             ),
@@ -425,15 +425,15 @@ class SupplierScreen extends ConsumerWidget {
                           TextButton.icon(
                             onPressed: () => actions.openWhatsApp(Uri(scheme: 'tel', path: o.supplier.phone)),
                             icon: const Icon(Icons.call_rounded),
-                            label: const Text('Appeler'),
+                            label: Text(tr('Appeler')),
                           ),
                           const SizedBox(width: 8),
                           TextButton.icon(
                             onPressed: () => actions.openWhatsApp(
-                              whatsAppUri('Bonjour ${o.supplier.name}, ', phone: o.supplier.phone),
+                              whatsAppUri(tr('Bonjour {0}, ', [o.supplier.name]), phone: o.supplier.phone),
                             ),
                             icon: const Icon(Icons.chat_rounded),
-                            label: const Text('WhatsApp'),
+                            label: Text(tr('WhatsApp')),
                           ),
                         ],
                       ),
@@ -453,7 +453,7 @@ class SupplierScreen extends ConsumerWidget {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
-                          const Text('Vous lui devez', style: TextStyle(color: Color(0xFFCDE9DD), fontSize: 12)),
+                          Text(tr('Vous lui devez'), style: TextStyle(color: Color(0xFFCDE9DD), fontSize: 12)),
                           Text(
                             money(o.due),
                             style: TextStyle(
@@ -464,7 +464,9 @@ class SupplierScreen extends ConsumerWidget {
                           ),
                           if (o.openOrders > 0)
                             Text(
-                              '${o.openOrders} commande${o.openOrders > 1 ? 's' : ''} en cours',
+                              (o.openOrders > 1
+                                  ? tr('{0} commandes en cours', [o.openOrders])
+                                  : tr('{0} commande en cours', [o.openOrders])),
                               style: const TextStyle(color: Color(0xFFCDE9DD), fontSize: 12.5),
                             ),
                           if (canWrite) ...[
@@ -483,7 +485,7 @@ class SupplierScreen extends ConsumerWidget {
                                       ),
                                       onPressed: () => _pay(context, ref, o),
                                       icon: const Icon(Icons.payments_outlined, size: 18),
-                                      label: const Text('Payer'),
+                                      label: Text(tr('Payer')),
                                     ),
                                   ),
                                   const SizedBox(width: 8),
@@ -497,7 +499,7 @@ class SupplierScreen extends ConsumerWidget {
                                     ),
                                     onPressed: () => context.push('/purchases/new?supplierId=${o.supplier.id}'),
                                     icon: const Icon(Icons.add_shopping_cart_rounded, size: 18),
-                                    label: const Text('Commander'),
+                                    label: Text(tr('Commander')),
                                   ),
                                 ),
                               ],
@@ -513,11 +515,11 @@ class SupplierScreen extends ConsumerWidget {
               Row(
                 children: [
                   Expanded(
-                    child: StatTile(label: 'Total acheté', value: money(o.purchased)),
+                    child: StatTile(label: tr('Total acheté'), value: money(o.purchased)),
                   ),
                   const SizedBox(width: 10),
                   Expanded(
-                    child: StatTile(label: 'Déjà payé', value: money(o.paid)),
+                    child: StatTile(label: tr('Déjà payé'), value: money(o.paid)),
                   ),
                 ],
               ),
@@ -525,12 +527,12 @@ class SupplierScreen extends ConsumerWidget {
               Row(
                 children: [
                   Expanded(
-                    child: StatTile(label: 'Commandes', value: '${o.ordersCount}'),
+                    child: StatTile(label: tr('Commandes'), value: '${o.ordersCount}'),
                   ),
                   const SizedBox(width: 10),
                   Expanded(
                     child: StatTile(
-                      label: 'Dernière commande',
+                      label: tr('Dernière commande'),
                       value: o.lastOrderAt == null ? '—' : sinceText(o.lastOrderAt!),
                     ),
                   ),
@@ -552,7 +554,7 @@ class SupplierScreen extends ConsumerWidget {
               ],
               if (o.products.isNotEmpty) ...[
                 const SizedBox(height: 18),
-                const Text('Ce que vous lui achetez', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800)),
+                Text(tr('Ce que vous lui achetez'), style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800)),
                 const SizedBox(height: 8),
                 Glass(
                   radius: 18,
@@ -570,10 +572,13 @@ class SupplierScreen extends ConsumerWidget {
                                   style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13.5),
                                 ),
                               ),
-                              Text('× ${qty(p.quantity)}', style: TextStyle(color: AppColors.muted, fontSize: 13)),
+                              Text(
+                                tr('× {0}', [qty(p.quantity)]),
+                                style: TextStyle(color: AppColors.muted, fontSize: 13),
+                              ),
                               const SizedBox(width: 12),
                               Text(
-                                'dernier prix ${moneyShort(p.lastCost)}',
+                                tr('dernier prix {0}', [moneyShort(p.lastCost)]),
                                 style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 12.5),
                               ),
                             ],
@@ -584,12 +589,12 @@ class SupplierScreen extends ConsumerWidget {
                 ),
               ],
               const SizedBox(height: 18),
-              const Text('Commandes', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800)),
+              Text(tr('Commandes'), style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800)),
               const SizedBox(height: 8),
               if (o.orders.isEmpty)
                 Padding(
                   padding: EdgeInsets.all(12),
-                  child: Text('Aucune commande pour l’instant', style: TextStyle(color: AppColors.muted)),
+                  child: Text(tr('Aucune commande pour l’instant'), style: TextStyle(color: AppColors.muted)),
                 ),
               for (final p in o.orders)
                 Padding(
@@ -598,7 +603,7 @@ class SupplierScreen extends ConsumerWidget {
                 ),
               if (o.payments.isNotEmpty) ...[
                 const SizedBox(height: 10),
-                const Text('Paiements', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800)),
+                Text(tr('Paiements'), style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800)),
                 const SizedBox(height: 8),
                 Card(
                   child: Column(
@@ -654,8 +659,8 @@ class _PaySheetState extends ConsumerState<PaySheet> {
 
   Future<void> _save() async {
     final a = int.tryParse(_amount.text) ?? 0;
-    if (a <= 0) return showInfo(context, 'Indiquez le montant payé');
-    if (a > widget.max) return showInfo(context, 'Le montant dépasse ${money(widget.max)}');
+    if (a <= 0) return showInfo(context, tr('Indiquez le montant payé'));
+    if (a > widget.max) return showInfo(context, tr('Le montant dépasse {0}', [money(widget.max)]));
     setState(() => _busy = true);
     try {
       await widget.onPay(a, _method);
@@ -684,7 +689,7 @@ class _PaySheetState extends ConsumerState<PaySheet> {
           autofocus: true,
           keyboardType: TextInputType.number,
           inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-          decoration: const InputDecoration(labelText: 'Montant payé', suffixText: 'F'),
+          decoration: InputDecoration(labelText: tr('Montant payé'), suffixText: 'F'),
         ),
         const SizedBox(height: 12),
         Wrap(
@@ -701,7 +706,7 @@ class _PaySheetState extends ConsumerState<PaySheet> {
           ],
         ),
         const SizedBox(height: 16),
-        BusyButton(label: 'Enregistrer le paiement', busy: _busy, onPressed: _save),
+        BusyButton(label: tr('Enregistrer le paiement'), busy: _busy, onPressed: _save),
       ],
     ),
   );

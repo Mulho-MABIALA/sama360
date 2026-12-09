@@ -20,7 +20,7 @@ NAMED = (
     'text|labelText|hintText|helperText|errorText|prefixText|suffixText|counterText|tooltip|title|subtitle|'
     'label|message|hint|semanticsLabel|semanticLabel|emptyText|placeholder|description|summary|body|header|'
     'caption|actionLabel|confirmLabel|cancelLabel|okLabel|heading|subtitleText|help|detail|intro|question|'
-    'cta|button|buttonLabel|empty|emptyTitle|emptyMessage|reason|note|badge|unit|tag|value'
+    'cta|button|buttonLabel|empty|emptyTitle|emptyMessage|reason|note|badge|unit|tag|value|action|confirm|helpText|saveText|cancelText|confirmText|fieldLabelText|prefix|intro|okText|done|success'
 )
 CTX = [
     re.compile(r'(?:Text|SelectableText|AutoSizeText)\(\s*$'),
@@ -33,6 +33,7 @@ CTX = [
     re.compile(r'[\w\'")\]]\s*\?\s*$'),  # x ? 'A'
     re.compile(r'[\w\'")\]]\s+:\s*$'),  # ... : 'B'  (ternaire, avec espace avant)
     re.compile(r'\?\?\s*$'),  # x ?? 'défaut'
+    re.compile(r'(?<![\w)\]])\s*\[\s*$'),  # premier élément d'une liste
     re.compile(r'\(\s*$'),  # premier argument : Exception('...'), Pill('...'), f('...')
     re.compile(r',\s*$'),  # argument suivant positionnel
     re.compile(r'\+\s*$'),  # concaténation
@@ -45,12 +46,12 @@ NEVER = re.compile(
     r'setStringList|remove|containsKey|Image\.asset|AssetImage|SvgPicture\.asset|Icon|DateFormat|NumberFormat|'
     r'jsonDecode|jsonEncode|split|join|replaceAll|replaceFirst|startsWith|endsWith|contains|indexOf|padLeft|'
     r'padRight|tr|plural|post|get|put|patch|delete|query|matchesGoldenFile|Locale|Logger|assert|throwIf|'
-    r'TextStyle|fontFamily|launchUrl|openUrl|canLaunch|ShareParams|share|Share\.share|Clipboard|'
+    r'TextStyle|fontFamily|fontFamilyFallback|launchUrl|openUrl|canLaunch|ShareParams|share|Share\.share|Clipboard|'
     r'MethodChannel|EventChannel|Platform|Intl\.|initializeDateFormatting|SharedPreferences|Hive|box|'
     r'emit|on|listen|copyWith|fromJson|toJson|values\.byName|byName|parse|tryParse)\s*\(\s*$'
 )
 HUMAN = re.compile(r"[A-Za-zÀ-ÿ]")
-TECH = re.compile(r"^(?:[a-z0-9_.:/#@*+-]+|[A-Z0-9_]+|https?://.*|/.*|.*\.(?:png|jpg|svg|json|pdf|csv|xlsx|dart|ttf|webp))$")
+TECH = re.compile(r"^(?:[dMyEHmsaj ,:/'.-]+|[a-z0-9_.:/#@*+-]+|[A-Z0-9_]+|https?://.*|/.*|.*\.(?:png|jpg|svg|json|pdf|csv|xlsx|dart|ttf|webp))$")
 
 
 def scan_literals(src):
@@ -142,6 +143,9 @@ def top_level_data(src, pos):
         depth, k = 0, src.find('{', start)
         while k < pos:
             ch = src[k]
+            if src.startswith('//', k):
+                k = src.find('\n', k)
+                continue
             if ch in '\'"':
                 q = ch
                 k += 1
@@ -197,6 +201,10 @@ def wrap_file(path, dry=False, keys=None):
         # « humain » : une espace, une majuscule au début, ou un accent
         if not (' ' in full or full[:1].isupper()):
             continue
+        if re.search(r'fontFamily(Fallback)?\s*:\s*\[?[^\]]*$', before):
+            continue
+        if re.search(r'(headers\[[^\]]*\]\s*=|headers\[|putIfAbsent\(|toString\(\)\s*=>|\.extra\[|headers:\s*\{[^}]*)\s*$', before):
+            continue  # en-têtes HTTP, toString : pas du texte affiché
         if NEVER.search(before + '\n'):
             continue
         if not any(c.search(before) for c in CTX):
@@ -353,7 +361,7 @@ def fix_consts(paths, rounds=8):
                 stripped = rest.lstrip(' ')
                 # « static const » / « const x = » → final ; sinon on retire le mot
                 prev = src[max(0, cs - 20) : cs]
-                if re.search(r'(^|\n)\s*(static\s+)?$', prev) and re.match(r'\s*[\w<>?, ]+\s+\w+\s*=', rest):
+                if re.search(r'(^|\n)\s*(static\s+)?$', prev) and re.match(r'\s*([\w<>?, ]+\s+)?\w+\s*=', rest):
                     src = src[:cs] + 'final' + src[ce:]
                 else:
                     src = src[:cs] + stripped if False else src[:cs] + rest.lstrip(' ')

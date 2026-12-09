@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'i18n.dart';
 
 /// Vue support XIM : l'équipe ouvre la boutique d'un commerçant (qui l'a autorisé), en lecture
 /// seule, depuis le back office (…/app/?support=JETON&b=BOUTIQUE). Session à part, rien n'est
@@ -43,9 +44,9 @@ class SupportBanner extends StatelessWidget {
                 children: [
                   const Icon(Icons.support_agent_rounded, size: 18, color: Colors.black87),
                   const SizedBox(width: 8),
-                  const Expanded(
+                  Expanded(
                     child: Text(
-                      'Vue support XIM · lecture seule : aucune modification possible (30 min)',
+                      tr('Vue support XIM · lecture seule : aucune modification possible (30 min)'),
                       style: TextStyle(color: Colors.black87, fontWeight: FontWeight.w800, fontSize: 12.5),
                     ),
                   ),

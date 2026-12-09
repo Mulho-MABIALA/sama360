@@ -11,6 +11,7 @@ import '../../core/theme.dart';
 import '../../core/widgets.dart';
 import '../sales/receipt_screen.dart' show receiptActionsProvider, whatsAppUri;
 import 'shop_cover.dart';
+import '../../core/i18n.dart';
 
 /// Adresse publique complète de la boutique (servie par l'API).
 String shopUrl(String apiBase, String path) => '${apiBase.replaceAll(RegExp(r'/+$'), '')}$path';
@@ -76,7 +77,7 @@ class _ShopScreenState extends ConsumerState<ShopScreen> {
     final canSettings = ref.watch(canProvider('catalog:write'));
     return AuroraScaffold(
       appBar: AppBar(
-        title: const Text('Boutique en ligne', style: TextStyle(fontWeight: FontWeight.w800)),
+        title: Text(tr('Boutique en ligne'), style: TextStyle(fontWeight: FontWeight.w800)),
       ),
       body: AsyncView<ShopOverview>(
         value: shop,
@@ -107,12 +108,12 @@ class _ShopScreenState extends ConsumerState<ShopScreen> {
           children: [
             Icon(Icons.auto_awesome_rounded, color: AppColors.whatsapp),
             const SizedBox(width: 10),
-            const Expanded(
+            Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text('Créer un statut WhatsApp', style: TextStyle(fontWeight: FontWeight.w800)),
-                  Text('Image prête avec photo, prix et lien de commande', style: TextStyle(fontSize: 12.5)),
+                  Text(tr('Créer un statut WhatsApp'), style: TextStyle(fontWeight: FontWeight.w800)),
+                  Text(tr('Image prête avec photo, prix et lien de commande'), style: TextStyle(fontSize: 12.5)),
                 ],
               ),
             ),
@@ -124,15 +125,15 @@ class _ShopScreenState extends ConsumerState<ShopScreen> {
       Row(
         children: [
           Expanded(
-            child: StatTile(label: 'Nouvelles', value: '${s.newOrders}', warn: s.newOrders > 0),
+            child: StatTile(label: tr('Nouvelles'), value: '${s.newOrders}', warn: s.newOrders > 0),
           ),
           const SizedBox(width: 10),
           Expanded(
-            child: StatTile(label: 'En cours', value: '${s.openOrders}'),
+            child: StatTile(label: tr('En cours'), value: '${s.openOrders}'),
           ),
           const SizedBox(width: 10),
           Expanded(
-            child: StatTile(label: 'Ventes du mois', value: moneyShort(s.monthRevenue)),
+            child: StatTile(label: tr('Ventes du mois'), value: moneyShort(s.monthRevenue)),
           ),
         ],
       ),
@@ -148,12 +149,14 @@ class _ShopScreenState extends ConsumerState<ShopScreen> {
             const SizedBox(width: 10),
             Expanded(
               child: Text(
-                '${s.publishedProducts} produit${s.publishedProducts > 1 ? 's' : ''} en ligne sur ${s.totalProducts}',
+                (s.publishedProducts > 1
+                    ? tr('{0} produits en ligne sur {1}', [s.publishedProducts, s.totalProducts])
+                    : tr('{0} produit en ligne sur {1}', [s.publishedProducts, s.totalProducts])),
                 style: const TextStyle(fontWeight: FontWeight.w700),
               ),
             ),
             Text(
-              'Choisir',
+              tr('Choisir'),
               style: TextStyle(color: AppColors.green, fontWeight: FontWeight.w700),
             ),
             Icon(Icons.chevron_right_rounded, color: AppColors.green),
@@ -162,7 +165,7 @@ class _ShopScreenState extends ConsumerState<ShopScreen> {
       ),
       if (s.checklist.isNotEmpty && s.score < 100) ...[const SizedBox(height: 10), ShopReadyCard(overview: s)],
       const SizedBox(height: 18),
-      const Text('Commandes', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
+      Text(tr('Commandes'), style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
       const SizedBox(height: 8),
       SingleChildScrollView(
         scrollDirection: Axis.horizontal,
@@ -188,8 +191,8 @@ class _ShopScreenState extends ConsumerState<ShopScreen> {
                     const SizedBox(height: 8),
                     Text(
                       _filter == ShopOrderFilter.done
-                          ? 'Aucune commande terminée'
-                          : 'Pas de commande pour l’instant.\nPartagez votre lien sur WhatsApp !',
+                          ? tr('Aucune commande terminée')
+                          : tr('Pas de commande pour l’instant.\nPartagez votre lien sur WhatsApp !'),
                       textAlign: TextAlign.center,
                       style: TextStyle(color: AppColors.muted),
                     ),
@@ -245,7 +248,9 @@ class ShopOrderTile extends StatelessWidget {
         ],
       ),
       subtitle: Text(
-        '${o.number} · ${dateTime(o.createdAt)} · ${o.lineCount} article${o.lineCount > 1 ? 's' : ''}',
+        (o.lineCount > 1
+            ? tr('{0} · {1} · {2} articles', [o.number, dateTime(o.createdAt), o.lineCount])
+            : tr('{0} · {1} · {2} article', [o.number, dateTime(o.createdAt), o.lineCount])),
         style: const TextStyle(fontSize: 12),
       ),
       trailing: Text(
@@ -303,19 +308,21 @@ class _LinkCard extends ConsumerWidget {
                   // Toujours là : ouvre la boutique telle que la voient les clients
                   ShopCoverButton(
                     key: const Key('shop_view'),
-                    label: 'Voir ma boutique',
+                    label: tr('Voir ma boutique'),
                     onTap: () => actions.openWhatsApp(Uri.parse(url)),
                   ),
                   const SizedBox(height: 14),
                   Row(
                     children: [
-                      action(Icons.chat_rounded, 'Partager', () {
-                        actions.openWhatsApp(whatsAppUri('Découvrez $name et commandez directement ici : $url'));
+                      action(Icons.chat_rounded, tr('Partager'), () {
+                        actions.openWhatsApp(
+                          whatsAppUri(tr('Découvrez {0} et commandez directement ici : {1}', [name, url])),
+                        );
                       }),
                       const SizedBox(width: 8),
-                      action(Icons.copy_rounded, 'Copier le lien', () async {
+                      action(Icons.copy_rounded, tr('Copier le lien'), () async {
                         await Clipboard.setData(ClipboardData(text: url));
-                        if (context.mounted) showInfo(context, 'Lien copié');
+                        if (context.mounted) showInfo(context, tr('Lien copié'));
                       }),
                     ],
                   ),
@@ -330,13 +337,13 @@ class _LinkCard extends ConsumerWidget {
               child: Container(
                 padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
                 decoration: BoxDecoration(color: const Color(0x66000000), borderRadius: BorderRadius.circular(20)),
-                child: const Row(
+                child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     Icon(Icons.circle, size: 8, color: AppColors.glow),
                     SizedBox(width: 6),
                     Text(
-                      'En ligne',
+                      tr('En ligne'),
                       style: TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w700),
                     ),
                   ],
@@ -361,7 +368,7 @@ class _LinkCard extends ConsumerWidget {
                   ),
                   onPressed: () => context.push('/shop/settings'),
                   icon: const Icon(Icons.edit_rounded, size: 17),
-                  label: const Text('Modifier'),
+                  label: Text(tr('Modifier')),
                 ),
               ),
           ],
@@ -386,7 +393,7 @@ String shopDisplayName(ShopSettings? s, String business) {
 
 /// Nom de l'entreprise courante (titre par défaut de la boutique).
 final shopBusinessNameProvider = Provider<String>(
-  (ref) => ref.watch(currentBusinessProvider).value?.name ?? 'Ma boutique',
+  (ref) => ref.watch(currentBusinessProvider).value?.name ?? tr('Ma boutique'),
 );
 
 class _Closed extends StatelessWidget {
@@ -401,24 +408,26 @@ class _Closed extends StatelessWidget {
       children: [
         const GlossyOrb(icon: Icons.storefront_rounded, color: Color(0xFF0E9384), size: 72),
         const SizedBox(height: 16),
-        const Text(
-          'Vendez aussi sur Internet',
+        Text(
+          tr('Vendez aussi sur Internet'),
           textAlign: TextAlign.center,
           style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800),
         ),
         const SizedBox(height: 8),
         Text(
-          'Vos produits sur une page web à partager sur WhatsApp, Facebook ou TikTok. '
-          'Vos clients commandent sans compte, vous recevez la commande ici, vous livrez, '
-          'et la vente s’enregistre toute seule dans votre caisse.',
+          tr(
+            'Vos produits sur une page web à partager sur WhatsApp, Facebook ou TikTok. '
+            'Vos clients commandent sans compte, vous recevez la commande ici, vous livrez, '
+            'et la vente s’enregistre toute seule dans votre caisse.',
+          ),
           textAlign: TextAlign.center,
           style: TextStyle(color: AppColors.muted, height: 1.4),
         ),
         const SizedBox(height: 18),
-        for (final (icon, text) in const [
-          (Icons.link_rounded, 'Un lien à votre nom, prêt à partager'),
-          (Icons.delivery_dining_rounded, 'Livraison ou retrait en boutique, à vous de choisir'),
-          (Icons.payments_outlined, 'Paiement à la livraison : espèces, Wave, Orange Money'),
+        for (final (icon, text) in [
+          (Icons.link_rounded, tr('Un lien à votre nom, prêt à partager')),
+          (Icons.delivery_dining_rounded, tr('Livraison ou retrait en boutique, à vous de choisir')),
+          (Icons.payments_outlined, tr('Paiement à la livraison : espèces, Wave, Orange Money')),
         ])
           Padding(
             padding: const EdgeInsets.only(bottom: 8),
@@ -438,10 +447,10 @@ class _Closed extends StatelessWidget {
             style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(50)),
             onPressed: () => context.push('/shop/settings?open=1'),
             icon: const Icon(Icons.rocket_launch_rounded),
-            label: const Text('Ouvrir ma boutique'),
+            label: Text(tr('Ouvrir ma boutique')),
           )
         else
-          Text('Demandez au gérant d’ouvrir la boutique en ligne.', style: TextStyle(color: AppColors.muted)),
+          Text(tr('Demandez au gérant d’ouvrir la boutique en ligne.'), style: TextStyle(color: AppColors.muted)),
       ],
     ),
   );
@@ -503,9 +512,14 @@ class _ShopReadyCardState extends State<ShopReadyCard> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text('Boutique prête à ${o.score} %', style: const TextStyle(fontWeight: FontWeight.w800)),
                       Text(
-                        '${todo.length} étape${todo.length > 1 ? 's' : ''} pour une boutique complète',
+                        tr('Boutique prête à {0} %', [o.score]),
+                        style: const TextStyle(fontWeight: FontWeight.w800),
+                      ),
+                      Text(
+                        (todo.length > 1
+                            ? tr('{0} étapes pour une boutique complète', [todo.length])
+                            : tr('{0} étape pour une boutique complète', [todo.length])),
                         style: TextStyle(color: AppColors.muted, fontSize: 12.5),
                       ),
                     ],

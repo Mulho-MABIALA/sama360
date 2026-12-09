@@ -114,8 +114,8 @@ class _DocumentEditorScreenState extends ConsumerState<DocumentEditorScreen> {
   }
 
   Future<void> _save() async {
-    if (_customer == null) return showInfo(context, 'Choisissez le client');
-    if (_lines.isEmpty) return showInfo(context, 'Ajoutez au moins une ligne');
+    if (_customer == null) return showInfo(context, tr('Choisissez le client'));
+    if (_lines.isEmpty) return showInfo(context, tr('Ajoutez au moins une ligne'));
     final now = DateTime.now();
     final issue = DateTime(now.year, now.month, now.day);
     final body = SamaRepository.documentBody(
@@ -150,7 +150,9 @@ class _DocumentEditorScreenState extends ConsumerState<DocumentEditorScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final title = widget.editId != null ? 'Modifier le devis' : (_isQuote ? 'Nouveau devis' : 'Nouvelle facture');
+    final title = widget.editId != null
+        ? tr('Modifier le devis')
+        : (_isQuote ? tr('Nouveau devis') : tr('Nouvelle facture'));
     final terms = _isQuote ? _quoteValidity : _invoiceTerms;
     return AuroraScaffold(
       maxContentWidth: 760, // formulaire : largeur confortable sur grand écran
@@ -166,24 +168,24 @@ class _DocumentEditorScreenState extends ConsumerState<DocumentEditorScreen> {
                     padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
                     children: [
                       _Section(
-                        title: 'Client',
+                        title: tr('Client'),
                         child: _customer == null
                             ? OutlinedButton.icon(
                                 onPressed: _pickCustomer,
                                 icon: const Icon(Icons.person_add_alt_1_rounded),
-                                label: const Text('Choisir le client'),
+                                label: Text(tr('Choisir le client')),
                               )
                             : ListTile(
                                 contentPadding: EdgeInsets.zero,
                                 leading: Avatar(name: _customer!.name, bg: AppColors.greenSoft, fg: AppColors.green),
                                 title: Text(_customer!.name, style: const TextStyle(fontWeight: FontWeight.w800)),
                                 subtitle: _customer!.phone == null ? null : Text(intlPhone(_customer!.phone!)),
-                                trailing: TextButton(onPressed: _pickCustomer, child: const Text('Changer')),
+                                trailing: TextButton(onPressed: _pickCustomer, child: Text(tr('Changer'))),
                               ),
                       ),
                       const SizedBox(height: 12),
                       _Section(
-                        title: 'Articles et prestations',
+                        title: tr('Articles et prestations'),
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
@@ -207,7 +209,7 @@ class _DocumentEditorScreenState extends ConsumerState<DocumentEditorScreen> {
                                   child: OutlinedButton.icon(
                                     onPressed: _addProduct,
                                     icon: const Icon(Icons.inventory_2_outlined),
-                                    label: const Text('Produit'),
+                                    label: Text(tr('Produit')),
                                   ),
                                 ),
                                 const SizedBox(width: 8),
@@ -215,7 +217,7 @@ class _DocumentEditorScreenState extends ConsumerState<DocumentEditorScreen> {
                                   child: OutlinedButton.icon(
                                     onPressed: _editLine,
                                     icon: const Icon(Icons.edit_note_rounded),
-                                    label: const Text('Ligne libre'),
+                                    label: Text(tr('Ligne libre')),
                                   ),
                                 ),
                               ],
@@ -225,14 +227,16 @@ class _DocumentEditorScreenState extends ConsumerState<DocumentEditorScreen> {
                       ),
                       const SizedBox(height: 12),
                       _Section(
-                        title: _isQuote ? 'Validité du devis' : 'Paiement attendu',
+                        title: _isQuote ? tr('Validité du devis') : tr('Paiement attendu'),
                         child: Wrap(
                           spacing: 8,
                           runSpacing: 8,
                           children: [
                             for (final d in terms)
                               Pill(
-                                label: d == 0 ? 'À réception' : (_isQuote ? '$d jours' : 'Sous $d jours'),
+                                label: d == 0
+                                    ? tr('À réception')
+                                    : (_isQuote ? tr('{0} jours', [d]) : tr('Sous {0} jours', [d])),
                                 selected: _days == d,
                                 onTap: () => setState(() => _days = d),
                               ),
@@ -241,7 +245,7 @@ class _DocumentEditorScreenState extends ConsumerState<DocumentEditorScreen> {
                       ),
                       const SizedBox(height: 12),
                       _Section(
-                        title: 'Réduction et note',
+                        title: tr('Réduction et note'),
                         child: Column(
                           children: [
                             // Remise sur tout le document : 10 % de 100 000 F = 10 000 F
@@ -249,7 +253,7 @@ class _DocumentEditorScreenState extends ConsumerState<DocumentEditorScreen> {
                               key: const Key('docDiscount'),
                               borderRadius: BorderRadius.circular(14),
                               onTap: _subtotal == 0
-                                  ? () => showInfo(context, 'Ajoutez d’abord des lignes')
+                                  ? () => showInfo(context, tr('Ajoutez d’abord des lignes'))
                                   : () async {
                                       final d = await pickDiscount(
                                         context,
@@ -278,15 +282,18 @@ class _DocumentEditorScreenState extends ConsumerState<DocumentEditorScreen> {
                                     Expanded(
                                       child: Text(
                                         _discount.isNone
-                                            ? 'Faire une remise (en % ou en F)'
-                                            : 'Remise ${discountLabel(_discount)} : −${moneyShort(_discountValue)}',
+                                            ? tr('Faire une remise (en % ou en F)')
+                                            : tr('Remise {0} : −{1}', [
+                                                discountLabel(_discount),
+                                                moneyShort(_discountValue),
+                                              ]),
                                         style: const TextStyle(fontWeight: FontWeight.w700),
                                       ),
                                     ),
                                     if (!_discount.isNone)
                                       IconButton(
                                         key: const Key('docDiscountRemove'),
-                                        tooltip: 'Retirer la remise',
+                                        tooltip: tr('Retirer la remise'),
                                         visualDensity: VisualDensity.compact,
                                         onPressed: () => setState(() => _discount = Discount.none),
                                         icon: const Icon(Icons.close_rounded),
@@ -303,9 +310,9 @@ class _DocumentEditorScreenState extends ConsumerState<DocumentEditorScreen> {
                               controller: _note,
                               maxLines: 3,
                               minLines: 1,
-                              decoration: const InputDecoration(
-                                labelText: 'Note pour le client (facultatif)',
-                                hintText: 'Ex. livraison sous 72 h, conditions de paiement…',
+                              decoration: InputDecoration(
+                                labelText: tr('Note pour le client (facultatif)'),
+                                hintText: tr('Ex. livraison sous 72 h, conditions de paiement…'),
                               ),
                             ),
                           ],
@@ -326,8 +333,11 @@ class _DocumentEditorScreenState extends ConsumerState<DocumentEditorScreen> {
                           Padding(
                             padding: const EdgeInsets.only(bottom: 4),
                             child: Text(
-                              'Remises : −${moneyShort(_discountValue + _lineDiscounts)} · '
-                              'au lieu de ${moneyShort(_subtotal + _lineDiscounts)}',
+                              tr(
+                                'Remises : −{0} · '
+                                'au lieu de {1}',
+                                [moneyShort(_discountValue + _lineDiscounts), moneyShort(_subtotal + _lineDiscounts)],
+                              ),
                               key: const Key('docDiscountsTotal'),
                               style: TextStyle(color: AppColors.warnText, fontWeight: FontWeight.w700, fontSize: 12.5),
                             ),
@@ -336,7 +346,7 @@ class _DocumentEditorScreenState extends ConsumerState<DocumentEditorScreen> {
                           children: [
                             Expanded(
                               child: Text(
-                                _discountValue + _lineDiscounts > 0 ? 'Total après remise' : 'Total',
+                                _discountValue + _lineDiscounts > 0 ? tr('Total après remise') : tr('Total'),
                                 style: TextStyle(color: AppColors.muted, fontWeight: FontWeight.w600),
                               ),
                             ),
@@ -346,8 +356,8 @@ class _DocumentEditorScreenState extends ConsumerState<DocumentEditorScreen> {
                         const SizedBox(height: 10),
                         BusyButton(
                           label: widget.editId != null
-                              ? 'Enregistrer les modifications'
-                              : (_isQuote ? 'Créer le devis' : 'Émettre la facture'),
+                              ? tr('Enregistrer les modifications')
+                              : (_isQuote ? tr('Créer le devis') : tr('Émettre la facture')),
                           busy: _busy,
                           onPressed: _save,
                         ),
@@ -407,26 +417,26 @@ class _LineTile extends StatelessWidget {
                 if ((line.description ?? '').isNotEmpty)
                   Text(line.description!, style: TextStyle(fontSize: 12, color: AppColors.muted)),
                 Text(
-                  '${qty(line.quantity)} × ${moneyShort(line.unitPrice)} = ${moneyShort(line.total)}',
+                  tr('{0} × {1} = {2}', [qty(line.quantity), moneyShort(line.unitPrice), moneyShort(line.total)]),
                   style: TextStyle(fontSize: 13, color: AppColors.muted),
                 ),
                 if (line.discountAmount > 0)
                   Text(
-                    'Remise ${discountLabel(line.discount)} : −${moneyShort(line.discountAmount)}',
+                    tr('Remise {0} : −{1}', [discountLabel(line.discount), moneyShort(line.discountAmount)]),
                     style: TextStyle(fontSize: 12.5, color: AppColors.warnText, fontWeight: FontWeight.w700),
                   ),
               ],
             ),
           ),
           IconButton(
-            tooltip: line.quantity <= 1 ? 'Retirer ${line.name}' : 'Une de moins',
+            tooltip: line.quantity <= 1 ? tr('Retirer {0}', [line.name]) : tr('Une de moins'),
             onPressed: onMinus,
             icon: line.quantity <= 1
                 ? Icon(Icons.delete_rounded, color: AppColors.danger)
                 : const Icon(Icons.remove_circle_outline_rounded),
           ),
           Text(qty(line.quantity), style: const TextStyle(fontWeight: FontWeight.w800)),
-          IconButton(tooltip: 'Une de plus', onPressed: onPlus, icon: const Icon(Icons.add_circle_outline_rounded)),
+          IconButton(tooltip: tr('Une de plus'), onPressed: onPlus, icon: const Icon(Icons.add_circle_outline_rounded)),
         ],
       ),
     ),
@@ -467,11 +477,11 @@ class _LineSheetState extends State<_LineSheet> {
     final q = double.tryParse(_qty.text.replaceAll(',', '.').replaceAll(' ', ''));
     final p = int.tryParse(_price.text.replaceAll(' ', ''));
     if (_name.text.trim().isEmpty || q == null || q <= 0 || p == null) {
-      setState(() => _error = 'Désignation, quantité et prix sont nécessaires');
+      setState(() => _error = tr('Désignation, quantité et prix sont nécessaires'));
       return;
     }
     if (!_lineDiscount.isPercent && _lineDiscount.amount > (q * p).round()) {
-      setState(() => _error = 'La remise dépasse le montant de la ligne');
+      setState(() => _error = tr('La remise dépasse le montant de la ligne'));
       return;
     }
     Navigator.pop(
@@ -495,7 +505,7 @@ class _LineSheetState extends State<_LineSheet> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Text(
-          widget.line == null ? 'Ligne libre' : 'Modifier la ligne',
+          widget.line == null ? tr('Ligne libre') : tr('Modifier la ligne'),
           style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
         ),
         const SizedBox(height: 14),
@@ -504,12 +514,12 @@ class _LineSheetState extends State<_LineSheet> {
           controller: _name,
           autofocus: widget.line == null,
           textCapitalization: TextCapitalization.sentences,
-          decoration: const InputDecoration(labelText: 'Désignation', hintText: 'Ex. Livraison, main-d’œuvre…'),
+          decoration: InputDecoration(labelText: tr('Désignation'), hintText: tr('Ex. Livraison, main-d’œuvre…')),
         ),
         const SizedBox(height: 10),
         TextField(
           controller: _desc,
-          decoration: const InputDecoration(labelText: 'Détail (facultatif)'),
+          decoration: InputDecoration(labelText: tr('Détail (facultatif)')),
         ),
         const SizedBox(height: 10),
         Row(
@@ -520,7 +530,7 @@ class _LineSheetState extends State<_LineSheet> {
                 controller: _qty,
                 onChanged: (_) => setState(() {}),
                 keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                decoration: const InputDecoration(labelText: 'Quantité'),
+                decoration: InputDecoration(labelText: tr('Quantité')),
               ),
             ),
             const SizedBox(width: 10),
@@ -532,7 +542,7 @@ class _LineSheetState extends State<_LineSheet> {
                 onChanged: (_) => setState(() {}),
                 keyboardType: TextInputType.number,
                 inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-                decoration: const InputDecoration(labelText: 'Prix unitaire', suffixText: 'F'),
+                decoration: InputDecoration(labelText: tr('Prix unitaire'), suffixText: 'F'),
               ),
             ),
           ],
@@ -551,7 +561,7 @@ class _LineSheetState extends State<_LineSheet> {
                 : () async {
                     final d = await pickDiscount(
                       context,
-                      title: 'Remise sur la ligne',
+                      title: tr('Remise sur la ligne'),
                       base: _gross,
                       current: _lineDiscount,
                     );
@@ -560,8 +570,8 @@ class _LineSheetState extends State<_LineSheet> {
             icon: Icon(_lineDiscount.isNone ? Icons.local_offer_outlined : Icons.local_offer_rounded),
             label: Text(
               _lineDiscount.isNone
-                  ? 'Remise sur cette ligne'
-                  : 'Remise ${discountLabel(_lineDiscount)} : −${moneyShort(_lineDiscount.of(_gross))}',
+                  ? tr('Remise sur cette ligne')
+                  : tr('Remise {0} : −{1}', [discountLabel(_lineDiscount), moneyShort(_lineDiscount.of(_gross))]),
               style: const TextStyle(fontWeight: FontWeight.w800),
             ),
           ),
@@ -572,7 +582,7 @@ class _LineSheetState extends State<_LineSheet> {
             child: Text(_error!, style: TextStyle(color: AppColors.danger)),
           ),
         const SizedBox(height: 12),
-        FilledButton(onPressed: _ok, child: const Text('Valider la ligne')),
+        FilledButton(onPressed: _ok, child: Text(tr('Valider la ligne'))),
       ],
     ),
   );
@@ -599,8 +609,8 @@ class _ProductPickerState extends ConsumerState<_ProductPicker> {
           children: [
             TextField(
               autofocus: true,
-              decoration: const InputDecoration(
-                hintText: 'Rechercher un produit',
+              decoration: InputDecoration(
+                hintText: tr('Rechercher un produit'),
                 prefixIcon: Icon(Icons.search),
                 isDense: true,
               ),

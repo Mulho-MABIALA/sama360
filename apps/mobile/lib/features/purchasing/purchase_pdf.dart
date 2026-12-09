@@ -16,12 +16,12 @@ String purchaseFileName(PurchaseDetail d) => 'Bon-de-commande-${d.number}.pdf';
 String purchaseText(PurchaseDetail d, CurrentBusiness b) {
   final day = DateFormat('d MMMM yyyy', appLocale);
   return [
-    'Bonjour ${d.supplier.name},',
-    'Voici notre commande ${d.number} (${b.name}) :',
-    for (final l in d.lines) '• ${qty(l.quantity)} ${l.unit == 'pièce' ? '×' : l.unit} ${l.name}',
-    if (d.summary.expectedDate != null) 'Livraison souhaitée le ${day.format(d.summary.expectedDate!)}.',
+    tr('Bonjour {0},', [d.supplier.name]),
+    tr('Voici notre commande {0} ({1}) :', [d.number, b.name]),
+    for (final l in d.lines) '• ${qty(l.quantity)} ${l.unit == 'pièce' ? '×' : tr(l.unit)} ${l.name}',
+    if (d.summary.expectedDate != null) tr('Livraison souhaitée le {0}.', [day.format(d.summary.expectedDate!)]),
     if ((d.note ?? '').isNotEmpty) d.note!,
-    'Merci de nous confirmer la disponibilité et le prix.',
+    tr('Merci de nous confirmer la disponibilité et le prix.'),
   ].join('\n');
 }
 
@@ -47,7 +47,7 @@ Future<List<int>> buildPurchasePdf(PurchaseDetail d, CurrentBusiness b, {Receipt
     }
   }
 
-  final doc = pw.Document(title: 'Bon de commande ${d.number}', author: b.name, creator: 'XIM');
+  final doc = pw.Document(title: tr('Bon de commande {0}', [d.number]), author: b.name, creator: 'XIM');
   doc.addPage(
     pw.MultiPage(
       pageFormat: PdfPageFormat.a4.copyWith(marginLeft: 40, marginRight: 40, marginTop: 40, marginBottom: 40),
@@ -55,7 +55,7 @@ Future<List<int>> buildPurchasePdf(PurchaseDetail d, CurrentBusiness b, {Receipt
       footer: (ctx) => pw.Row(
         children: [
           pw.Expanded(child: pw.Text('${b.name} · ${d.number}', style: small)),
-          pw.Text('Page ${ctx.pageNumber}/${ctx.pagesCount} · XIM', style: small),
+          pw.Text(tr('Page {0}/{1} · XIM', [ctx.pageNumber, ctx.pagesCount]), style: small),
         ],
       ),
       build: (ctx) => [
@@ -83,11 +83,11 @@ Future<List<int>> buildPurchasePdf(PurchaseDetail d, CurrentBusiness b, {Receipt
             pw.Column(
               crossAxisAlignment: pw.CrossAxisAlignment.end,
               children: [
-                pw.Text('BON DE COMMANDE', style: bold.copyWith(fontSize: 13)),
+                pw.Text(tr('BON DE COMMANDE'), style: bold.copyWith(fontSize: 13)),
                 pw.Text(d.number, style: bold),
-                pw.Text('Du ${day.format(d.summary.orderDate)}', style: small),
+                pw.Text(tr('Du {0}', [day.format(d.summary.orderDate)]), style: small),
                 if (d.summary.expectedDate != null)
-                  pw.Text('Livraison souhaitée le ${day.format(d.summary.expectedDate!)}', style: small),
+                  pw.Text(tr('Livraison souhaitée le {0}', [day.format(d.summary.expectedDate!)]), style: small),
               ],
             ),
           ],
@@ -103,7 +103,7 @@ Future<List<int>> buildPurchasePdf(PurchaseDetail d, CurrentBusiness b, {Receipt
           child: pw.Column(
             crossAxisAlignment: pw.CrossAxisAlignment.start,
             children: [
-              pw.Text('Fournisseur', style: small),
+              pw.Text(tr('Fournisseur'), style: small),
               pw.Text(d.supplier.name, style: bold.copyWith(fontSize: 11)),
               if (d.supplier.phone != null) pw.Text(displayPhone(d.supplier.phone!), style: base),
             ],
@@ -112,12 +112,12 @@ Future<List<int>> buildPurchasePdf(PurchaseDetail d, CurrentBusiness b, {Receipt
         pw.SizedBox(height: 16),
         pw.TableHelper.fromTextArray(
           border: null,
-          headers: ['Désignation', 'Quantité', 'Prix unitaire', 'Montant'],
+          headers: [tr('Désignation'), tr('Quantité'), tr('Prix unitaire'), tr('Montant')],
           data: [
             for (final l in d.lines)
               [
                 l.name,
-                '${qty(l.quantity)}${l.unit == 'pièce' ? '' : ' ${l.unit}'}',
+                '${qty(l.quantity)}${l.unit == 'pièce' ? '' : ' ${tr(l.unit)}'}',
                 receiptMoney(l.unitCost),
                 receiptMoney(l.total),
               ],
@@ -147,7 +147,7 @@ Future<List<int>> buildPurchasePdf(PurchaseDetail d, CurrentBusiness b, {Receipt
               decoration: pw.BoxDecoration(color: soft, borderRadius: pw.BorderRadius.circular(6)),
               child: pw.Row(
                 children: [
-                  pw.Text('Total commandé   ', style: base),
+                  pw.Text(tr('Total commandé   '), style: base),
                   pw.Text(receiptMoney(d.summary.total), style: bold.copyWith(fontSize: 13, color: green)),
                 ],
               ),
@@ -156,11 +156,11 @@ Future<List<int>> buildPurchasePdf(PurchaseDetail d, CurrentBusiness b, {Receipt
         ),
         if ((d.note ?? '').isNotEmpty) ...[
           pw.SizedBox(height: 16),
-          pw.Text('Note', style: small),
+          pw.Text(tr('Note'), style: small),
           pw.Text(d.note!, style: base),
         ],
         pw.SizedBox(height: 18),
-        pw.Text('Merci de confirmer la disponibilité, le prix et la date de livraison.', style: base),
+        pw.Text(tr('Merci de confirmer la disponibilité, le prix et la date de livraison.'), style: base),
       ],
     ),
   );

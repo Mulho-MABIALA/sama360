@@ -12,6 +12,7 @@ import '../../core/widgets.dart';
 import '../catalog/product_photo.dart';
 import '../sales/receipt_screen.dart' show receiptActionsProvider, whatsAppUri;
 import 'shop_screen.dart';
+import '../../core/i18n.dart';
 
 /// Message WhatsApp au client selon l'étape de sa commande.
 String shopCustomerMessage(ShopOrder o, String shop) {
@@ -19,25 +20,44 @@ String shopCustomerMessage(ShopOrder o, String shop) {
   final total = moneyShort(o.total);
   return switch (o.status) {
     ShopOrderStatus.newOrder || ShopOrderStatus.confirmed =>
-      'Bonjour $name, ici $shop. Votre commande ${o.number} est bien confirmée ($total). '
-          '${o.delivery ? 'Nous vous appelons avant de livrer.' : 'Nous vous prévenons dès qu’elle est prête.'}',
+      o.delivery
+          ? tr(
+              'Bonjour {0}, ici {1}. Votre commande {2} est bien confirmée ({3}). Nous vous appelons avant de livrer.',
+              [name, shop, o.number, total],
+            )
+          : tr(
+              'Bonjour {0}, ici {1}. Votre commande {2} est bien confirmée ({3}). Nous vous prévenons dès qu’elle est prête.',
+              [name, shop, o.number, total],
+            ),
     ShopOrderStatus.ready =>
       o.delivery
-          ? 'Bonjour $name, votre commande ${o.number} est prête : elle part bientôt en livraison.'
-          : 'Bonjour $name, votre commande ${o.number} est prête : vous pouvez passer la récupérer ($total).',
-    ShopOrderStatus.delivering =>
-      'Bonjour $name, votre commande ${o.number} est en route. Montant à payer : $total. À tout de suite !',
-    ShopOrderStatus.completed => 'Merci $name pour votre commande ${o.number} ! À très bientôt chez $shop.',
-    ShopOrderStatus.cancelled =>
-      'Bonjour $name, votre commande ${o.number} a été annulée. N’hésitez pas à nous écrire.',
+          ? tr('Bonjour {0}, votre commande {1} est prête : elle part bientôt en livraison.', [name, o.number])
+          : tr('Bonjour {0}, votre commande {1} est prête : vous pouvez passer la récupérer ({2}).', [
+              name,
+              o.number,
+              total,
+            ]),
+    ShopOrderStatus.delivering => tr(
+      'Bonjour {0}, votre commande {1} est en route. Montant à payer : {2}. À tout de suite !',
+      [name, o.number, total],
+    ),
+    ShopOrderStatus.completed => tr('Merci {0} pour votre commande {1} ! À très bientôt chez {2}.', [
+      name,
+      o.number,
+      shop,
+    ]),
+    ShopOrderStatus.cancelled => tr('Bonjour {0}, votre commande {1} a été annulée. N’hésitez pas à nous écrire.', [
+      name,
+      o.number,
+    ]),
   };
 }
 
 String _stepLabel(ShopOrderStatus s, bool delivery) => switch (s) {
-  ShopOrderStatus.confirmed => 'Confirmer la commande',
-  ShopOrderStatus.ready => 'Commande prête',
-  ShopOrderStatus.delivering => 'Partie en livraison',
-  ShopOrderStatus.completed => delivery ? 'Livrée et encaissée' : 'Retirée et encaissée',
+  ShopOrderStatus.confirmed => tr('Confirmer la commande'),
+  ShopOrderStatus.ready => tr('Commande prête'),
+  ShopOrderStatus.delivering => tr('Partie en livraison'),
+  ShopOrderStatus.completed => delivery ? tr('Livrée et encaissée') : tr('Retirée et encaissée'),
   _ => s.label,
 };
 
@@ -76,9 +96,9 @@ class _ShopOrderScreenState extends ConsumerState<ShopOrderScreen> {
       if (to == ShopOrderStatus.completed) refreshBusinessData(ref);
       if (mounted) {
         showInfo(context, switch (to) {
-          ShopOrderStatus.completed => 'Vente enregistrée : stock et caisse à jour',
-          ShopOrderStatus.cancelled => 'Commande annulée',
-          _ => 'Commande « ${to.label.toLowerCase()} »',
+          ShopOrderStatus.completed => tr('Vente enregistrée : stock et caisse à jour'),
+          ShopOrderStatus.cancelled => tr('Commande annulée'),
+          _ => tr('Commande « {0} »', [to.label.toLowerCase()]),
         });
       }
     } catch (e) {
@@ -93,19 +113,19 @@ class _ShopOrderScreenState extends ConsumerState<ShopOrderScreen> {
     return showDialog<String>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Annuler la commande ?'),
+        title: Text(tr('Annuler la commande ?')),
         content: TextField(
           key: const Key('cancelReason'),
           controller: c,
           autofocus: true,
-          decoration: const InputDecoration(labelText: 'Raison', hintText: 'Ex. produit épuisé, client injoignable'),
+          decoration: InputDecoration(labelText: tr('Raison'), hintText: tr('Ex. produit épuisé, client injoignable')),
         ),
         actions: dialogActions([
-          CancelButton(label: 'Retour', onPressed: () => Navigator.pop(ctx)),
+          CancelButton(label: tr('Retour'), onPressed: () => Navigator.pop(ctx)),
           ConfirmButton(
             danger: true,
-            label: 'Oui, annuler',
-            onPressed: () => Navigator.pop(ctx, c.text.trim().isEmpty ? 'Annulée par la boutique' : c.text.trim()),
+            label: tr('Oui, annuler'),
+            onPressed: () => Navigator.pop(ctx, c.text.trim().isEmpty ? tr('Annulée par la boutique') : c.text.trim()),
           ),
         ]),
       ),
@@ -119,7 +139,7 @@ class _ShopOrderScreenState extends ConsumerState<ShopOrderScreen> {
     final o = order.value;
     return AuroraScaffold(
       appBar: AppBar(
-        title: Text(o?.number ?? 'Commande', style: const TextStyle(fontWeight: FontWeight.w800)),
+        title: Text(o?.number ?? tr('Commande'), style: const TextStyle(fontWeight: FontWeight.w800)),
       ),
       body: AsyncView<ShopOrder>(
         value: order,
@@ -144,7 +164,7 @@ class _ShopOrderScreenState extends ConsumerState<ShopOrderScreen> {
                               leading: ProductThumb(name: l.name, fileId: l.imageFileId, size: 42),
                               title: Text(l.name, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14)),
                               subtitle: Text(
-                                '${qty(l.quantity)} × ${moneyShort(l.unitPrice)}',
+                                tr('{0} × {1}', [qty(l.quantity), moneyShort(l.unitPrice)]),
                                 style: const TextStyle(fontSize: 12.5),
                               ),
                               trailing: Text(
@@ -156,14 +176,14 @@ class _ShopOrderScreenState extends ConsumerState<ShopOrderScreen> {
                           if (o.deliveryFee > 0)
                             ListTile(
                               dense: true,
-                              title: const Text('Livraison'),
+                              title: Text(tr('Livraison')),
                               trailing: Text(
                                 moneyShort(o.deliveryFee),
                                 style: const TextStyle(fontWeight: FontWeight.w700),
                               ),
                             ),
                           ListTile(
-                            title: const Text('Total à payer', style: TextStyle(fontWeight: FontWeight.w800)),
+                            title: Text(tr('Total à payer'), style: TextStyle(fontWeight: FontWeight.w800)),
                             trailing: Text(
                               money(o.total),
                               style: TextStyle(fontWeight: FontWeight.w900, fontSize: 18, color: AppColors.green),
@@ -188,14 +208,14 @@ class _ShopOrderScreenState extends ConsumerState<ShopOrderScreen> {
                     ],
                     if (o.status == ShopOrderStatus.cancelled && o.cancelReason != null) ...[
                       const SizedBox(height: 10),
-                      Text('Annulée : ${o.cancelReason}', style: TextStyle(color: AppColors.muted)),
+                      Text(tr('Annulée : {0}', [o.cancelReason]), style: TextStyle(color: AppColors.muted)),
                     ],
                     if (o.saleId != null) ...[
                       const SizedBox(height: 10),
                       OutlinedButton.icon(
                         onPressed: () => context.push('/sales/${o.saleId}'),
                         icon: const Icon(Icons.receipt_long_rounded),
-                        label: const Text('Voir la vente et le reçu'),
+                        label: Text(tr('Voir la vente et le reçu')),
                       ),
                     ],
                   ],
@@ -217,11 +237,11 @@ class _ShopOrderScreenState extends ConsumerState<ShopOrderScreen> {
                       if (o.status == ShopOrderStatus.confirmed || (o.status == ShopOrderStatus.ready && o.delivery))
                         TextButton(
                           onPressed: _busy ? null : () => _move(o, ShopOrderStatus.completed),
-                          child: Text(o.delivery ? 'Déjà livrée et encaissée' : 'Déjà retirée et encaissée'),
+                          child: Text(o.delivery ? tr('Déjà livrée et encaissée') : tr('Déjà retirée et encaissée')),
                         ),
                       ConfirmButton(
                         danger: true,
-                        label: 'Annuler la commande',
+                        label: tr('Annuler la commande'),
                         onPressed: _busy ? null : () => _move(o, ShopOrderStatus.cancelled),
                       ),
                     ],
@@ -279,7 +299,7 @@ class _Customer extends ConsumerWidget {
                 child: Text(
                   o.delivery
                       ? 'Livraison : ${o.zone == null ? '' : '${o.zone}, '}${o.address ?? ''}'
-                      : 'Retrait en boutique',
+                      : tr('Retrait en boutique'),
                   style: const TextStyle(fontWeight: FontWeight.w600),
                 ),
               ),
@@ -289,30 +309,30 @@ class _Customer extends ConsumerWidget {
             Padding(
               padding: const EdgeInsets.only(bottom: 2),
               child: Text(
-                'Paiement choisi : ${pm.label}',
+                tr('Paiement choisi : {0}', [pm.label]),
                 key: const Key('orderPay'),
                 style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13),
               ),
             ),
-          Text('Commandée le ${dateTime(o.createdAt)}', style: TextStyle(color: AppColors.muted, fontSize: 12)),
+          Text(tr('Commandée le {0}', [dateTime(o.createdAt)]), style: TextStyle(color: AppColors.muted, fontSize: 12)),
           Row(
             children: [
               TextButton.icon(
                 onPressed: () => actions.openWhatsApp(Uri(scheme: 'tel', path: o.customerPhone)),
                 icon: const Icon(Icons.call_rounded, size: 18),
-                label: const Text('Appeler'),
+                label: Text(tr('Appeler')),
               ),
               TextButton.icon(
                 onPressed: () =>
                     actions.openWhatsApp(whatsAppUri(shopCustomerMessage(o, shop), phone: o.customerPhone)),
                 icon: const Icon(Icons.chat_rounded, size: 18),
-                label: const Text('WhatsApp'),
+                label: Text(tr('WhatsApp')),
               ),
               if (o.contactId != null)
                 TextButton.icon(
                   onPressed: () => context.push('/customers/${o.contactId}'),
                   icon: const Icon(Icons.person_outline_rounded, size: 18),
-                  label: const Text('Fiche'),
+                  label: Text(tr('Fiche')),
                 ),
             ],
           ),
@@ -353,7 +373,7 @@ class _Progress extends StatelessWidget {
                   ),
                   const SizedBox(height: 4),
                   Text(
-                    s == ShopOrderStatus.newOrder ? 'Reçue' : s.label,
+                    s == ShopOrderStatus.newOrder ? tr('Reçue') : s.label,
                     textAlign: TextAlign.center,
                     style: TextStyle(
                       fontSize: 11,
@@ -399,22 +419,22 @@ class _CollectSheetState extends ConsumerState<_CollectSheet> {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          const Text('Encaisser la commande', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
-          Text('Total : ${money(widget.order.total)}', style: TextStyle(color: AppColors.muted)),
+          Text(tr('Encaisser la commande'), style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+          Text(tr('Total : {0}', [money(widget.order.total)]), style: TextStyle(color: AppColors.muted)),
           const SizedBox(height: 14),
           TextField(
             key: const Key('collectAmount'),
             controller: _amount,
             keyboardType: TextInputType.number,
             inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-            decoration: const InputDecoration(labelText: 'Montant reçu', suffixText: 'F'),
+            decoration: InputDecoration(labelText: tr('Montant reçu'), suffixText: 'F'),
             onChanged: (_) => setState(() {}),
           ),
           if (rest > 0 && _value >= 0)
             Padding(
               padding: const EdgeInsets.only(top: 6),
               child: Text(
-                'Le reste (${money(rest)}) va au carnet de crédit de ${firstName(widget.order.customerName)}',
+                tr('Le reste ({0}) va au carnet de crédit de {1}', [money(rest), firstName(widget.order.customerName)]),
                 style: TextStyle(color: AppColors.warnText, fontWeight: FontWeight.w700, fontSize: 13),
               ),
             ),
@@ -432,12 +452,12 @@ class _CollectSheetState extends ConsumerState<_CollectSheet> {
             style: accentButtonStyle().copyWith(minimumSize: const WidgetStatePropertyAll(Size.fromHeight(50))),
             onPressed: () {
               if (_value > widget.order.total) {
-                showInfo(context, 'Le montant dépasse le total');
+                showInfo(context, tr('Le montant dépasse le total'));
                 return;
               }
               Navigator.pop(context, (amount: _value, method: _method));
             },
-            child: const Text('Enregistrer la vente'),
+            child: Text(tr('Enregistrer la vente')),
           ),
         ],
       ),

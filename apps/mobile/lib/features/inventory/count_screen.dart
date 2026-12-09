@@ -12,6 +12,7 @@ import '../../core/theme.dart';
 import '../../core/widgets.dart';
 import '../catalog/product_photo.dart' show ProductThumb;
 import '../catalog/scan_lookup.dart' show scanForProduct;
+import '../../core/i18n.dart';
 
 final stockCountsProvider = FutureProvider.autoDispose<List<StockCount>>((ref) {
   ref.watch(scopeProvider);
@@ -67,7 +68,7 @@ class _StockCountScreenState extends ConsumerState<StockCountScreen> {
       refreshBusinessData(ref);
       ref.invalidate(stockCountsProvider);
       if (!mounted) return;
-      showInfo(context, 'Inventaire ${done.number} enregistré : stock corrigé');
+      showInfo(context, tr('Inventaire {0} enregistré : stock corrigé', [done.number]));
       context.pushReplacement('/inventory/counts/${done.id}');
     } catch (e) {
       if (mounted) showError(context, e);
@@ -82,14 +83,14 @@ class _StockCountScreenState extends ConsumerState<StockCountScreen> {
     return AuroraScaffold(
       appBar: AppBar(
         title: Text(
-          _review ? 'Vérifier les écarts' : 'Inventaire',
+          _review ? tr('Vérifier les écarts') : tr('Inventaire'),
           style: const TextStyle(fontWeight: FontWeight.w800),
         ),
         actions: [
           if (!_review)
             IconButton(
               key: const Key('count_history'),
-              tooltip: 'Inventaires passés',
+              tooltip: tr('Inventaires passés'),
               onPressed: () => context.push('/inventory/counts'),
               icon: const Icon(Icons.history_rounded),
             ),
@@ -117,8 +118,10 @@ class _StockCountScreenState extends ConsumerState<StockCountScreen> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Text(
-                'Comptez ce qu’il y a vraiment sur vos étagères et tapez le nombre. '
-                'Vous pouvez ne compter qu’une partie (un rayon, une famille).',
+                tr(
+                  'Comptez ce qu’il y a vraiment sur vos étagères et tapez le nombre. '
+                  'Vous pouvez ne compter qu’une partie (un rayon, une famille).',
+                ),
                 style: TextStyle(color: AppColors.muted),
               ),
               const SizedBox(height: 10),
@@ -128,9 +131,9 @@ class _StockCountScreenState extends ConsumerState<StockCountScreen> {
                 onChanged: (_) => setState(() {}),
                 decoration: InputDecoration(
                   prefixIcon: const Icon(Icons.search_rounded),
-                  hintText: 'Chercher un article',
+                  hintText: tr('Chercher un article'),
                   suffixIcon: IconButton(
-                    tooltip: 'Scanner',
+                    tooltip: tr('Scanner'),
                     onPressed: _scan,
                     icon: const Icon(Icons.qr_code_scanner_rounded),
                   ),
@@ -171,8 +174,8 @@ class _StockCountScreenState extends ConsumerState<StockCountScreen> {
                           inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[0-9.,]'))],
                           onChanged: (t) => _set(it.productId, t),
                           style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16),
-                          decoration: const InputDecoration(
-                            hintText: 'Compté',
+                          decoration: InputDecoration(
+                            hintText: tr('Compté'),
                             isDense: true,
                             contentPadding: EdgeInsets.symmetric(horizontal: 8, vertical: 10),
                           ),
@@ -197,8 +200,10 @@ class _StockCountScreenState extends ConsumerState<StockCountScreen> {
                 onPressed: _counted.isEmpty ? null : () => setState(() => _review = true),
                 child: Text(
                   _counted.isEmpty
-                      ? 'Tapez au moins une quantité'
-                      : 'Voir les écarts (${_counted.length} article${_counted.length > 1 ? 's' : ''} compté${_counted.length > 1 ? 's' : ''})',
+                      ? tr('Tapez au moins une quantité')
+                      : (_counted.length > 1
+                            ? tr('Voir les écarts ({0} articles comptés)', [_counted.length])
+                            : tr('Voir les écarts ({0} article compté)', [_counted.length])),
                 ),
               ),
             ),
@@ -230,24 +235,25 @@ class _StockCountScreenState extends ConsumerState<StockCountScreen> {
             children: [
               Text(
                 off == 0
-                    ? 'Tout est juste'
-                    : '$off écart${off > 1 ? 's' : ''} sur ${rows.length} article${rows.length > 1 ? 's' : ''} compté${rows.length > 1 ? 's' : ''}',
+                    ? tr('Tout est juste')
+                    : '${plural(off, '{0} écart', '{0} écarts')} '
+                          '${plural(rows.length, 'sur {0} article compté', 'sur {0} articles comptés')}',
                 style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
               ),
               if (costs && missing > 0)
                 Text(
-                  'Manque : ${money(missing)} (au prix d’achat)',
+                  tr('Manque : {0} (au prix d’achat)', [money(missing)]),
                   key: const Key('count_missing'),
                   style: TextStyle(color: AppColors.danger, fontWeight: FontWeight.w800),
                 ),
               if (costs && extra > 0)
                 Text(
-                  'En trop : ${money(extra)}',
+                  tr('En trop : {0}', [money(extra)]),
                   style: TextStyle(color: AppColors.green, fontWeight: FontWeight.w700),
                 ),
               const SizedBox(height: 4),
               Text(
-                'En validant, le stock de ces articles devient ce que vous avez compté.',
+                tr('En validant, le stock de ces articles devient ce que vous avez compté.'),
                 style: TextStyle(color: AppColors.muted, fontSize: 13),
               ),
             ],
@@ -263,7 +269,7 @@ class _StockCountScreenState extends ConsumerState<StockCountScreen> {
                   child: Text(r.item.name, style: const TextStyle(fontWeight: FontWeight.w700)),
                 ),
                 Text(
-                  'attendu ${qty(r.item.onHand)} · compté ${qty(r.counted)}  ',
+                  tr('attendu {0} · compté {1}  ', [qty(r.item.onHand), qty(r.counted)]),
                   style: TextStyle(color: AppColors.muted, fontSize: 13),
                 ),
                 SizedBox(
@@ -287,13 +293,13 @@ class _StockCountScreenState extends ConsumerState<StockCountScreen> {
         const SizedBox(height: 16),
         BusyButton(
           key: const Key('count_save'),
-          label: 'Valider l’inventaire',
+          label: tr('Valider l’inventaire'),
           busy: _busy,
           onPressed: () => _save(items),
         ),
         TextButton(
           onPressed: _busy ? null : () => setState(() => _review = false),
-          child: const Text('Revenir au comptage'),
+          child: Text(tr('Revenir au comptage')),
         ),
       ],
     );
@@ -307,7 +313,7 @@ class StockCountsScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) => AuroraScaffold(
     appBar: AppBar(
-      title: const Text('Inventaires', style: TextStyle(fontWeight: FontWeight.w800)),
+      title: Text(tr('Inventaires'), style: TextStyle(fontWeight: FontWeight.w800)),
     ),
     body: AsyncView(
       value: ref.watch(stockCountsProvider),
@@ -315,14 +321,14 @@ class StockCountsScreen extends ConsumerWidget {
       data: (list) => list.isEmpty
           ? EmptyHint(
               icon: Icons.fact_check_rounded,
-              title: 'Pas encore d’inventaire',
-              text: 'Comptez votre stock de temps en temps : XIM vous montre ce qui manque, en francs.',
+              title: tr('Pas encore d’inventaire'),
+              text: tr('Comptez votre stock de temps en temps : XIM vous montre ce qui manque, en francs.'),
               actions: [
                 if (ref.can('inventory:write'))
                   FilledButton.icon(
                     onPressed: () => context.push('/inventory/count'),
                     icon: const Icon(Icons.fact_check_rounded),
-                    label: const Text('Faire un inventaire'),
+                    label: Text(tr('Faire un inventaire')),
                   ),
               ],
             )
@@ -346,7 +352,8 @@ class StockCountsScreen extends ConsumerWidget {
                                 Text(c.number, style: const TextStyle(fontWeight: FontWeight.w800)),
                                 Text(
                                   '${dateTime(c.createdAt)}${c.createdByName == null ? '' : ' · ${c.createdByName}'} · '
-                                  '${c.countedLines} compté${c.countedLines > 1 ? 's' : ''}, ${c.adjusted} écart${c.adjusted > 1 ? 's' : ''}',
+                                  '${plural(c.countedLines, '{0} compté', '{0} comptés')}, '
+                                  '${plural(c.adjusted, '{0} écart', '{0} écarts')}',
                                   style: TextStyle(color: AppColors.muted, fontSize: 12.5),
                                 ),
                               ],
@@ -377,7 +384,7 @@ class StockCountDetailScreen extends ConsumerWidget {
     final c = ref.watch(stockCountProvider(id));
     return AuroraScaffold(
       appBar: AppBar(
-        title: Text(c.value?.number ?? 'Inventaire', style: const TextStyle(fontWeight: FontWeight.w800)),
+        title: Text(c.value?.number ?? tr('Inventaire'), style: const TextStyle(fontWeight: FontWeight.w800)),
       ),
       body: AsyncView(
         value: c,
@@ -393,8 +400,8 @@ class StockCountDetailScreen extends ConsumerWidget {
               const SizedBox(height: 8),
               Text(
                 [
-                  if ((c.missingValue ?? 0) > 0) 'Manque : ${money(c.missingValue!)}',
-                  if ((c.extraValue ?? 0) > 0) 'En trop : ${money(c.extraValue!)}',
+                  if ((c.missingValue ?? 0) > 0) tr('Manque : {0}', [money(c.missingValue!)]),
+                  if ((c.extraValue ?? 0) > 0) tr('En trop : {0}', [money(c.extraValue!)]),
                 ].join(' · '),
                 style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16),
               ),
@@ -409,7 +416,7 @@ class StockCountDetailScreen extends ConsumerWidget {
                       child: Text(l.name, style: const TextStyle(fontWeight: FontWeight.w700)),
                     ),
                     Text(
-                      'attendu ${qty(l.before)} · compté ${qty(l.counted)}  ',
+                      tr('attendu {0} · compté {1}  ', [qty(l.before), qty(l.counted)]),
                       style: TextStyle(color: AppColors.muted, fontSize: 13),
                     ),
                     SizedBox(

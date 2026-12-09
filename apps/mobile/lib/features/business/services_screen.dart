@@ -7,6 +7,7 @@ import '../../core/providers.dart';
 import '../../core/theme.dart';
 import '../../core/trades.dart';
 import '../../core/widgets.dart';
+import '../../core/i18n.dart';
 
 /// Services Pro (badge « PRO » à côté de l'interrupteur).
 const _proServices = {
@@ -47,7 +48,7 @@ class _ServicesScreenState extends ConsumerState<ServicesScreen> {
     final business = ref.watch(currentBusinessProvider);
     return AuroraScaffold(
       appBar: AppBar(
-        title: const Text('Métier et services', style: TextStyle(fontWeight: FontWeight.w800)),
+        title: Text(tr('Métier et services'), style: TextStyle(fontWeight: FontWeight.w800)),
       ),
       body: AsyncView<CurrentBusiness>(
         value: business,
@@ -58,10 +59,10 @@ class _ServicesScreenState extends ConsumerState<ServicesScreen> {
           return ListView(
             padding: const EdgeInsets.fromLTRB(16, 0, 16, 32),
             children: [
-              const Text('Votre métier', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
+              Text(tr('Votre métier'), style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
               const SizedBox(height: 4),
               Text(
-                'Choisir un métier remet les services qui vont avec.',
+                tr('Choisir un métier remet les services qui vont avec.'),
                 style: TextStyle(color: AppColors.muted, fontSize: 13),
               ),
               const SizedBox(height: 10),
@@ -79,16 +80,16 @@ class _ServicesScreenState extends ConsumerState<ServicesScreen> {
                           ? () {}
                           : () => _save(
                               () => repo.updateTrade(category: e.key, resetServices: true),
-                              done: 'Services adaptés : ${e.value}',
+                              done: tr('Services adaptés : {0}', [e.value]),
                             ),
                     ),
                 ],
               ),
               const SizedBox(height: 22),
-              const Text('Vos services', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
+              Text(tr('Vos services'), style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
               const SizedBox(height: 4),
               Text(
-                'Toujours là : ventes, caisse, stock, clients, dépenses et rapports.',
+                tr('Toujours là : ventes, caisse, stock, clients, dépenses et rapports.'),
                 style: TextStyle(color: AppColors.muted, fontSize: 13),
               ),
               const SizedBox(height: 10),
@@ -137,10 +138,10 @@ class _ServicesScreenState extends ConsumerState<ServicesScreen> {
                         ? null
                         : () => _save(
                             () => repo.updateTrade(resetServices: true),
-                            done: 'Services de votre métier remis',
+                            done: tr('Services de votre métier remis'),
                           ),
                     icon: const Icon(Icons.restart_alt_rounded, size: 18),
-                    label: const Text('Revenir aux services de mon métier'),
+                    label: Text(tr('Revenir aux services de mon métier')),
                   ),
                 ),
               ],

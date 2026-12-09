@@ -26,8 +26,9 @@ enum ReportRange {
   year('12 mois'),
   custom('Dates…');
 
-  const ReportRange(this.label);
-  final String label;
+  const ReportRange(this._label);
+  final String _label;
+  String get label => tr(_label);
 
   /// Bornes (jours entiers) de la période, à partir d'aujourd'hui.
   ({DateTime from, DateTime to}) bounds(DateTime now) {
@@ -77,8 +78,8 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
       firstDate: DateTime(today.year - 3),
       lastDate: today,
       initialDateRange: DateTimeRange(start: _period.from, end: _period.to),
-      helpText: 'Période du rapport',
-      saveText: 'Valider',
+      helpText: tr('Période du rapport'),
+      saveText: tr('Valider'),
     );
     if (picked == null) return;
     setState(() {
@@ -105,10 +106,10 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
     final report = ref.watch(reportProvider(_period));
     return AuroraScaffold(
       appBar: AppBar(
-        title: const Text('Rapports', style: TextStyle(fontWeight: FontWeight.w800)),
+        title: Text(tr('Rapports'), style: TextStyle(fontWeight: FontWeight.w800)),
         actions: [
           if (report.value != null)
-            ShareAction(tooltip: 'Exporter en PDF', busy: _exporting, onPressed: () => _export(report.value!)),
+            ShareAction(tooltip: tr('Exporter en PDF'), busy: _exporting, onPressed: () => _export(report.value!)),
         ],
       ),
       body: RefreshIndicator(
@@ -128,9 +129,9 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
                   children: [
                     Icon(Icons.today_rounded, color: AppColors.green),
                     const SizedBox(width: 12),
-                    const Expanded(
+                    Expanded(
                       child: Text(
-                        'Ma journée : le résumé du jour, à envoyer sur WhatsApp',
+                        tr('Ma journée : le résumé du jour, à envoyer sur WhatsApp'),
                         style: TextStyle(fontWeight: FontWeight.w700),
                       ),
                     ),
@@ -167,9 +168,9 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
                 children: [
                   Icon(Icons.auto_graph_rounded, color: AppColors.green),
                   const SizedBox(width: 10),
-                  const Expanded(
+                  Expanded(
                     child: Text(
-                      'Analyses : heures de pointe, marges, produits qui dorment',
+                      tr('Analyses : heures de pointe, marges, produits qui dorment'),
                       style: TextStyle(fontWeight: FontWeight.w700),
                     ),
                   ),
@@ -211,13 +212,13 @@ class _ReportBodyState extends State<_ReportBody> {
         _Hero(report: r),
         const SizedBox(height: 12),
         _Card(
-          title: r.byMonth ? 'Vendu par mois' : 'Vendu par jour',
+          title: r.byMonth ? tr('Vendu par mois') : tr('Vendu par jour'),
           child: RevenueChart(points: r.series, byMonth: r.byMonth),
         ),
         if (r.topProducts.isNotEmpty) ...[
           const SizedBox(height: 12),
           _Card(
-            title: 'Meilleurs produits',
+            title: tr('Meilleurs produits'),
             child: Column(
               children: [
                 for (final (i, p) in r.topProducts.indexed)
@@ -247,7 +248,7 @@ class _ReportBodyState extends State<_ReportBody> {
                                 style: const TextStyle(fontWeight: FontWeight.w700),
                               ),
                               Text(
-                                '${qty(p.quantity)} vendu(s) · bénéfice ${moneyShort(p.grossProfit)}',
+                                tr('{0} vendu(s) · bénéfice {1}', [qty(p.quantity), moneyShort(p.grossProfit)]),
                                 style: TextStyle(fontSize: 12, color: AppColors.muted),
                               ),
                             ],
@@ -276,7 +277,7 @@ class _ReportBodyState extends State<_ReportBody> {
               const SizedBox(width: 12),
               Expanded(
                 child: Text(
-                  _more ? 'Moins de chiffres' : 'Voir plus de chiffres',
+                  _more ? tr('Moins de chiffres') : tr('Voir plus de chiffres'),
                   style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15),
                 ),
               ),
@@ -299,52 +300,52 @@ class _ReportBodyState extends State<_ReportBody> {
             childAspectRatio: 2.1,
             children: [
               _Kpi(
-                label: 'Gagné sur les ventes',
+                label: tr('Gagné sur les ventes'),
                 value: moneyShort(r.grossProfit),
                 color: AppColors.green,
                 hint: 'Marge ${r.marginRate.toStringAsFixed(1).replaceAll('.', ',')} %',
               ),
               _Kpi(
-                label: 'Dépenses',
+                label: tr('Dépenses'),
                 value: moneyShort(r.expenses),
                 color: r.expenses > 0 ? AppColors.danger : null,
-                hint: '${r.expensesByCategory.length} catégorie(s)',
+                hint: tr('{0} catégorie(s)', [r.expensesByCategory.length]),
               ),
               _Kpi(
-                label: 'Vente moyenne',
+                label: tr('Vente moyenne'),
                 value: moneyShort(r.averageBasket),
                 color: const Color(0xFF2563EB),
-                hint: '${r.salesCount} vente(s)',
+                hint: tr('{0} vente(s)', [r.salesCount]),
               ),
               _Kpi(
-                label: 'Argent reçu',
+                label: tr('Argent reçu'),
                 value: moneyShort(r.collected),
                 color: AppColors.green,
-                hint: 'sur les ventes',
+                hint: tr('sur les ventes'),
               ),
               _Kpi(
-                label: 'Vendu à crédit',
+                label: tr('Vendu à crédit'),
                 value: moneyShort(r.onCredit),
-                hint: 'on vous doit encore',
+                hint: tr('on vous doit encore'),
                 warn: r.onCredit > 0,
               ),
               _Kpi(
-                label: 'Réductions',
+                label: tr('Réductions'),
                 value: moneyShort(r.discounts),
                 color: const Color(0xFF7C3AED),
-                hint: '${r.voidedCount} vente(s) annulée(s)',
+                hint: tr('{0} vente(s) annulée(s)', [r.voidedCount]),
               ),
             ],
           ),
           if (r.byMethod.isNotEmpty) ...[
             const SizedBox(height: 12),
             _Card(
-              title: 'Moyens de paiement',
+              title: tr('Moyens de paiement'),
               child: _Bars(
                 rows: [
                   for (final m in r.byMethod)
                     (
-                      label: m.method?.label ?? 'Autre',
+                      label: m.method?.label ?? tr('Autre'),
                       value: m.amount,
                       sub: '${m.salesCount} vente(s)',
                       color: _methodColor(m.method),
@@ -356,7 +357,7 @@ class _ReportBodyState extends State<_ReportBody> {
           if (r.bySeller.length > 1) ...[
             const SizedBox(height: 12),
             _Card(
-              title: 'Vendeurs',
+              title: tr('Vendeurs'),
               child: _Bars(
                 rows: [
                   for (final v in r.bySeller)
@@ -373,7 +374,7 @@ class _ReportBodyState extends State<_ReportBody> {
           if (r.expensesByCategory.isNotEmpty) ...[
             const SizedBox(height: 12),
             _Card(
-              title: 'Dépenses',
+              title: tr('Dépenses'),
               child: _Bars(
                 rows: [
                   for (final e in r.expensesByCategory)
@@ -385,14 +386,14 @@ class _ReportBodyState extends State<_ReportBody> {
           if (r.invoiceCount > 0 || r.invoicePayments > 0) ...[
             const SizedBox(height: 12),
             _Card(
-              title: 'Factures',
+              title: tr('Factures'),
               child: Row(
                 children: [
                   Expanded(
-                    child: _Mini(label: 'Facturé (${r.invoiceCount})', value: moneyShort(r.invoiced)),
+                    child: _Mini(label: tr('Facturé ({0})', [r.invoiceCount]), value: moneyShort(r.invoiced)),
                   ),
                   Expanded(
-                    child: _Mini(label: 'Paiements reçus', value: moneyShort(r.invoicePayments)),
+                    child: _Mini(label: tr('Paiements reçus'), value: moneyShort(r.invoicePayments)),
                   ),
                 ],
               ),
@@ -403,7 +404,7 @@ class _ReportBodyState extends State<_ReportBody> {
           Padding(
             padding: EdgeInsets.all(24),
             child: Text(
-              'Aucune vente sur cette période.',
+              tr('Aucune vente sur cette période.'),
               textAlign: TextAlign.center,
               style: TextStyle(color: AppColors.muted),
             ),
@@ -435,7 +436,7 @@ class ChangeChip extends StatelessWidget {
     final p = pct;
     if (p == null) {
       return Text(
-        'Pas de comparaison',
+        tr('Pas de comparaison'),
         style: TextStyle(fontSize: 12, color: onDark ? const Color(0xFFCDE9DD) : AppColors.muted),
       );
     }
@@ -486,7 +487,7 @@ class _Hero extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const LabelWithEye('Vendu', style: TextStyle(color: muted, fontSize: 12.5)),
+                LabelWithEye(tr('Vendu'), style: TextStyle(color: muted, fontSize: 12.5)),
                 FittedBox(
                   fit: BoxFit.scaleDown,
                   alignment: Alignment.centerLeft,
@@ -507,7 +508,7 @@ class _Hero extends StatelessWidget {
                     const SizedBox(width: 8),
                     Flexible(
                       child: Text(
-                        'vs ${moneyShort(r.previousRevenue)} la période précédente',
+                        tr('vs {0} la période précédente', [moneyShort(r.previousRevenue)]),
                         overflow: TextOverflow.ellipsis,
                         style: const TextStyle(color: muted, fontSize: 12),
                       ),
@@ -523,8 +524,8 @@ class _Hero extends StatelessWidget {
                       Expanded(
                         child: _HeroFigure(
                           key: const Key('report_gained'),
-                          label: 'Gagné',
-                          hint: 'après achats et dépenses',
+                          label: tr('Gagné'),
+                          hint: tr('après achats et dépenses'),
                           value: moneyShort(r.netProfit),
                           color: r.netProfit < 0 ? const Color(0xFFFFB4A8) : AppColors.glow,
                         ),
@@ -533,8 +534,8 @@ class _Hero extends StatelessWidget {
                       Expanded(
                         child: _HeroFigure(
                           key: const Key('report_owed'),
-                          label: 'On vous doit',
-                          hint: 'ventes à crédit',
+                          label: tr('On vous doit'),
+                          hint: tr('ventes à crédit'),
                           value: moneyShort(r.onCredit),
                           color: r.onCredit > 0 ? const Color(0xFFFFD59A) : Colors.white,
                         ),
@@ -768,8 +769,10 @@ class _RevenueChartState extends State<RevenueChart> {
     if (pts.isEmpty) return const SizedBox.shrink();
     final best = pts.reduce((a, b) => b.revenue > a.revenue ? b : a);
     final sel = _selected == null ? null : pts[_selected!.clamp(0, pts.length - 1)];
-    final summary =
-        'Meilleur ${widget.byMonth ? 'mois' : 'jour'} : ${_label(best.period, long: true)}, ${moneyShort(best.revenue)}';
+    final summary = tr(widget.byMonth ? 'Meilleur mois : {0}, {1}' : 'Meilleur jour : {0}, {1}', [
+      _label(best.period, long: true),
+      moneyShort(best.revenue),
+    ]);
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -777,12 +780,17 @@ class _RevenueChartState extends State<RevenueChart> {
         Text(
           sel == null
               ? summary
-              : '${_label(sel.period, long: true)} : ${moneyShort(sel.revenue)} · ${sel.salesCount} vente(s) · bénéfice ${moneyShort(sel.grossProfit)}',
+              : tr('{0} : {1} · {2} vente(s) · bénéfice {3}', [
+                  _label(sel.period, long: true),
+                  moneyShort(sel.revenue),
+                  sel.salesCount,
+                  moneyShort(sel.grossProfit),
+                ]),
           style: TextStyle(fontSize: 12.5, color: AppColors.muted),
         ),
         const SizedBox(height: 10),
         Semantics(
-          label: 'Graphique du chiffre d’affaires. $summary',
+          label: tr('Graphique du chiffre d’affaires. {0}', [summary]),
           excludeSemantics: true,
           child: LayoutBuilder(
             builder: (_, c) => GestureDetector(
@@ -808,9 +816,9 @@ class _RevenueChartState extends State<RevenueChart> {
         const SizedBox(height: 8),
         Row(
           children: [
-            _Legend(color: AppColors.leaf, label: 'Vendu'),
+            _Legend(color: AppColors.leaf, label: tr('Vendu')),
             SizedBox(width: 14),
-            _Legend(color: AppColors.greenDark, label: 'Gagné'),
+            _Legend(color: AppColors.greenDark, label: tr('Gagné')),
           ],
         ),
       ],

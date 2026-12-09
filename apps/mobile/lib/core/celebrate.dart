@@ -5,14 +5,15 @@ import 'package:material_ui/material_ui.dart';
 
 import 'glass.dart';
 import 'theme.dart';
+import 'i18n.dart';
 
 /// Vente à fêter : la première de l'année (…-0001) et chaque centaine (…-0100, …-0200).
 String? saleMilestone(String number) {
   final m = RegExp(r'(\d+)$').firstMatch(number);
   if (m == null) return null;
   final n = int.parse(m.group(1)!);
-  if (n == 1) return 'Votre première vente sur XIM !';
-  if (n % 100 == 0) return '$nᵉ vente : bravo !';
+  if (n == 1) return tr('Votre première vente sur XIM !');
+  if (n % 100 == 0) return tr('{0}ᵉ vente : bravo !', [n]);
   return null;
 }
 
@@ -51,7 +52,7 @@ class _SuccessCheckState extends State<SuccessCheck> with SingleTickerProviderSt
 
   @override
   Widget build(BuildContext context) => Semantics(
-    label: 'Réussi',
+    label: tr('Réussi'),
     child: AnimatedBuilder(
       animation: _c,
       builder: (context, _) {

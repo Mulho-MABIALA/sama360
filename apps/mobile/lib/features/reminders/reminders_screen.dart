@@ -17,8 +17,9 @@ enum ReminderStyle {
   gentle('Aimable'),
   firm('Ferme');
 
-  const ReminderStyle(this.label);
-  final String label;
+  const ReminderStyle(this._label);
+  final String _label;
+  String get label => tr(_label);
 }
 
 /// « il y a 3 j », « hier », « aujourd’hui ».
@@ -28,19 +29,19 @@ String agoText(DateTime at, DateTime now) {
   final d = b.difference(a).inDays;
   if (d <= 0) return 'aujourd’hui';
   if (d == 1) return 'hier';
-  return 'il y a $d j';
+  return tr('il y a {0} j', [d]);
 }
 
 /// Ligne d'état : depuis quand le client doit, ou où en est l'échéance de la facture.
 String lateText(ReminderItem i) {
   if (!i.isInvoice) {
-    if (i.daysLate <= 0) return 'Crédit du jour';
-    return 'Crédit · doit depuis ${i.daysLate} j';
+    if (i.daysLate <= 0) return tr('Crédit du jour');
+    return tr('Crédit · doit depuis {0} j', [i.daysLate]);
   }
-  final n = i.invoiceNumber ?? 'Facture';
-  if (i.daysLate > 0) return '$n · en retard de ${i.daysLate} j';
-  if (i.daysLate == 0) return '$n · à payer aujourd’hui';
-  return '$n · échéance dans ${-i.daysLate} j';
+  final n = i.invoiceNumber ?? tr('Facture');
+  if (i.daysLate > 0) return tr('{0} · en retard de {1} j', [n, i.daysLate]);
+  if (i.daysLate == 0) return tr('{0} · à payer aujourd’hui', [n]);
+  return tr('{0} · échéance dans {1} j', [n, -i.daysLate]);
 }
 
 /// Message de relance prêt à envoyer par WhatsApp ou SMS.
@@ -50,26 +51,41 @@ String reminderMessage(ReminderItem i, String business, {ReminderStyle style = R
   final due = moneyShort(i.amount);
   final day = i.since == null ? null : DateFormat('d MMMM', appLocale).format(i.since!.toLocal());
   if (i.isInvoice) {
-    final n = i.invoiceNumber ?? 'votre facture';
+    final n = i.invoiceNumber ?? tr('votre facture');
     return switch (style) {
       ReminderStyle.gentle =>
-        'Bonjour $name, c’est $business. Petit rappel : la facture $n '
-            '${day == null ? '' : 'était à régler le $day '}(reste $due). '
-            'Vous pouvez payer par Wave, Orange Money ou en boutique. Merci et bonne journée !',
-      ReminderStyle.firm =>
-        'Bonjour $name, $business vous informe que la facture $n '
-            '(reste $due) est en retard${i.daysLate > 0 ? ' de ${i.daysLate} jour${i.daysLate > 1 ? 's' : ''}' : ''}. '
-            'Merci de la régler au plus vite.',
+        day == null
+            ? tr(
+                'Bonjour {0}, c’est {1}. Petit rappel : la facture {2} (reste {3}). '
+                'Vous pouvez payer par Wave, Orange Money ou en boutique. Merci et bonne journée !',
+                [name, business, n, due],
+              )
+            : tr(
+                'Bonjour {0}, c’est {1}. Petit rappel : la facture {2} était à régler le {4} (reste {3}). '
+                'Vous pouvez payer par Wave, Orange Money ou en boutique. Merci et bonne journée !',
+                [name, business, n, due, day],
+              ),
+      ReminderStyle.firm => tr(
+        'Bonjour {0}, {1} vous informe que la facture {2} (reste {3}) est en retard{4}. Merci de la régler au plus vite.',
+        [name, business, n, due, i.daysLate > 0 ? plural(i.daysLate, ' de {0} jour', ' de {0} jours') : ''],
+      ),
     };
   }
   return switch (style) {
-    ReminderStyle.gentle =>
-      'Bonjour $name, c’est $business. Petit rappel : il vous reste $due à régler. '
-          'Vous pouvez payer en boutique, par Wave ou Orange Money. Merci et bonne journée !',
-    ReminderStyle.firm =>
-      'Bonjour $name, $business vous rappelle que votre solde de $due est en attente'
-          '${day == null ? '' : ' depuis le $day'}${i.daysLate > 1 ? ' (${i.daysLate} jours)' : ''}. '
-          'Merci de le régler au plus vite.',
+    ReminderStyle.gentle => tr(
+      'Bonjour {0}, c’est {1}. Petit rappel : il vous reste {2} à régler. '
+      'Vous pouvez payer en boutique, par Wave ou Orange Money. Merci et bonne journée !',
+      [name, business, due],
+    ),
+    ReminderStyle.firm => tr(
+      'Bonjour {0}, {1} vous rappelle que votre solde de {2} est en attente{3}. Merci de le régler au plus vite.',
+      [
+        name,
+        business,
+        due,
+        (day == null ? '' : tr(' depuis le {0}', [day])) + (i.daysLate > 1 ? tr(' ({0} jours)', [i.daysLate]) : ''),
+      ],
+    ),
   };
 }
 
@@ -88,7 +104,7 @@ class _RemindersScreenState extends ConsumerState<RemindersScreen> {
   Future<void> _call(ReminderItem i) async {
     final ok = await ref.read(receiptActionsProvider).openWhatsApp(Uri(scheme: 'tel', path: i.phone));
     if (!ok) {
-      if (mounted) showInfo(context, 'Impossible de lancer l’appel');
+      if (mounted) showInfo(context, tr('Impossible de lancer l’appel'));
       return;
     }
     await _record(i, 'call');
@@ -110,7 +126,7 @@ class _RemindersScreenState extends ConsumerState<RemindersScreen> {
   Future<void> _record(ReminderItem i, String channel) async {
     try {
       await ref.read(repoProvider).recordReminder(kind: i.kind, id: i.id, channel: channel);
-      if (mounted) showInfo(context, 'Rappel noté pour ${i.name}');
+      if (mounted) showInfo(context, tr('Rappel noté pour {0}', [i.name]));
     } catch (_) {
       // Le message est parti ; l'enregistrement pourra être refait plus tard.
     }
@@ -124,7 +140,7 @@ class _RemindersScreenState extends ConsumerState<RemindersScreen> {
     final q = ref.watch(remindersProvider);
     return AuroraScaffold(
       appBar: AppBar(
-        title: const Text('Relances', style: TextStyle(fontWeight: FontWeight.w800)),
+        title: Text(tr('Relances'), style: TextStyle(fontWeight: FontWeight.w800)),
       ),
       body: AsyncView<ReminderQueue>(
         value: q,
@@ -145,9 +161,9 @@ class _RemindersScreenState extends ConsumerState<RemindersScreen> {
                 SegmentedButton<_Tab>(
                   showSelectedIcon: false,
                   segments: [
-                    ButtonSegment(value: _Tab.due, label: Text('À relancer (${data.dueCount})')),
-                    ButtonSegment(value: _Tab.all, label: Text('Tous (${data.items.length})')),
-                    const ButtonSegment(value: _Tab.history, label: Text('Historique')),
+                    ButtonSegment(value: _Tab.due, label: Text(tr('À relancer ({0})', [data.dueCount]))),
+                    ButtonSegment(value: _Tab.all, label: Text(tr('Tous ({0})', [data.items.length]))),
+                    ButtonSegment(value: _Tab.history, label: Text(tr('Historique'))),
                   ],
                   selected: {_tab},
                   onSelectionChanged: (s) => setState(() => _tab = s.first),
@@ -156,10 +172,10 @@ class _RemindersScreenState extends ConsumerState<RemindersScreen> {
                 if (_tab == _Tab.history)
                   ...(data.history.isEmpty
                       ? [
-                          const _Empty(
+                          _Empty(
                             icon: Icons.history_rounded,
-                            title: 'Aucun rappel envoyé',
-                            text: 'Les rappels envoyés depuis XIM s’afficheront ici.',
+                            title: tr('Aucun rappel envoyé'),
+                            text: tr('Les rappels envoyés depuis XIM s’afficheront ici.'),
                           ),
                         ]
                       : [
@@ -171,15 +187,15 @@ class _RemindersScreenState extends ConsumerState<RemindersScreen> {
                         ])
                 else if (items.isEmpty)
                   _tab == _Tab.due
-                      ? const _Empty(
+                      ? _Empty(
                           icon: Icons.verified_rounded,
-                          title: 'Personne à relancer aujourd’hui',
-                          text: 'Les clients en retard de paiement apparaîtront ici, au plus une fois par semaine.',
+                          title: tr('Personne à relancer aujourd’hui'),
+                          text: tr('Les clients en retard de paiement apparaîtront ici, au plus une fois par semaine.'),
                         )
-                      : const _Empty(
+                      : _Empty(
                           icon: Icons.savings_rounded,
-                          title: 'Aucun impayé',
-                          text: 'Ni crédit client, ni facture en attente : tout est encaissé.',
+                          title: tr('Aucun impayé'),
+                          text: tr('Ni crédit client, ni facture en attente : tout est encaissé.'),
                         )
                 else
                   for (final i in items)
@@ -229,7 +245,7 @@ class _Summary extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               LabelWithEye(
-                'À relancer aujourd’hui',
+                tr('À relancer aujourd’hui'),
                 style: TextStyle(color: AppColors.muted, fontWeight: FontWeight.w600),
               ),
               const SizedBox(height: 2),
@@ -240,9 +256,9 @@ class _Summary extends StatelessWidget {
               ),
               const SizedBox(height: 2),
               Text(
-                '${queue.dueCount} relance${queue.dueCount > 1 ? 's' : ''} · '
-                '${moneyShort(queue.totalAmount)} d’impayés en tout · '
-                '${queue.remindedThisWeek} rappel${queue.remindedThisWeek > 1 ? 's' : ''} cette semaine',
+                '${plural(queue.dueCount, '{0} relance', '{0} relances')} · '
+                '${tr('{0} d’impayés en tout', [moneyShort(queue.totalAmount)])} · '
+                '${plural(queue.remindedThisWeek, '{0} rappel cette semaine', '{0} rappels cette semaine')}',
                 style: TextStyle(color: AppColors.muted, fontSize: 12.5),
               ),
             ],
@@ -312,7 +328,7 @@ class ReminderTile extends StatelessWidget {
                     ),
                     if (i.lastRemindedAt != null)
                       Text(
-                        'Relancé ${agoText(i.lastRemindedAt!, now)}',
+                        tr('Relancé {0}', [agoText(i.lastRemindedAt!, now)]),
                         style: TextStyle(fontSize: 12, color: AppColors.muted),
                       ),
                   ],
@@ -337,17 +353,17 @@ class ReminderTile extends StatelessWidget {
                     ),
                     onPressed: onWhatsApp,
                     icon: const Icon(Icons.chat_rounded, size: 18),
-                    label: const Text('WhatsApp'),
+                    label: Text(tr('WhatsApp')),
                   ),
                 ),
                 const SizedBox(width: 8),
                 IconButton.filledTonal(
-                  tooltip: 'Relancer par SMS',
+                  tooltip: tr('Relancer par SMS'),
                   onPressed: onSms,
                   icon: const Icon(Icons.sms_rounded),
                 ),
                 IconButton.filledTonal(
-                  tooltip: 'Appeler ${i.name}',
+                  tooltip: tr('Appeler {0}', [i.name]),
                   onPressed: onCall,
                   icon: const Icon(Icons.call_rounded),
                 ),
@@ -359,7 +375,7 @@ class ReminderTile extends StatelessWidget {
               child: TextButton.icon(
                 onPressed: onAddPhone,
                 icon: const Icon(Icons.add_call, size: 18),
-                label: const Text('Pas de numéro : en ajouter un'),
+                label: Text(tr('Pas de numéro : en ajouter un')),
               ),
             ),
         ],
@@ -396,7 +412,7 @@ class _ReminderComposerState extends ConsumerState<ReminderComposer> {
     final ok = await ref.read(receiptActionsProvider).openWhatsApp(uri);
     if (!mounted) return;
     if (!ok) {
-      showInfo(context, 'Impossible d’ouvrir l’application');
+      showInfo(context, tr('Impossible d’ouvrir l’application'));
       return;
     }
     Navigator.pop(context, true);
@@ -412,7 +428,7 @@ class _ReminderComposerState extends ConsumerState<ReminderComposer> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Text(
-            widget.channel == 'sms' ? 'Relance par SMS' : 'Relance WhatsApp',
+            widget.channel == 'sms' ? tr('Relance par SMS') : tr('Relance WhatsApp'),
             style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
           ),
           Text(
@@ -448,7 +464,7 @@ class _ReminderComposerState extends ConsumerState<ReminderComposer> {
               CancelButton(onPressed: () => Navigator.pop(context, false)),
               const SizedBox(width: 10),
               Expanded(
-                child: ConfirmButton(label: 'Envoyer', onPressed: _send),
+                child: ConfirmButton(label: tr('Envoyer'), onPressed: _send),
               ),
             ],
           ),
@@ -467,8 +483,8 @@ class _LogTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final (icon, label) = switch (log.channel) {
       'sms' => (Icons.sms_rounded, 'SMS'),
-      'call' => (Icons.call_rounded, 'Appel'),
-      _ => (Icons.chat_rounded, 'WhatsApp'),
+      'call' => (Icons.call_rounded, tr('Appel')),
+      _ => (Icons.chat_rounded, tr('WhatsApp')),
     };
     return Glass(
       radius: 18,

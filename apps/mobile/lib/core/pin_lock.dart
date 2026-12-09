@@ -6,6 +6,7 @@ import 'package:crypto/crypto.dart';
 import 'package:flutter/foundation.dart' show compute, kIsWeb;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'i18n.dart';
 
 /// Code secret à 4 chiffres demandé à l'ouverture de l'app (comme Wave ou Orange Money).
 /// Il reste sur le téléphone : seule son empreinte (PBKDF2, sel aléatoire) est gardée, chiffrée.
@@ -17,10 +18,10 @@ const pinRelockAfter = Duration(minutes: 2);
 
 /// Code trop facile à deviner (0000, 1234, 4321…) : refusé à la création.
 String? weakPinReason(String pin) {
-  if (pin.split('').toSet().length == 1) return 'Évitez 4 chiffres identiques.';
+  if (pin.split('').toSet().length == 1) return tr('Évitez 4 chiffres identiques.');
   final d = pin.codeUnits;
   bool step(int s) => [for (var i = 1; i < d.length; i++) d[i] - d[i - 1]].every((x) => x == s);
-  if (step(1) || step(-1)) return 'Évitez les suites comme 1234.';
+  if (step(1) || step(-1)) return tr('Évitez les suites comme 1234.');
   return null;
 }
 

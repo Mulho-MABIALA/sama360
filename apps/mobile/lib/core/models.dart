@@ -606,7 +606,8 @@ class Product {
   bool get decimalUnit => decimalUnits.contains(unit);
 
   /// « Carton de 24 », « Sac de 50 kg ».
-  String get packLabel => hasPack ? '$packName de ${qty(packSize!)}${unit == 'pièce' ? '' : ' $unit'}' : '';
+  String get packLabel =>
+      hasPack ? tr('{0} de {1}', [tr(packName!), '${qty(packSize!)}${unit == 'pièce' ? '' : ' ${tr(unit)}'}']) : '';
   final String id;
   final String name;
   final int price;

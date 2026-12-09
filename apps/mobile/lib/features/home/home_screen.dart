@@ -1863,7 +1863,7 @@ class _ExpenseSheetState extends ConsumerState<_ExpenseSheet> {
       children: [
         Text(tr('Nouvelle dépense'), style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
         const SizedBox(height: 8),
-        const SellingAtBanner(prefix: 'Dépense de '),
+        SellingAtBanner(prefix: tr('Dépense de ')),
         const SizedBox(height: 6),
         Wrap(
           spacing: 8,

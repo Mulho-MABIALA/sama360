@@ -14,6 +14,7 @@ import '../sales/receipt_screen.dart' show receiptActionsProvider;
 import 'cash_close_screen.dart';
 import 'cash_pdf.dart';
 import 'cash_screen.dart';
+import '../../core/i18n.dart';
 
 /// Rapport Z d'une caisse (ou état en direct si elle est encore ouverte).
 class CashSessionScreen extends ConsumerStatefulWidget {
@@ -52,15 +53,15 @@ class _CashSessionScreenState extends ConsumerState<CashSessionScreen> {
     final s = session.value;
     return AuroraScaffold(
       appBar: AppBar(
-        title: Text(s?.number ?? 'Caisse', style: const TextStyle(fontWeight: FontWeight.w800)),
+        title: Text(s?.number ?? tr('Caisse'), style: const TextStyle(fontWeight: FontWeight.w800)),
         actions: [
           if (s != null) ...[
             IconButton(
-              tooltip: 'Imprimer le rapport',
+              tooltip: tr('Imprimer le rapport'),
               onPressed: _busy ? null : () => _pdf(s, print: true),
               icon: const Icon(Icons.print_rounded),
             ),
-            ShareAction(tooltip: 'Partager le rapport (PDF)', busy: _busy, onPressed: () => _pdf(s, print: false)),
+            ShareAction(tooltip: tr('Partager le rapport (PDF)'), busy: _busy, onPressed: () => _pdf(s, print: false)),
           ],
         ],
       ),
@@ -83,10 +84,10 @@ class _CashSessionScreenState extends ConsumerState<CashSessionScreen> {
                       children: [
                         Text(
                           s.open
-                              ? 'Caisse ouverte'
+                              ? tr('Caisse ouverte')
                               : s.autoClosed
-                              ? 'Fermée automatiquement à minuit'
-                              : 'Résumé de caisse',
+                              ? tr('Fermée automatiquement à minuit')
+                              : tr('Résumé de caisse'),
                           style: const TextStyle(color: Color(0xFFCDE9DD), fontSize: 12.5),
                         ),
                         Text(
@@ -101,17 +102,17 @@ class _CashSessionScreenState extends ConsumerState<CashSessionScreen> {
                         Row(
                           children: [
                             Expanded(
-                              child: _Big(label: 'Ventes', value: '${s.report.salesCount}'),
+                              child: _Big(label: tr('Ventes'), value: '${s.report.salesCount}'),
                             ),
                             Expanded(
-                              child: _Big(label: 'Chiffre d’affaires', value: moneyShort(s.report.salesTotal)),
+                              child: _Big(label: tr('Chiffre d’affaires'), value: moneyShort(s.report.salesTotal)),
                             ),
                             if (s.difference != null)
                               Expanded(
                                 child: _Big(
-                                  label: 'Écart',
+                                  label: tr('Écart'),
                                   value: s.difference == 0
-                                      ? 'Juste'
+                                      ? tr('Juste')
                                       : '${s.difference! > 0 ? '+' : '−'}${moneyShort(s.difference!.abs())}',
                                   color: s.difference == 0
                                       ? AppColors.glow
@@ -130,7 +131,7 @@ class _CashSessionScreenState extends ConsumerState<CashSessionScreen> {
             ),
             if (s.lines != null) ...[
               const SizedBox(height: 14),
-              const Text('Comptage', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800)),
+              Text(tr('Comptage'), style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800)),
               const SizedBox(height: 8),
               Card(
                 child: Column(
@@ -142,12 +143,12 @@ class _CashSessionScreenState extends ConsumerState<CashSessionScreen> {
                         subtitle: Text.rich(
                           TextSpan(
                             children: [
-                              const TextSpan(text: 'Attendu '),
+                              TextSpan(text: tr('Attendu ')),
                               TextSpan(
                                 text: moneyShort(l.expected),
                                 style: TextStyle(color: AppColors.green, fontWeight: FontWeight.w800),
                               ),
-                              const TextSpan(text: ' · compté '),
+                              TextSpan(text: tr(' · compté ')),
                               TextSpan(
                                 text: moneyShort(l.counted),
                                 style: TextStyle(color: AppColors.green, fontWeight: FontWeight.w800),
@@ -165,7 +166,7 @@ class _CashSessionScreenState extends ConsumerState<CashSessionScreen> {
               ),
             ],
             const SizedBox(height: 14),
-            const Text('Détail par moyen de paiement', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800)),
+            Text(tr('Détail par moyen de paiement'), style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800)),
             const SizedBox(height: 8),
             for (final m in s.report.methods)
               Padding(
@@ -183,7 +184,7 @@ class _CashSessionScreenState extends ConsumerState<CashSessionScreen> {
                       Text.rich(
                         TextSpan(
                           children: [
-                            const TextSpan(text: 'Dont vendu à crédit : '),
+                            TextSpan(text: tr('Dont vendu à crédit : ')),
                             TextSpan(
                               text: money(s.report.creditTotal),
                               style: TextStyle(color: AppColors.warnText, fontWeight: FontWeight.w800),
@@ -195,7 +196,7 @@ class _CashSessionScreenState extends ConsumerState<CashSessionScreen> {
                       Text.rich(
                         TextSpan(
                           children: [
-                            TextSpan(text: '${s.report.voidedCount} vente(s) annulée(s) : '),
+                            TextSpan(text: tr('{0} vente(s) annulée(s) : ', [s.report.voidedCount])),
                             TextSpan(
                               text: money(s.report.voidedTotal),
                               style: TextStyle(color: AppColors.danger, fontWeight: FontWeight.w800),
@@ -208,7 +209,7 @@ class _CashSessionScreenState extends ConsumerState<CashSessionScreen> {
               ),
             if (s.movements.isNotEmpty) ...[
               const SizedBox(height: 14),
-              const Text('Entrées et sorties', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800)),
+              Text(tr('Entrées et sorties'), style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800)),
               const SizedBox(height: 8),
               CashMovementsCard(movements: s.movements),
             ],
@@ -223,21 +224,23 @@ class _CashSessionScreenState extends ConsumerState<CashSessionScreen> {
                   borderRadius: BorderRadius.circular(14),
                 ),
                 child: Text(
-                  'Cette caisse n’a pas été clôturée : elle s’est fermée d’elle-même à minuit, sans comptage. '
-                  'Les montants ci-dessus sont ceux attendus. Pensez à clôturer chaque soir.',
+                  tr(
+                    'Cette caisse n’a pas été clôturée : elle s’est fermée d’elle-même à minuit, sans comptage. '
+                    'Les montants ci-dessus sont ceux attendus. Pensez à clôturer chaque soir.',
+                  ),
                   style: TextStyle(color: AppColors.warnText, fontSize: 13),
                 ),
               ),
             ] else if ((s.closingNote ?? '').isNotEmpty) ...[
               const SizedBox(height: 10),
-              Text('Note : ${s.closingNote}', style: TextStyle(color: AppColors.muted)),
+              Text(tr('Note : {0}', [s.closingNote]), style: TextStyle(color: AppColors.muted)),
             ],
             if (s.open && s.userId != me && canManage) ...[
               const SizedBox(height: 16),
               FilledButton.icon(
                 onPressed: () => context.push('/cash/close?session=${s.id}'),
                 icon: const Icon(Icons.lock_clock_rounded),
-                label: const Text('Fermer cette caisse'),
+                label: Text(tr('Fermer cette caisse')),
               ),
             ],
           ],
@@ -275,14 +278,14 @@ class CashHistoryScreen extends ConsumerWidget {
     final list = ref.watch(cashSessionsProvider);
     return AuroraScaffold(
       appBar: AppBar(
-        title: const Text('Historique des caisses', style: TextStyle(fontWeight: FontWeight.w800)),
+        title: Text(tr('Historique des caisses'), style: TextStyle(fontWeight: FontWeight.w800)),
       ),
       body: AsyncView<List<CashSessionSummary>>(
         value: list,
         onRetry: () => ref.invalidate(cashSessionsProvider),
         data: (rows) => rows.isEmpty
             ? Center(
-                child: Text('Aucune caisse pour l’instant', style: TextStyle(color: AppColors.muted)),
+                child: Text(tr('Aucune caisse pour l’instant'), style: TextStyle(color: AppColors.muted)),
               )
             : RefreshIndicator(
                 onRefresh: () async => ref.invalidate(cashSessionsProvider),
@@ -316,8 +319,8 @@ class CashHistoryScreen extends ConsumerWidget {
                             children: [
                               TextSpan(
                                 text: c.open
-                                    ? '${c.number} · ouverte'
-                                    : '${c.number} · ${c.salesCount ?? 0} vente(s) · ',
+                                    ? tr('{0} · ouverte', [c.number])
+                                    : tr('{0} · {1} vente(s) · ', [c.number, c.salesCount ?? 0]),
                               ),
                               if (!c.open)
                                 TextSpan(
@@ -330,12 +333,12 @@ class CashHistoryScreen extends ConsumerWidget {
                         ),
                         trailing: c.open
                             ? Text(
-                                'Ouverte',
+                                tr('Ouverte'),
                                 style: TextStyle(color: AppColors.green, fontWeight: FontWeight.w800),
                               )
                             : c.autoClosed
                             ? Text(
-                                'Auto · minuit',
+                                tr('Auto · minuit'),
                                 key: Key('cash_auto_${c.id}'),
                                 style: TextStyle(color: AppColors.warn, fontWeight: FontWeight.w800, fontSize: 12),
                               )

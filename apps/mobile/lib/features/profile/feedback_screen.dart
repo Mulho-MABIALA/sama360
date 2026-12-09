@@ -9,6 +9,7 @@ import '../../core/theme.dart';
 import '../../core/widgets.dart';
 import '../auth/auth_controller.dart';
 import 'profile_screen.dart' show appVersion;
+import '../../core/i18n.dart';
 
 /// Mes suggestions et les réponses de l'équipe XIM.
 final myFeedbackProvider = FutureProvider.autoDispose<List<MyFeedback>>((ref) => ref.read(repoProvider).myFeedback());
@@ -36,7 +37,7 @@ class _FeedbackScreenState extends ConsumerState<FeedbackScreen> {
   Future<void> _send() async {
     final text = _message.text.trim();
     if (text.length < 3) {
-      showInfo(context, 'Écrivez quelques mots');
+      showInfo(context, tr('Écrivez quelques mots'));
       return;
     }
     setState(() => _busy = true);
@@ -56,7 +57,7 @@ class _FeedbackScreenState extends ConsumerState<FeedbackScreen> {
   @override
   Widget build(BuildContext context) => AuroraScaffold(
     appBar: AppBar(
-      title: const Text('Suggestions', style: TextStyle(fontWeight: FontWeight.w800)),
+      title: Text(tr('Suggestions'), style: TextStyle(fontWeight: FontWeight.w800)),
     ),
     body: _sent ? _thanks() : _form(),
   );
@@ -69,14 +70,14 @@ class _FeedbackScreenState extends ConsumerState<FeedbackScreen> {
         children: [
           Icon(Icons.favorite_rounded, size: 56, color: AppColors.green),
           const SizedBox(height: 14),
-          const Text(
-            'Merci !',
+          Text(
+            tr('Merci !'),
             key: Key('feedback_thanks'),
             style: TextStyle(fontSize: 22, fontWeight: FontWeight.w900),
           ),
           const SizedBox(height: 6),
           Text(
-            'L’équipe XIM lit chaque message. Vos idées font avancer l’application.',
+            tr('L’équipe XIM lit chaque message. Vos idées font avancer l’application.'),
             textAlign: TextAlign.center,
             style: TextStyle(color: AppColors.muted),
           ),
@@ -86,7 +87,7 @@ class _FeedbackScreenState extends ConsumerState<FeedbackScreen> {
               _sent = false;
               _message.clear();
             }),
-            child: const Text('Envoyer un autre message'),
+            child: Text(tr('Envoyer un autre message')),
           ),
         ],
       ),
@@ -97,7 +98,7 @@ class _FeedbackScreenState extends ConsumerState<FeedbackScreen> {
     padding: const EdgeInsets.fromLTRB(16, 4, 16, 32),
     children: [
       Text(
-        'Une idée pour améliorer XIM, un problème, une fonction qui vous manque ? Dites-le-nous.',
+        tr('Une idée pour améliorer XIM, un problème, une fonction qui vous manque ? Dites-le-nous.'),
         style: TextStyle(color: AppColors.muted),
       ),
       const SizedBox(height: 16),
@@ -128,21 +129,21 @@ class _FeedbackScreenState extends ConsumerState<FeedbackScreen> {
           textCapitalization: TextCapitalization.sentences,
           decoration: InputDecoration(
             hintText: switch (_kind) {
-              FeedbackKind.idea => 'Ex. : pouvoir envoyer le reçu par SMS',
-              FeedbackKind.problem => 'Qu’avez-vous fait, et que s’est-il passé ?',
-              FeedbackKind.other => 'Votre message',
+              FeedbackKind.idea => tr('Ex. : pouvoir envoyer le reçu par SMS'),
+              FeedbackKind.problem => tr('Qu’avez-vous fait, et que s’est-il passé ?'),
+              FeedbackKind.other => tr('Votre message'),
             },
           ),
         ),
       ),
       const SizedBox(height: 16),
-      BusyButton(key: const Key('fb_send'), label: 'Envoyer', busy: _busy, accent: true, onPressed: _send),
+      BusyButton(key: const Key('fb_send'), label: tr('Envoyer'), busy: _busy, accent: true, onPressed: _send),
       ...switch (ref.watch(myFeedbackProvider).value) {
         null || [] => const <Widget>[],
         final mine => [
           const SizedBox(height: 26),
           Text(
-            'Mes messages',
+            tr('Mes messages'),
             style: TextStyle(fontWeight: FontWeight.w900, fontSize: 16, color: AppColors.ink),
           ),
           const SizedBox(height: 8),
@@ -175,7 +176,9 @@ class _Mine extends StatelessWidget {
               Text(dateTime(f.createdAt), style: TextStyle(color: AppColors.muted, fontSize: 12)),
               const Spacer(),
               Text(
-                f.reply != null ? 'Répondu' : (f.status == FeedbackStatus.fresh ? 'Envoyé' : 'Lu par l’équipe'),
+                f.reply != null
+                    ? tr('Répondu')
+                    : (f.status == FeedbackStatus.fresh ? tr('Envoyé') : tr('Lu par l’équipe')),
                 style: TextStyle(
                   color: f.reply != null ? AppColors.green : AppColors.muted,
                   fontSize: 12,
@@ -196,7 +199,7 @@ class _Mine extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    'Réponse de l’équipe XIM',
+                    tr('Réponse de l’équipe XIM'),
                     style: TextStyle(color: AppColors.green, fontWeight: FontWeight.w900, fontSize: 12.5),
                   ),
                   const SizedBox(height: 4),

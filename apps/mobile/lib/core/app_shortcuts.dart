@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:quick_actions/quick_actions.dart';
 
 import '../router.dart';
+import 'i18n.dart';
 
 /// Appui long sur l'icône de l'app (Android) : Vendre, Nouveau produit, Ventes, Nouveau client.
 /// Web : les mêmes raccourcis sont dans web/manifest.json (app installée sur l'écran d'accueil).
@@ -27,7 +28,9 @@ final appShortcutsProvider = Provider<void>((ref) {
       route == '/pos' ? router.go(route) : router.push(route);
     });
     qa
-        .setShortcutItems([for (final e in appShortcuts.entries) ShortcutItem(type: e.key, localizedTitle: e.value.$1)])
+        .setShortcutItems([
+          for (final e in appShortcuts.entries) ShortcutItem(type: e.key, localizedTitle: tr(e.value.$1)),
+        ])
         .catchError((_) {});
   } catch (_) {
     // Lanceur sans raccourcis : rien à faire

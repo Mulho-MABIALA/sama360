@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:material_ui/material_ui.dart';
 
 import 'glass.dart';
+import 'i18n.dart';
 
 /// Tendance sur 7 jours par rapport aux 7 jours d'avant (+0,12 = +12 %) ; null sans référence.
 double? weekTrend(List<int> last7, int previous7) {
@@ -27,7 +28,7 @@ class SalesSparkline extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Semantics(
-    label: 'Ventes des 7 derniers jours',
+    label: tr('Ventes des 7 derniers jours'),
     child: SizedBox(
       height: height,
       child: CustomPaint(painter: _SparklinePainter(values, color), size: Size.infinite),

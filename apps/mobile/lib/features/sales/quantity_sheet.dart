@@ -72,7 +72,7 @@ class _QuantitySheetState extends State<_QuantitySheet> {
           children: [
             Text(p.name, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
             Text(
-              '${moneyShort(p.price)}${unit.isEmpty ? ' la pièce' : ' le $unit'}'
+              '${moneyShort(p.price)}${unit.isEmpty ? tr(' la pièce') : tr(' le {0}', [tr(unit)])}'
               '${p.hasWholesale ? ' · ${moneyShort(p.wholesalePrice!)} dès ${qty(p.wholesaleMinQty!)}' : ''}',
               style: TextStyle(color: AppColors.muted, fontWeight: FontWeight.w600),
             ),
@@ -91,16 +91,23 @@ class _QuantitySheetState extends State<_QuantitySheet> {
               },
               decoration: InputDecoration(
                 hintText: '0',
-                suffixText: unit.isEmpty ? ((q ?? 0) > 1 ? tr('pièces') : tr('pièce')) : unit,
+                suffixText: unit.isEmpty ? ((q ?? 0) > 1 ? tr('pièces') : tr('pièce')) : tr(unit),
                 helperText: packs != null && packs >= 1
-                    ? '= ${qty((packs * 100).round() / 100)} ${p.packName!.toLowerCase()}${packs >= 2 ? 's' : ''} de ${qty(pack!)}'
+                    ? tr('= {0} {1} de {2}', [
+                        qty((packs * 100).round() / 100),
+                        '${tr(p.packName!).toLowerCase()}${packs >= 2 ? 's' : ''}',
+                        qty(pack!),
+                      ])
                     : null,
               ),
             ),
             const SizedBox(height: 12),
             if (pack != null) ...[
               Text(
-                'Par ${p.packName!.toLowerCase()} (${qty(pack)}${unit.isEmpty ? '' : ' $unit'})',
+                tr('Par {0} ({1})', [
+                  tr(p.packName!).toLowerCase(),
+                  '${qty(pack)}${unit.isEmpty ? '' : ' ${tr(unit)}'}',
+                ]),
                 style: TextStyle(color: AppColors.muted, fontSize: 12.5),
               ),
               const SizedBox(height: 6),
@@ -112,7 +119,7 @@ class _QuantitySheetState extends State<_QuantitySheet> {
                     ActionChip(
                       key: Key('qty_pack_$n'),
                       avatar: Icon(Icons.inventory_2_rounded, size: 16, color: AppColors.accent),
-                      label: Text('$n ${p.packName!.toLowerCase()}${n > 1 ? 's' : ''}'),
+                      label: Text('$n ${tr(p.packName!).toLowerCase()}${n > 1 ? 's' : ''}'),
                       onPressed: () => _set(n * pack),
                     ),
                 ],
@@ -126,7 +133,7 @@ class _QuantitySheetState extends State<_QuantitySheet> {
                 for (final v in quick)
                   ActionChip(
                     key: Key('qty_quick_${qty(v)}'),
-                    label: Text('${qty(v).replaceAll('.', ',')}${unit.isEmpty ? '' : ' $unit'}'),
+                    label: Text('${qty(v).replaceAll('.', ',')}${unit.isEmpty ? '' : ' ${tr(unit)}'}'),
                     onPressed: () => _set(v),
                   ),
               ],

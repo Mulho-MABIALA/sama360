@@ -13,6 +13,7 @@ import '../../core/theme.dart';
 import '../../core/widgets.dart';
 import '../catalog/product_photo.dart';
 import 'purchase_editor.dart';
+import '../../core/i18n.dart';
 
 /// Facture fournisseur en photo : vérifie Pro, fait choisir la photo, puis ouvre la vérification.
 /// [replace] : depuis l'écran « Nouvel achat » vide, la facture le remplace (pas deux saisies empilées).
@@ -52,15 +53,18 @@ class ScanInvoiceBanner extends ConsumerWidget {
               children: [
                 Row(
                   children: [
-                    const Flexible(
-                      child: Text('Facture en photo', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15.5)),
+                    Flexible(
+                      child: Text(
+                        tr('Facture en photo'),
+                        style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15.5),
+                      ),
                     ),
                     if (!pro) ...[const SizedBox(width: 6), const _ProBadge()],
                   ],
                 ),
                 const SizedBox(height: 2),
                 Text(
-                  'Photographiez la facture du fournisseur : l’achat et le stock se remplissent tout seuls.',
+                  tr('Photographiez la facture du fournisseur : l’achat et le stock se remplissent tout seuls.'),
                   style: TextStyle(fontSize: 13, color: AppColors.muted),
                 ),
               ],
@@ -164,7 +168,7 @@ class _InvoiceScanScreenState extends ConsumerState<InvoiceScanScreen> {
         _lines
           ..clear()
           ..addAll(s.lines.map(_Line.new));
-        _supplier = s.supplierId == null ? null : Contact(id: s.supplierId!, name: s.supplierName ?? 'Fournisseur');
+        _supplier = s.supplierId == null ? null : Contact(id: s.supplierId!, name: s.supplierName ?? tr('Fournisseur'));
         _newSupplier = s.supplierId == null ? s.supplierName : null;
       });
     } catch (e) {
@@ -215,7 +219,7 @@ class _InvoiceScanScreenState extends ConsumerState<InvoiceScanScreen> {
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Quantité et prix'),
+        title: Text(tr('Quantité et prix')),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -225,7 +229,7 @@ class _InvoiceScanScreenState extends ConsumerState<InvoiceScanScreen> {
               key: const Key('scan_qty'),
               controller: qtyField,
               keyboardType: const TextInputType.numberWithOptions(decimal: true),
-              decoration: const InputDecoration(labelText: 'Quantité'),
+              decoration: InputDecoration(labelText: tr('Quantité')),
             ),
             const SizedBox(height: 12),
             TextField(
@@ -233,20 +237,20 @@ class _InvoiceScanScreenState extends ConsumerState<InvoiceScanScreen> {
               controller: cost,
               keyboardType: TextInputType.number,
               inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-              decoration: const InputDecoration(labelText: 'Prix d’achat unitaire', suffixText: 'F'),
+              decoration: InputDecoration(labelText: tr('Prix d’achat unitaire'), suffixText: 'F'),
             ),
           ],
         ),
         actions: dialogActions([
           CancelButton(onPressed: () => Navigator.pop(ctx, false)),
-          ConfirmButton(label: 'Valider', onPressed: () => Navigator.pop(ctx, true)),
+          ConfirmButton(label: tr('Valider'), onPressed: () => Navigator.pop(ctx, true)),
         ]),
       ),
     );
     if (ok != true || !mounted) return;
     final q = double.tryParse(qtyField.text.replaceAll(',', '.'));
     final c = int.tryParse(cost.text);
-    if (q == null || q <= 0 || c == null) return showInfo(context, 'Quantité ou prix invalide');
+    if (q == null || q <= 0 || c == null) return showInfo(context, tr('Quantité ou prix invalide'));
     setState(() {
       l.quantity = q;
       l.unitCost = c;
@@ -297,8 +301,8 @@ class _InvoiceScanScreenState extends ConsumerState<InvoiceScanScreen> {
         refreshPurchasing(ref);
       }
       final note = [
-        if (s.number != null) 'Facture ${s.number}',
-        if (s.date != null) 'du ${DateFormat('dd/MM/yyyy').format(s.date!)}',
+        if (s.number != null) tr('Facture {0}', [s.number]),
+        if (s.date != null) tr('du {0}', [DateFormat('dd/MM/yyyy').format(s.date!)]),
       ].join(' ');
       if (!mounted) return;
       context.pushReplacement(
@@ -332,16 +336,16 @@ class _InvoiceScanScreenState extends ConsumerState<InvoiceScanScreen> {
   @override
   Widget build(BuildContext context) {
     final appBar = AppBar(
-      title: const Text('Facture en photo', style: TextStyle(fontWeight: FontWeight.w800)),
+      title: Text(tr('Facture en photo'), style: TextStyle(fontWeight: FontWeight.w800)),
     );
     if (_photo == null) {
       return AuroraScaffold(
         appBar: appBar,
         body: _Message(
           icon: Icons.photo_camera_outlined,
-          title: 'Aucune photo',
-          text: 'Prenez en photo la facture ou le bon de livraison de votre fournisseur.',
-          primary: ('Prendre la photo', _retake),
+          title: tr('Aucune photo'),
+          text: tr('Prenez en photo la facture ou le bon de livraison de votre fournisseur.'),
+          primary: (tr('Prendre la photo'), _retake),
         ),
       );
     }
@@ -356,10 +360,10 @@ class _InvoiceScanScreenState extends ConsumerState<InvoiceScanScreen> {
         appBar: appBar,
         body: _Message(
           icon: Icons.cloud_off_rounded,
-          title: 'Lecture impossible',
+          title: tr('Lecture impossible'),
           text: errorMessage(_error!),
-          primary: ('Réessayer', _read),
-          secondary: ('Saisir l’achat à la main', _manual),
+          primary: (tr('Réessayer'), _read),
+          secondary: (tr('Saisir l’achat à la main'), _manual),
         ),
       );
     }
@@ -370,12 +374,13 @@ class _InvoiceScanScreenState extends ConsumerState<InvoiceScanScreen> {
         appBar: appBar,
         body: _Message(
           icon: Icons.blur_on_rounded,
-          title: 'Facture illisible',
-          text:
-              'Posez la facture bien à plat, en pleine lumière, et cadrez-la en entier. '
-              'Évitez les reflets et le flou.',
-          primary: ('Reprendre la photo', _retake),
-          secondary: ('Saisir l’achat à la main', _manual),
+          title: tr('Facture illisible'),
+          text: tr(
+            'Posez la facture bien à plat, en pleine lumière, et cadrez-la en entier. '
+            'Évitez les reflets et le flou.',
+          ),
+          primary: (tr('Reprendre la photo'), _retake),
+          secondary: (tr('Saisir l’achat à la main'), _manual),
         ),
       );
     }
@@ -398,8 +403,8 @@ class _InvoiceScanScreenState extends ConsumerState<InvoiceScanScreen> {
                   padding: const EdgeInsets.only(bottom: 8),
                   child: Text(
                     _missing == 1
-                        ? 'Associez la ligne en rouge à un produit (ou ignorez-la)'
-                        : 'Associez les $_missing lignes en rouge à un produit (ou ignorez-les)',
+                        ? tr('Associez la ligne en rouge à un produit (ou ignorez-la)')
+                        : tr('Associez les {0} lignes en rouge à un produit (ou ignorez-les)', [_missing]),
                     textAlign: TextAlign.center,
                     style: TextStyle(fontSize: 13, color: AppColors.danger, fontWeight: FontWeight.w600),
                   ),
@@ -408,7 +413,7 @@ class _InvoiceScanScreenState extends ConsumerState<InvoiceScanScreen> {
                 width: double.infinity,
                 child: BusyButton(
                   key: const Key('scan_continue'),
-                  label: 'Continuer · ${moneyShort(linesTotal)}',
+                  label: tr('Continuer · {0}', [moneyShort(linesTotal)]),
                   icon: Icons.arrow_forward_rounded,
                   busy: _busy,
                   onPressed: _missing > 0 || kept.isEmpty ? null : _continue,
@@ -430,8 +435,8 @@ class _InvoiceScanScreenState extends ConsumerState<InvoiceScanScreen> {
           ),
           const SizedBox(height: 12),
           Text(
-            '${_lines.length} ligne${_lines.length > 1 ? 's' : ''} lue${_lines.length > 1 ? 's' : ''} · '
-            '$recognized reconnue${recognized > 1 ? 's' : ''}',
+            '${plural(_lines.length, '{0} ligne lue', '{0} lignes lues')} · '
+            '${plural(recognized, '{0} reconnue', '{0} reconnues')}',
             style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15),
           ),
           const SizedBox(height: 8),
@@ -460,8 +465,11 @@ class _InvoiceScanScreenState extends ConsumerState<InvoiceScanScreen> {
                   const SizedBox(width: 10),
                   Expanded(
                     child: Text(
-                      'Total de la facture : ${moneyShort(s.total!)}, total des lignes : ${moneyShort(linesTotal)}. '
-                      'Vérifiez les quantités et les prix (réduction, transport ?).',
+                      tr(
+                        'Total de la facture : {0}, total des lignes : {1}. '
+                        'Vérifiez les quantités et les prix (réduction, transport ?).',
+                        [moneyShort(s.total!), moneyShort(linesTotal)],
+                      ),
                       style: const TextStyle(fontSize: 13.5),
                     ),
                   ),
@@ -470,8 +478,10 @@ class _InvoiceScanScreenState extends ConsumerState<InvoiceScanScreen> {
             ),
           const SizedBox(height: 8),
           Text(
-            'Rien n’est enregistré avant l’étape suivante. '
-            'Les produits que vous associez seront reconnus automatiquement sur les prochaines factures de ce fournisseur.',
+            tr(
+              'Rien n’est enregistré avant l’étape suivante. '
+              'Les produits que vous associez seront reconnus automatiquement sur les prochaines factures de ce fournisseur.',
+            ),
             style: TextStyle(fontSize: 12.5, color: AppColors.muted),
           ),
         ],
@@ -503,10 +513,10 @@ class _Reading extends StatelessWidget {
           const SizedBox(height: 24),
           const CircularProgressIndicator(),
           const SizedBox(height: 16),
-          const Text('Lecture de la facture…', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 17)),
+          Text(tr('Lecture de la facture…'), style: TextStyle(fontWeight: FontWeight.w800, fontSize: 17)),
           const SizedBox(height: 6),
           Text(
-            'Fournisseur, articles, quantités et prix. Cela prend environ 20 secondes.',
+            tr('Fournisseur, articles, quantités et prix. Cela prend environ 20 secondes.'),
             textAlign: TextAlign.center,
             style: TextStyle(color: AppColors.muted),
           ),
@@ -566,7 +576,7 @@ class _SupplierCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final details = [
-      if (number != null) 'Facture $number',
+      if (number != null) tr('Facture {0}', [number]),
       if (date != null) DateFormat('dd/MM/yyyy').format(date!),
     ].join(' · ');
     return Glass(
@@ -581,14 +591,14 @@ class _SupplierCard extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  name ?? 'Fournisseur non lu',
+                  name ?? tr('Fournisseur non lu'),
                   key: const Key('scan_supplier'),
                   style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16),
                 ),
                 const SizedBox(height: 2),
                 Text(
                   name == null
-                      ? 'Choisissez le fournisseur'
+                      ? tr('Choisissez le fournisseur')
                       : known
                       ? 'Fournisseur connu${details.isEmpty ? '' : ' · $details'}'
                       : 'Nouveau : sera ajouté${details.isEmpty ? '' : ' · $details'}',
@@ -601,7 +611,7 @@ class _SupplierCard extends StatelessWidget {
               ],
             ),
           ),
-          TextButton(key: const Key('scan_change_supplier'), onPressed: onChange, child: const Text('Changer')),
+          TextButton(key: const Key('scan_change_supplier'), onPressed: onChange, child: Text(tr('Changer'))),
         ],
       ),
     );
@@ -631,10 +641,10 @@ class _LineCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final l = line;
     final (color, icon, status) = switch ((l.productId, l.confidence)) {
-      (null, _) => (AppColors.danger, Icons.help_outline_rounded, 'Pas encore dans votre stock'),
-      (_, ScanConfidence.memory) => (AppColors.green, Icons.check_circle_rounded, 'Reconnu (déjà associé)'),
-      (_, ScanConfidence.low) => (AppColors.warnText, Icons.error_outline_rounded, 'À vérifier'),
-      _ => (AppColors.green, Icons.check_circle_rounded, 'Reconnu'),
+      (null, _) => (AppColors.danger, Icons.help_outline_rounded, tr('Pas encore dans votre stock')),
+      (_, ScanConfidence.memory) => (AppColors.green, Icons.check_circle_rounded, tr('Reconnu (déjà associé)')),
+      (_, ScanConfidence.low) => (AppColors.warnText, Icons.error_outline_rounded, tr('À vérifier')),
+      _ => (AppColors.green, Icons.check_circle_rounded, tr('Reconnu')),
     };
     final suggestions = l.productId == null ? l.candidates : const <ScanCandidate>[];
 
@@ -651,7 +661,7 @@ class _LineCard extends StatelessWidget {
             ),
             IconButton(
               key: Key('scan_toggle_$index'),
-              tooltip: l.included ? 'Ignorer cette ligne' : 'Reprendre cette ligne',
+              tooltip: l.included ? tr('Ignorer cette ligne') : tr('Reprendre cette ligne'),
               onPressed: onToggle,
               icon: Icon(l.included ? Icons.close_rounded : Icons.undo_rounded, size: 20, color: AppColors.muted),
             ),
@@ -659,7 +669,7 @@ class _LineCard extends StatelessWidget {
         ),
         if (!l.included)
           Text(
-            'Ligne ignorée',
+            tr('Ligne ignorée'),
             style: TextStyle(color: AppColors.muted, fontWeight: FontWeight.w700),
           )
         else ...[
@@ -692,7 +702,10 @@ class _LineCard extends StatelessWidget {
               padding: const EdgeInsets.symmetric(vertical: 8),
               child: Row(
                 children: [
-                  Text('${qty(l.quantity)} × ${moneyShort(l.unitCost)}', style: const TextStyle(fontSize: 14.5)),
+                  Text(
+                    tr('{0} × {1}', [qty(l.quantity), moneyShort(l.unitCost)]),
+                    style: const TextStyle(fontSize: 14.5),
+                  ),
                   const SizedBox(width: 6),
                   Icon(Icons.edit_rounded, size: 16, color: AppColors.muted),
                   const Spacer(),
@@ -702,7 +715,7 @@ class _LineCard extends StatelessWidget {
             ),
           ),
           if (suggestions.isNotEmpty) ...[
-            Text('C’est peut-être :', style: TextStyle(fontSize: 12.5, color: AppColors.muted)),
+            Text(tr('C’est peut-être :'), style: TextStyle(fontSize: 12.5, color: AppColors.muted)),
             const SizedBox(height: 4),
             Wrap(
               spacing: 8,
@@ -725,19 +738,19 @@ class _LineCard extends StatelessWidget {
                     key: Key('scan_create_$index'),
                     onPressed: onCreate,
                     icon: const Icon(Icons.add_rounded),
-                    label: const Text('Créer', maxLines: 1),
+                    label: Text(tr('Créer'), maxLines: 1),
                   ),
                 ),
                 const SizedBox(width: 8),
                 Expanded(
-                  child: OutlinedButton(key: Key('scan_pick_$index'), onPressed: onPick, child: const Text('Choisir')),
+                  child: OutlinedButton(key: Key('scan_pick_$index'), onPressed: onPick, child: Text(tr('Choisir'))),
                 ),
               ] else
                 TextButton.icon(
                   key: Key('scan_pick_$index'),
                   onPressed: onPick,
                   icon: const Icon(Icons.swap_horiz_rounded),
-                  label: const Text('Changer de produit'),
+                  label: Text(tr('Changer de produit')),
                 ),
             ],
           ),
@@ -785,8 +798,8 @@ class _NewProductDialogState extends ConsumerState<_NewProductDialog> {
     final name = _name.text.trim();
     final price = int.tryParse(_price.text);
     final cost = int.tryParse(_cost.text) ?? 0;
-    if (name.isEmpty) return showInfo(context, 'Donnez un nom au produit');
-    if (price == null) return showInfo(context, 'Indiquez le prix de vente');
+    if (name.isEmpty) return showInfo(context, tr('Donnez un nom au produit'));
+    if (price == null) return showInfo(context, tr('Indiquez le prix de vente'));
     setState(() => _busy = true);
     try {
       final p = await ref.read(repoProvider).createProduct(name: name, price: price, cost: cost);
@@ -802,7 +815,7 @@ class _NewProductDialogState extends ConsumerState<_NewProductDialog> {
 
   @override
   Widget build(BuildContext context) => AlertDialog(
-    title: const Text('Nouveau produit'),
+    title: Text(tr('Nouveau produit')),
     content: SingleChildScrollView(
       child: Column(
         mainAxisSize: MainAxisSize.min,
@@ -811,7 +824,7 @@ class _NewProductDialogState extends ConsumerState<_NewProductDialog> {
             key: const Key('new_product_name'),
             controller: _name,
             textCapitalization: TextCapitalization.sentences,
-            decoration: const InputDecoration(labelText: 'Nom dans votre stock'),
+            decoration: InputDecoration(labelText: tr('Nom dans votre stock')),
           ),
           const SizedBox(height: 12),
           TextField(
@@ -819,7 +832,7 @@ class _NewProductDialogState extends ConsumerState<_NewProductDialog> {
             controller: _cost,
             keyboardType: TextInputType.number,
             inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-            decoration: const InputDecoration(labelText: 'Prix d’achat', suffixText: 'F'),
+            decoration: InputDecoration(labelText: tr('Prix d’achat'), suffixText: 'F'),
           ),
           const SizedBox(height: 12),
           TextField(
@@ -828,14 +841,18 @@ class _NewProductDialogState extends ConsumerState<_NewProductDialog> {
             autofocus: true,
             keyboardType: TextInputType.number,
             inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-            decoration: const InputDecoration(labelText: 'Prix de vente', suffixText: 'F'),
+            decoration: InputDecoration(labelText: tr('Prix de vente'), suffixText: 'F'),
           ),
         ],
       ),
     ),
     actions: dialogActions([
       CancelButton(onPressed: () => Navigator.pop(context)),
-      ConfirmButton(key: const Key('new_product_save'), label: _busy ? '…' : 'Créer', onPressed: _busy ? null : _save),
+      ConfirmButton(
+        key: const Key('new_product_save'),
+        label: _busy ? '…' : tr('Créer'),
+        onPressed: _busy ? null : _save,
+      ),
     ]),
   );
 }

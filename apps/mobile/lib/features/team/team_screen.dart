@@ -12,6 +12,7 @@ import '../../core/providers.dart';
 import '../../core/theme.dart';
 import '../../core/widgets.dart';
 import '../auth/auth_controller.dart';
+import '../../core/i18n.dart';
 
 /// Couleur d'un rôle (pastilles et étiquettes).
 Color roleColor(String role) => switch (role) {
@@ -28,10 +29,11 @@ final openUrlProvider = Provider<Future<bool> Function(Uri)>(
 );
 
 /// Message d'invitation à envoyer par WhatsApp.
-String inviteMessage({required String business, required String phone, String? name}) =>
-    'Bonjour${name == null || name.isEmpty ? '' : ' ${firstName(name)}'}, je t’ai ajouté(e) à l’équipe de $business sur XIM. '
-    'Installe l’application et connecte-toi avec ton numéro ${intlPhone(phone)} : '
-    'un code te sera envoyé par SMS.';
+String inviteMessage({required String business, required String phone, String? name}) => tr(
+  'Bonjour{0}, je t’ai ajouté(e) à l’équipe de {1} sur XIM. '
+  'Installe l’application et connecte-toi avec ton numéro {2} : un code te sera envoyé par SMS.',
+  [name == null || name.isEmpty ? '' : ' ${firstName(name)}', business, intlPhone(phone)],
+);
 
 class TeamScreen extends ConsumerStatefulWidget {
   const TeamScreen({super.key, this.openInvite = false});
@@ -63,7 +65,7 @@ class _TeamScreenState extends ConsumerState<TeamScreen> {
 
     return AuroraScaffold(
       appBar: AppBar(
-        title: const Text('Mon équipe', style: TextStyle(fontWeight: FontWeight.w800)),
+        title: Text(tr('Mon équipe'), style: TextStyle(fontWeight: FontWeight.w800)),
       ),
       floatingActionButton: canInvite
           ? FloatingActionButton.extended(
@@ -71,7 +73,7 @@ class _TeamScreenState extends ConsumerState<TeamScreen> {
               backgroundColor: AppColors.green,
               foregroundColor: Colors.white,
               icon: const Icon(Icons.person_add_alt_1_rounded),
-              label: const Text('Inviter', style: TextStyle(fontWeight: FontWeight.w800)),
+              label: Text(tr('Inviter'), style: TextStyle(fontWeight: FontWeight.w800)),
             )
           : null,
       body: AsyncView<List<Member>>(
@@ -88,11 +90,11 @@ class _TeamScreenState extends ConsumerState<TeamScreen> {
                 Row(
                   children: [
                     Expanded(
-                      child: StatTile(label: 'Membres actifs', value: '$active'),
+                      child: StatTile(label: tr('Membres actifs'), value: '$active'),
                     ),
                     const SizedBox(width: 8),
                     Expanded(
-                      child: StatTile(label: 'Invitations en attente', value: '$waiting', warn: waiting > 0),
+                      child: StatTile(label: tr('Invitations en attente'), value: '$waiting', warn: waiting > 0),
                     ),
                   ],
                 ),
@@ -110,8 +112,10 @@ class _TeamScreenState extends ConsumerState<TeamScreen> {
                   Padding(
                     padding: EdgeInsets.fromLTRB(12, 12, 12, 0),
                     child: Text(
-                      'Ajoutez un vendeur ou un gérant : chacun se connecte avec son propre numéro '
-                      'et ne voit que ce que son rôle permet.',
+                      tr(
+                        'Ajoutez un vendeur ou un gérant : chacun se connecte avec son propre numéro '
+                        'et ne voit que ce que son rôle permet.',
+                      ),
                       textAlign: TextAlign.center,
                       style: TextStyle(color: AppColors.muted),
                     ),
@@ -134,15 +138,18 @@ class _TeamScreenState extends ConsumerState<TeamScreen> {
     );
     if (invited == null || !context.mounted) return;
     ref.invalidate(membersProvider);
-    final business = ref.read(authProvider).value?.business?.name ?? 'notre boutique';
+    final business = ref.read(authProvider).value?.business?.name ?? tr('notre boutique');
     await showDialog<void>(
       context: context,
       builder: (ctx) => AlertDialog(
         icon: Icon(Icons.how_to_reg_rounded, color: AppColors.green, size: 46),
-        title: const Text('Invitation enregistrée'),
+        title: Text(tr('Invitation enregistrée')),
         content: Text(
-          '${invited.name ?? intlPhone(invited.phone)} pourra se connecter avec son numéro. '
-          'Prévenez-le par WhatsApp ?',
+          tr(
+            '{0} pourra se connecter avec son numéro. '
+            'Prévenez-le par WhatsApp ?',
+            [invited.name ?? intlPhone(invited.phone)],
+          ),
           textAlign: TextAlign.center,
         ),
         actionsAlignment: MainAxisAlignment.center,
@@ -162,10 +169,10 @@ class _TeamScreenState extends ConsumerState<TeamScreen> {
                   await ref.read(openUrlProvider)(Uri.parse('https://wa.me/$digits?text=${Uri.encodeComponent(text)}'));
                 },
                 icon: const Icon(Icons.chat_rounded),
-                label: const Text('Prévenir par WhatsApp'),
+                label: Text(tr('Prévenir par WhatsApp')),
               ),
               const SizedBox(height: 8),
-              CancelButton(label: 'Plus tard', onPressed: () => Navigator.pop(ctx)),
+              CancelButton(label: tr('Plus tard'), onPressed: () => Navigator.pop(ctx)),
             ],
           ),
         ]),
@@ -193,8 +200,8 @@ class _MemberCard extends ConsumerWidget {
     final m = member;
     final color = roleColor(m.role);
     final (statusLabel, statusColor) = switch (m.status) {
-      'invited' => ('Invité · en attente de connexion', AppColors.warnText),
-      'suspended' => ('Accès suspendu', AppColors.danger),
+      'invited' => (tr('Invité · en attente de connexion'), AppColors.warnText),
+      'suspended' => (tr('Accès suspendu'), AppColors.danger),
       _ => (null, AppColors.muted),
     };
     return Glass(
@@ -220,7 +227,7 @@ class _MemberCard extends ConsumerWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  isMe ? '${m.displayName} (moi)' : m.displayName,
+                  isMe ? tr('{0} (moi)', [m.displayName]) : m.displayName,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15),
@@ -347,7 +354,7 @@ class _InviteSheetState extends ConsumerState<_InviteSheet> {
       if (mounted) {
         setState(() {
           _busy = false;
-          _error = e.code == 'CONFLICT' ? 'Cette personne fait déjà partie de l’équipe.' : e.message;
+          _error = e.code == 'CONFLICT' ? tr('Cette personne fait déjà partie de l’équipe.') : e.message;
         });
       }
     }
@@ -361,10 +368,10 @@ class _InviteSheetState extends ConsumerState<_InviteSheet> {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          const Text('Inviter dans l’équipe', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+          Text(tr('Inviter dans l’équipe'), style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
           const SizedBox(height: 4),
           Text(
-            'La personne se connectera avec ce numéro et recevra un code par SMS.',
+            tr('La personne se connectera avec ce numéro et recevra un code par SMS.'),
             style: TextStyle(color: AppColors.muted),
           ),
           const SizedBox(height: 14),
@@ -378,7 +385,7 @@ class _InviteSheetState extends ConsumerState<_InviteSheet> {
               LengthLimitingTextInputFormatter(14),
             ],
             decoration: InputDecoration(
-              labelText: 'Numéro',
+              labelText: tr('Numéro'),
               prefixText: '+${ref.watch(countryProvider).dial}  ',
               errorText: _error,
               errorMaxLines: 2,
@@ -389,15 +396,15 @@ class _InviteSheetState extends ConsumerState<_InviteSheet> {
             key: const Key('inviteName'),
             controller: _name,
             textCapitalization: TextCapitalization.words,
-            decoration: const InputDecoration(labelText: 'Prénom et nom (facultatif)'),
+            decoration: InputDecoration(labelText: tr('Prénom et nom (facultatif)')),
           ),
           const SizedBox(height: 16),
-          const Text('Rôle', style: TextStyle(fontWeight: FontWeight.w800)),
+          Text(tr('Rôle'), style: TextStyle(fontWeight: FontWeight.w800)),
           const SizedBox(height: 8),
           _RolePicker(value: _role, onChanged: (r) => setState(() => _role = r)),
           MemberLocationPicker(value: _location, onChanged: (v) => setState(() => _location = v)),
           const SizedBox(height: 8),
-          BusyButton(label: 'Envoyer l’invitation', busy: _busy, onPressed: _send),
+          BusyButton(label: tr('Envoyer l’invitation'), busy: _busy, onPressed: _send),
         ],
       ),
     ),
@@ -436,20 +443,18 @@ class _ManageSheetState extends ConsumerState<_ManageSheet> {
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: Text('Retirer ${widget.member.displayName} ?'),
-        content: const Text(
-          'Cette personne n’aura plus accès à l’entreprise. Ses ventes passées restent enregistrées.',
-        ),
+        title: Text(tr('Retirer {0} ?', [widget.member.displayName])),
+        content: Text(tr('Cette personne n’aura plus accès à l’entreprise. Ses ventes passées restent enregistrées.')),
         actions: dialogActions([
           CancelButton(onPressed: () => Navigator.pop(ctx, false)),
-          ConfirmButton(danger: true, label: 'Retirer', onPressed: () => Navigator.pop(ctx, true)),
+          ConfirmButton(danger: true, label: tr('Retirer'), onPressed: () => Navigator.pop(ctx, true)),
         ]),
       ),
     );
     if (ok != true || !mounted) return;
     final who = widget.member.fullName ?? widget.member.phone;
-    if (!await confirmSensitive(context, ref, action: 'Retirer $who de l’équipe')) return;
-    await _run(() => ref.read(repoProvider).removeMember(widget.member.id), 'Membre retiré');
+    if (!await confirmSensitive(context, ref, action: tr('Retirer {0} de l’équipe', [who]))) return;
+    await _run(() => ref.read(repoProvider).removeMember(widget.member.id), tr('Membre retiré'));
   }
 
   @override
@@ -467,20 +472,20 @@ class _ManageSheetState extends ConsumerState<_ManageSheet> {
             Text(m.displayName, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
             Text(intlPhone(m.phone), style: TextStyle(color: AppColors.muted)),
             const SizedBox(height: 16),
-            const Text('Rôle', style: TextStyle(fontWeight: FontWeight.w800)),
+            Text(tr('Rôle'), style: TextStyle(fontWeight: FontWeight.w800)),
             const SizedBox(height: 8),
             _RolePicker(value: _role, onChanged: (r) => setState(() => _role = r)),
             BusyButton(
-              label: 'Enregistrer le rôle',
+              label: tr('Enregistrer le rôle'),
               busy: _busy,
               onPressed: _role == null || _role!.api == m.role
                   ? null
-                  : () => _run(() => repo.updateMember(m.id, role: _role), 'Rôle mis à jour'),
+                  : () => _run(() => repo.updateMember(m.id, role: _role), tr('Rôle mis à jour')),
             ),
             if (!m.isOwner)
               MemberLocationPicker(
                 value: m.locationId ?? '',
-                onChanged: (v) => _run(() => repo.updateMember(m.id, locationId: v), 'Point de vente mis à jour'),
+                onChanged: (v) => _run(() => repo.updateMember(m.id, locationId: v), tr('Point de vente mis à jour')),
               ),
             const SizedBox(height: 10),
             OutlinedButton.icon(
@@ -488,17 +493,17 @@ class _ManageSheetState extends ConsumerState<_ManageSheet> {
                   ? null
                   : () => _run(
                       () => repo.updateMember(m.id, status: suspended ? 'active' : 'suspended'),
-                      suspended ? 'Accès rétabli' : 'Accès suspendu',
+                      suspended ? tr('Accès rétabli') : tr('Accès suspendu'),
                     ),
               icon: Icon(suspended ? Icons.lock_open_rounded : Icons.block_rounded),
-              label: Text(suspended ? 'Rétablir l’accès' : 'Suspendre l’accès'),
+              label: Text(suspended ? tr('Rétablir l’accès') : tr('Suspendre l’accès')),
             ),
             const SizedBox(height: 8),
             OutlinedButton.icon(
               style: OutlinedButton.styleFrom(foregroundColor: AppColors.danger),
               onPressed: _busy ? null : _remove,
               icon: const Icon(Icons.person_remove_rounded),
-              label: const Text('Retirer de l’équipe'),
+              label: Text(tr('Retirer de l’équipe')),
             ),
           ],
         ),
@@ -523,14 +528,14 @@ class MemberLocationPicker extends ConsumerWidget {
       child: DropdownButtonFormField<String>(
         key: const Key('member_location'),
         initialValue: current,
-        decoration: const InputDecoration(
-          labelText: 'Point de vente',
-          helperText: 'Un vendeur rattaché vend et voit le stock de ce point de vente seulement',
+        decoration: InputDecoration(
+          labelText: tr('Point de vente'),
+          helperText: tr('Un vendeur rattaché vend et voit le stock de ce point de vente seulement'),
           helperMaxLines: 2,
           prefixIcon: Icon(Icons.place_rounded),
         ),
         items: [
-          colorItem('', label: 'Tous les points de vente', icon: Icons.store_mall_directory_rounded),
+          colorItem('', label: tr('Tous les points de vente'), icon: Icons.store_mall_directory_rounded),
           for (final l in s.list) colorItem(l.id, label: l.name, icon: Icons.storefront_rounded),
         ],
         onChanged: (v) {

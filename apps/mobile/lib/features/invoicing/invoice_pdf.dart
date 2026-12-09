@@ -15,24 +15,24 @@ String docDate(DateTime d) => _date.format(d);
 
 /// Titre du document : « FACTURE », « DEVIS », « FACTURE ANNULÉE ».
 String docTitle(DocDetail d) => switch ((d.kind, d.status)) {
-  (DocKind.invoice, 'cancelled') => 'FACTURE ANNULÉE',
+  (DocKind.invoice, 'cancelled') => tr('FACTURE ANNULÉE'),
   (DocKind.invoice, _) => 'FACTURE',
   _ => 'DEVIS',
 };
 
 /// Phrase d'échéance ou de validité.
 String? docDueLine(DocDetail d) {
-  if (d.isQuote) return d.dueDate == null ? null : 'Valable jusqu’au ${docDate(d.dueDate!)}';
-  if (d.dueDate == null) return 'Payable à réception';
-  return 'À payer avant le ${docDate(d.dueDate!)}';
+  if (d.isQuote) return d.dueDate == null ? null : tr('Valable jusqu’au {0}', [docDate(d.dueDate!)]);
+  if (d.dueDate == null) return tr('Payable à réception');
+  return tr('À payer avant le {0}', [docDate(d.dueDate!)]);
 }
 
 /// Texte WhatsApp d'un devis ou d'une facture.
 String docText(DocDetail d, CurrentBusiness b) {
   final out = StringBuffer()
     ..writeln('*${b.name}*')
-    ..writeln('${d.kind.label} ${d.number} du ${docDate(d.issueDate)}')
-    ..writeln('Client : ${d.customer.name}')
+    ..writeln(tr('{0} {1} du {2}', [d.kind.label, d.number, docDate(d.issueDate)]))
+    ..writeln(tr('Client : {0}', [d.customer.name]))
     ..writeln();
   for (final l in d.lines) {
     out.writeln(
@@ -41,15 +41,15 @@ String docText(DocDetail d, CurrentBusiness b) {
     );
   }
   out.writeln();
-  if (d.discount > 0) out.writeln('Réduction : -${receiptMoney(d.discount)}');
-  out.writeln('*Total : ${receiptMoney(d.total)}*');
-  if (!d.isQuote && d.paid > 0) out.writeln('Déjà payé : ${receiptMoney(d.paid)}');
-  if (!d.isQuote && d.due > 0 && !d.cancelled) out.writeln('*Reste à payer : ${receiptMoney(d.due)}*');
+  if (d.discount > 0) out.writeln(tr('Réduction : -{0}', [receiptMoney(d.discount)]));
+  out.writeln(tr('*Total : {0}*', [receiptMoney(d.total)]));
+  if (!d.isQuote && d.paid > 0) out.writeln(tr('Déjà payé : {0}', [receiptMoney(d.paid)]));
+  if (!d.isQuote && d.due > 0 && !d.cancelled) out.writeln(tr('*Reste à payer : {0}*', [receiptMoney(d.due)]));
   final due = docDueLine(d);
   if (due != null && !d.cancelled) out.writeln(due);
   out
     ..writeln()
-    ..write('Merci de votre confiance !');
+    ..write(tr('Merci de votre confiance !'));
   return out.toString();
 }
 
@@ -83,7 +83,7 @@ Future<List<int>> buildDocumentPdf(DocDetail d, CurrentBusiness b, {ReceiptFonts
 
   final businessLines = [
     [b.address, b.city].whereType<String>().where((x) => x.isNotEmpty).join(', '),
-    if (b.phone != null) 'Tél. ${b.phone}',
+    if (b.phone != null) tr('Tél. {0}', [b.phone]),
     if (b.ninea != null) '${b.country.taxIdLabel} ${b.ninea}',
   ].where((x) => x.isNotEmpty);
 
@@ -104,7 +104,7 @@ Future<List<int>> buildDocumentPdf(DocDetail d, CurrentBusiness b, {ReceiptFonts
       footer: (ctx) => pw.Row(
         children: [
           pw.Expanded(child: pw.Text('${b.name} · ${d.kind.label} ${d.number}', style: small)),
-          pw.Text('Page ${ctx.pageNumber}/${ctx.pagesCount} · Émis avec XIM', style: small),
+          pw.Text(tr('Page {0}/{1} · Émis avec XIM', [ctx.pageNumber, ctx.pagesCount]), style: small),
         ],
       ),
       build: (ctx) => [
@@ -135,7 +135,7 @@ Future<List<int>> buildDocumentPdf(DocDetail d, CurrentBusiness b, {ReceiptFonts
                 pw.Text(docTitle(d), style: bold.copyWith(fontSize: 22, letterSpacing: 1)),
                 pw.Text(d.number, style: bold.copyWith(fontSize: 12, color: green)),
                 pw.SizedBox(height: 4),
-                pw.Text('Date : ${docDate(d.issueDate)}', style: base),
+                pw.Text(tr('Date : {0}', [docDate(d.issueDate)]), style: base),
                 if (docDueLine(d) != null && !d.cancelled) pw.Text(docDueLine(d)!, style: base),
                 if (d.related != null)
                   pw.Text('${d.isQuote ? 'Facture' : 'Devis'} : ${d.related!.number}', style: small),
@@ -152,11 +152,11 @@ Future<List<int>> buildDocumentPdf(DocDetail d, CurrentBusiness b, {ReceiptFonts
           child: pw.Column(
             crossAxisAlignment: pw.CrossAxisAlignment.start,
             children: [
-              pw.Text(d.isQuote ? 'DEVIS POUR' : 'FACTURÉ À', style: small.copyWith(letterSpacing: 1)),
+              pw.Text(d.isQuote ? tr('DEVIS POUR') : tr('FACTURÉ À'), style: small.copyWith(letterSpacing: 1)),
               pw.SizedBox(height: 3),
               pw.Text(d.customer.name, style: bold.copyWith(fontSize: 12)),
               if ((d.customer.address ?? '').isNotEmpty) pw.Text(d.customer.address!, style: base),
-              if (d.customer.phone != null) pw.Text('Tél. ${prettyPhone(d.customer.phone!)}', style: base),
+              if (d.customer.phone != null) pw.Text(tr('Tél. {0}', [prettyPhone(d.customer.phone!)]), style: base),
               if ((d.customer.email ?? '').isNotEmpty) pw.Text(d.customer.email!, style: base),
             ],
           ),
@@ -165,14 +165,14 @@ Future<List<int>> buildDocumentPdf(DocDetail d, CurrentBusiness b, {ReceiptFonts
         // Lignes
         pw.TableHelper.fromTextArray(
           border: null,
-          headers: ['Désignation', 'Qté', 'Prix unitaire', 'Montant'],
+          headers: [tr('Désignation'), tr('Qté'), tr('Prix unitaire'), tr('Montant')],
           data: [
             for (final l in d.lines)
               [
                 [
                   l.name,
                   if ((l.description ?? '').isNotEmpty) l.description!,
-                  if (l.discount > 0) 'Remise : -${receiptMoney(l.discount)}',
+                  if (l.discount > 0) tr('Remise : -{0}', [receiptMoney(l.discount)]),
                 ].join('\n'),
                 qty(l.quantity),
                 receiptMoney(l.unitPrice),
@@ -218,7 +218,7 @@ Future<List<int>> buildDocumentPdf(DocDetail d, CurrentBusiness b, {ReceiptFonts
                       child: pw.Column(
                         crossAxisAlignment: pw.CrossAxisAlignment.start,
                         children: [
-                          pw.Text('Note', style: small.copyWith(letterSpacing: 1)),
+                          pw.Text(tr('Note'), style: small.copyWith(letterSpacing: 1)),
                           pw.Text(d.note!, style: base),
                         ],
                       ),
@@ -229,15 +229,15 @@ Future<List<int>> buildDocumentPdf(DocDetail d, CurrentBusiness b, {ReceiptFonts
               child: pw.Column(
                 children: [
                   if (d.discount > 0) ...[
-                    totalRow('Sous-total', receiptMoney(d.subtotal)),
-                    totalRow('Réduction', '-${receiptMoney(d.discount)}'),
+                    totalRow(tr('Sous-total'), receiptMoney(d.subtotal)),
+                    totalRow(tr('Réduction'), '-${receiptMoney(d.discount)}'),
                   ],
                   pw.Divider(color: line),
                   totalRow('TOTAL', receiptMoney(d.total), strong: true),
-                  if (!d.isQuote && d.paid > 0) totalRow('Déjà payé', receiptMoney(d.paid)),
+                  if (!d.isQuote && d.paid > 0) totalRow(tr('Déjà payé'), receiptMoney(d.paid)),
                   if (!d.isQuote && !d.cancelled && d.due > 0)
-                    totalRow('Reste à payer', receiptMoney(d.due), strong: true, color: green),
-                  if (!d.isQuote && d.status == 'paid') totalRow('Statut', 'Payée', color: green),
+                    totalRow(tr('Reste à payer'), receiptMoney(d.due), strong: true, color: green),
+                  if (!d.isQuote && d.status == 'paid') totalRow(tr('Statut'), tr('Payée'), color: green),
                 ],
               ),
             ),
@@ -245,7 +245,7 @@ Future<List<int>> buildDocumentPdf(DocDetail d, CurrentBusiness b, {ReceiptFonts
         ),
         if (d.payments.isNotEmpty) ...[
           pw.SizedBox(height: 18),
-          pw.Text('Paiements reçus', style: bold),
+          pw.Text(tr('Paiements reçus'), style: bold),
           pw.SizedBox(height: 4),
           for (final p in d.payments)
             pw.Text(
@@ -256,11 +256,11 @@ Future<List<int>> buildDocumentPdf(DocDetail d, CurrentBusiness b, {ReceiptFonts
         ],
         if (d.cancelled && d.cancelReason != null) ...[
           pw.SizedBox(height: 18),
-          pw.Text('Facture annulée : ${d.cancelReason}', style: bold.copyWith(color: PdfColors.red800)),
+          pw.Text(tr('Facture annulée : {0}', [d.cancelReason]), style: bold.copyWith(color: PdfColors.red800)),
         ],
         pw.SizedBox(height: 28),
         pw.Text(
-          d.isQuote ? 'Bon pour accord — date et signature du client :' : 'Merci de votre confiance !',
+          d.isQuote ? tr('Bon pour accord — date et signature du client :') : tr('Merci de votre confiance !'),
           style: d.isQuote ? base : bold,
         ),
       ],

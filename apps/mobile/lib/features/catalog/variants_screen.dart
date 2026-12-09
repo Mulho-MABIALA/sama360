@@ -24,20 +24,20 @@ const variantPresets = <(String, String, List<String>)>[
 /// Listes proposées d'abord selon le métier : une parfumerie voit les contenances, pas les pointures.
 List<(String, String, List<String>)> variantPresetsFor(String? trade) => switch (trade) {
   'cosmetique' => [
-    (tr('Contenance'), tr('Parfums 30 à 100 ml'), ['30 ml', tr('50 ml'), tr('75 ml'), tr('100 ml')]),
-    (tr('Contenance'), tr('Crèmes 50 à 500 ml'), ['50 ml', tr('100 ml'), tr('250 ml'), tr('500 ml')]),
-    (tr('Teinte'), tr('Teintes (maquillage)'), ['Clair', tr('Moyen'), tr('Foncé')]),
-    (tr('Parfum'), tr('Senteurs'), ['Vanille', tr('Coco'), tr('Rose'), tr('Musc')]),
+    (tr('Contenance'), tr('Parfums 30 à 100 ml'), [tr('30 ml'), tr('50 ml'), tr('75 ml'), tr('100 ml')]),
+    (tr('Contenance'), tr('Crèmes 50 à 500 ml'), [tr('50 ml'), tr('100 ml'), tr('250 ml'), tr('500 ml')]),
+    (tr('Teinte'), tr('Teintes (maquillage)'), [tr('Clair'), tr('Moyen'), tr('Foncé')]),
+    (tr('Parfum'), tr('Senteurs'), [tr('Vanille'), tr('Coco'), tr('Rose'), tr('Musc')]),
   ],
   'mode' => [variantPresets[0], variantPresets[1], variantPresets[2], variantPresets[4]],
   'alimentation' || 'restaurant' => [
-    (tr('Taille'), tr('Petit, moyen, grand'), ['Petit', tr('Moyen'), tr('Grand')]),
-    (tr('Contenance'), tr('Contenances'), ['33 cl', tr('50 cl'), tr('1 L'), tr('1,5 L')]),
-    (tr('Poids'), tr('Poids'), ['250 g', tr('500 g'), tr('1 kg'), tr('5 kg')]),
+    (tr('Taille'), tr('Petit, moyen, grand'), [tr('Petit'), tr('Moyen'), tr('Grand')]),
+    (tr('Contenance'), tr('Contenances'), [tr('33 cl'), tr('50 cl'), tr('1 L'), tr('1,5 L')]),
+    (tr('Poids'), tr('Poids'), [tr('250 g'), tr('500 g'), tr('1 kg'), tr('5 kg')]),
   ],
   'telephonie' => [
-    (tr('Mémoire'), tr('Mémoire'), ['64 Go', tr('128 Go'), tr('256 Go')]),
-    (tr('Couleur'), tr('Couleurs'), ['Noir', tr('Blanc'), tr('Bleu'), tr('Or')]),
+    (tr('Mémoire'), tr('Mémoire'), [tr('64 Go'), tr('128 Go'), tr('256 Go')]),
+    (tr('Couleur'), tr('Couleurs'), [tr('Noir'), tr('Blanc'), tr('Bleu'), tr('Or')]),
   ],
   _ => variantPresets,
 };

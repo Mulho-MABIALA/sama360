@@ -9,7 +9,7 @@ import '../sales/receipt.dart' show ReceiptFonts, receiptMoney;
 import '../../core/i18n.dart';
 
 String _day(DateTime d) => DateFormat('d MMMM yyyy', appLocale).format(d);
-String _period(ReportOverview r) => r.from == r.to ? _day(r.from) : 'du ${_day(r.from)} au ${_day(r.to)}';
+String _period(ReportOverview r) => r.from == r.to ? _day(r.from) : tr('du {0} au {1}', [_day(r.from), _day(r.to)]);
 String _iso(DateTime d) => DateFormat('yyyy-MM-dd').format(d);
 
 String reportFileName(ReportOverview r) =>
@@ -58,21 +58,21 @@ Future<List<int>> buildReportPdf(ReportOverview r, CurrentBusiness b, {ReceiptFo
   );
 
   final dayFmt = DateFormat(r.byMonth ? 'MMMM yyyy' : 'EEE d MMM', appLocale);
-  final doc = pw.Document(title: 'Rapport ${_period(r)}', author: b.name, creator: 'XIM');
+  final doc = pw.Document(title: tr('Rapport {0}', [_period(r)]), author: b.name, creator: 'XIM');
   doc.addPage(
     pw.MultiPage(
       pageFormat: PdfPageFormat.a4.copyWith(marginLeft: 40, marginRight: 40, marginTop: 40, marginBottom: 40),
       theme: pw.ThemeData.withFont(base: f.regular, bold: f.bold),
       footer: (ctx) => pw.Row(
         children: [
-          pw.Expanded(child: pw.Text('${b.name} · Rapport ${_period(r)}', style: small)),
-          pw.Text('Page ${ctx.pageNumber}/${ctx.pagesCount} · XIM', style: small),
+          pw.Expanded(child: pw.Text(tr('{0} · Rapport {1}', [b.name, _period(r)]), style: small)),
+          pw.Text(tr('Page {0}/{1} · XIM', [ctx.pageNumber, ctx.pagesCount]), style: small),
         ],
       ),
       build: (ctx) => [
         pw.Text(b.name, style: bold.copyWith(fontSize: 18, color: green)),
-        pw.Text('Rapport d’activité ${_period(r)}', style: bold.copyWith(fontSize: 13)),
-        pw.Text('Comparé à la période précédente de même durée', style: small),
+        pw.Text(tr('Rapport d’activité {0}', [_period(r)]), style: bold.copyWith(fontSize: 13)),
+        pw.Text(tr('Comparé à la période précédente de même durée'), style: small),
         pw.SizedBox(height: 16),
         pw.GridView(
           crossAxisCount: 3,
@@ -80,26 +80,26 @@ Future<List<int>> buildReportPdf(ReportOverview r, CurrentBusiness b, {ReceiptFo
           crossAxisSpacing: 8,
           mainAxisSpacing: 8,
           children: [
-            kpi('Chiffre d’affaires', receiptMoney(r.revenue), hint: pct(r.revenueChange)),
-            kpi('Bénéfice net', receiptMoney(r.netProfit), hint: pct(r.profitChange)),
-            kpi('Ventes', '${r.salesCount}', hint: pct(r.salesChange)),
+            kpi(tr('Chiffre d’affaires'), receiptMoney(r.revenue), hint: pct(r.revenueChange)),
+            kpi(tr('Bénéfice net'), receiptMoney(r.netProfit), hint: pct(r.profitChange)),
+            kpi(tr('Ventes'), '${r.salesCount}', hint: pct(r.salesChange)),
             kpi(
-              'Bénéfice brut',
+              tr('Bénéfice brut'),
               receiptMoney(r.grossProfit),
               hint: 'Marge ${r.marginRate.toStringAsFixed(1).replaceAll('.', ',')} %',
             ),
-            kpi('Dépenses', receiptMoney(r.expenses)),
-            kpi('Vente moyenne', receiptMoney(r.averageBasket)),
-            kpi('Encaissé', receiptMoney(r.collected)),
-            kpi('Vendu à crédit', receiptMoney(r.onCredit)),
-            kpi('Réductions', receiptMoney(r.discounts), hint: '${r.voidedCount} vente(s) annulée(s)'),
+            kpi(tr('Dépenses'), receiptMoney(r.expenses)),
+            kpi(tr('Vente moyenne'), receiptMoney(r.averageBasket)),
+            kpi(tr('Encaissé'), receiptMoney(r.collected)),
+            kpi(tr('Vendu à crédit'), receiptMoney(r.onCredit)),
+            kpi(tr('Réductions'), receiptMoney(r.discounts), hint: tr('{0} vente(s) annulée(s)', [r.voidedCount])),
           ],
         ),
         pw.SizedBox(height: 18),
-        pw.Text(r.byMonth ? 'Par mois' : 'Par jour', style: h2),
+        pw.Text(r.byMonth ? tr('Par mois') : tr('Par jour'), style: h2),
         pw.SizedBox(height: 6),
         table(
-          ['Période', 'Ventes', 'Chiffre d’affaires', 'Bénéfice brut'],
+          [tr('Période'), tr('Ventes'), tr('Chiffre d’affaires'), tr('Bénéfice brut')],
           [
             for (final p in r.series.where((p) => p.salesCount > 0 || r.series.length <= 31))
               [
@@ -112,10 +112,10 @@ Future<List<int>> buildReportPdf(ReportOverview r, CurrentBusiness b, {ReceiptFo
         ),
         if (r.topProducts.isNotEmpty) ...[
           pw.SizedBox(height: 18),
-          pw.Text('Meilleurs produits', style: h2),
+          pw.Text(tr('Meilleurs produits'), style: h2),
           pw.SizedBox(height: 6),
           table(
-            ['Produit', 'Quantité', 'Chiffre d’affaires', 'Bénéfice brut'],
+            [tr('Produit'), tr('Quantité'), tr('Chiffre d’affaires'), tr('Bénéfice brut')],
             [
               for (final p in r.topProducts)
                 [p.name, qty(p.quantity), receiptMoney(p.revenue), receiptMoney(p.grossProfit)],
@@ -124,21 +124,21 @@ Future<List<int>> buildReportPdf(ReportOverview r, CurrentBusiness b, {ReceiptFo
         ],
         if (r.byMethod.isNotEmpty) ...[
           pw.SizedBox(height: 18),
-          pw.Text('Moyens de paiement', style: h2),
+          pw.Text(tr('Moyens de paiement'), style: h2),
           pw.SizedBox(height: 6),
           table(
-            ['Moyen', 'Ventes', 'Montant'],
+            [tr('Moyen'), tr('Ventes'), tr('Montant')],
             [
-              for (final m in r.byMethod) [m.method?.label ?? 'Autre', '${m.salesCount}', receiptMoney(m.amount)],
+              for (final m in r.byMethod) [m.method?.label ?? tr('Autre'), '${m.salesCount}', receiptMoney(m.amount)],
             ],
           ),
         ],
         if (r.bySeller.isNotEmpty) ...[
           pw.SizedBox(height: 18),
-          pw.Text('Vendeurs', style: h2),
+          pw.Text(tr('Vendeurs'), style: h2),
           pw.SizedBox(height: 6),
           table(
-            ['Vendeur', 'Ventes', 'Chiffre d’affaires'],
+            [tr('Vendeur'), tr('Ventes'), tr('Chiffre d’affaires')],
             [
               for (final v in r.bySeller) [v.name, '${v.salesCount}', receiptMoney(v.revenue)],
             ],
@@ -146,10 +146,10 @@ Future<List<int>> buildReportPdf(ReportOverview r, CurrentBusiness b, {ReceiptFo
         ],
         if (r.expensesByCategory.isNotEmpty) ...[
           pw.SizedBox(height: 18),
-          pw.Text('Dépenses', style: h2),
+          pw.Text(tr('Dépenses'), style: h2),
           pw.SizedBox(height: 6),
           table(
-            ['Catégorie', 'Montant'],
+            [tr('Catégorie'), tr('Montant')],
             [
               for (final e in r.expensesByCategory)
                 ['${e.category[0].toUpperCase()}${e.category.substring(1)}', receiptMoney(e.amount)],
@@ -158,10 +158,14 @@ Future<List<int>> buildReportPdf(ReportOverview r, CurrentBusiness b, {ReceiptFo
         ],
         if (r.invoiceCount > 0 || r.invoicePayments > 0) ...[
           pw.SizedBox(height: 18),
-          pw.Text('Factures', style: h2),
+          pw.Text(tr('Factures'), style: h2),
           pw.SizedBox(height: 6),
           pw.Text(
-            '${r.invoiceCount} facture(s) émise(s) : ${receiptMoney(r.invoiced)} · paiements reçus : ${receiptMoney(r.invoicePayments)}',
+            tr('{0} facture(s) émise(s) : {1} · paiements reçus : {2}', [
+              r.invoiceCount,
+              receiptMoney(r.invoiced),
+              receiptMoney(r.invoicePayments),
+            ]),
             style: base,
           ),
         ],

@@ -899,7 +899,7 @@ DropdownMenuItem<String> colorItem(String value, {String? label, IconData? icon}
       ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 230),
         child: Text(
-          label ?? value,
+          label ?? tr(value),
           overflow: TextOverflow.ellipsis,
           style: TextStyle(color: AppColors.greenDark, fontWeight: FontWeight.w700),
         ),

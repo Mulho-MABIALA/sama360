@@ -13,6 +13,7 @@ import '../../core/widgets.dart';
 import '../catalog/product_photo.dart';
 import '../sales/pay_qr_sheet.dart' show payAccountsRoute;
 import 'shop_cover.dart';
+import '../../core/i18n.dart';
 
 /// Réglages de la boutique : ouverture, présentation, livraison, retrait, minimum.
 class ShopSettingsScreen extends ConsumerStatefulWidget {
@@ -144,12 +145,12 @@ class _ShopSettingsScreenState extends ConsumerState<ShopSettingsScreen> {
       setState(() => _phoneError = invalidPhone(ref.read(countryProvider)));
       return;
     }
-    if (!_pickup && !_delivery) return showInfo(context, 'Proposez au moins le retrait ou la livraison');
+    if (!_pickup && !_delivery) return showInfo(context, tr('Proposez au moins le retrait ou la livraison'));
     final zones = [
       for (final z in _zones)
         if (z.name.text.trim().isNotEmpty) (name: z.name.text.trim(), fee: int.tryParse(z.fee.text) ?? 0),
     ];
-    if (_delivery && _zoned && zones.isEmpty) return showInfo(context, 'Ajoutez au moins une zone de livraison');
+    if (_delivery && _zoned && zones.isEmpty) return showInfo(context, tr('Ajoutez au moins une zone de livraison'));
     setState(() => _busy = true);
     try {
       final repo = ref.read(repoProvider);
@@ -185,7 +186,7 @@ class _ShopSettingsScreenState extends ConsumerState<ShopSettingsScreen> {
       refreshShop(ref);
       ref.invalidate(productsProvider);
       if (!mounted) return;
-      showInfo(context, widget.opening ? 'Votre boutique est en ligne !' : 'Réglages enregistrés');
+      showInfo(context, widget.opening ? tr('Votre boutique est en ligne !') : tr('Réglages enregistrés'));
       context.canPop() ? context.pop() : context.go('/shop');
     } catch (e) {
       if (mounted) {
@@ -207,18 +208,18 @@ class _ShopSettingsScreenState extends ConsumerState<ShopSettingsScreen> {
           children: [
             ListTile(
               leading: Icon(Icons.photo_library_rounded, color: AppColors.green),
-              title: const Text('Choisir dans la galerie'),
+              title: Text(tr('Choisir dans la galerie')),
               onTap: () => Navigator.pop(ctx, 'gallery'),
             ),
             ListTile(
               leading: Icon(Icons.photo_camera_rounded, color: AppColors.green),
-              title: const Text('Prendre une photo'),
+              title: Text(tr('Prendre une photo')),
               onTap: () => Navigator.pop(ctx, 'camera'),
             ),
             if (_coverFileId != null)
               ListTile(
                 leading: Icon(Icons.delete_rounded, color: AppColors.danger),
-                title: Text('Retirer la photo', style: TextStyle(color: AppColors.danger)),
+                title: Text(tr('Retirer la photo'), style: TextStyle(color: AppColors.danger)),
                 onTap: () => Navigator.pop(ctx, 'remove'),
               ),
             const SizedBox(height: 8),
@@ -253,10 +254,10 @@ class _ShopSettingsScreenState extends ConsumerState<ShopSettingsScreen> {
   Widget _vitrine() {
     final headline = _tagline.text.trim().isNotEmpty
         ? _tagline.text.trim()
-        : (_title.text.trim().isEmpty ? 'Ma boutique' : _title.text.trim());
+        : (_title.text.trim().isEmpty ? tr('Ma boutique') : _title.text.trim());
     return _Section(
-      title: 'Votre vitrine',
-      subtitle: 'Le haut de votre page, ce que vos clients voient en premier',
+      title: tr('Votre vitrine'),
+      subtitle: tr('Le haut de votre page, ce que vos clients voient en premier'),
       children: [
         Stack(
           children: [
@@ -268,7 +269,7 @@ class _ShopSettingsScreenState extends ConsumerState<ShopSettingsScreen> {
               subtitle: _description.text.trim(),
               height: 250,
               radius: 20,
-              bottom: const ShopCoverButton(label: 'Découvrir la boutique'),
+              bottom: ShopCoverButton(label: tr('Découvrir la boutique')),
             ),
             if (_coverBusy)
               const Positioned.fill(
@@ -288,7 +289,7 @@ class _ShopSettingsScreenState extends ConsumerState<ShopSettingsScreen> {
                 style: accentButtonStyle().copyWith(minimumSize: const WidgetStatePropertyAll(Size.fromHeight(46))),
                 onPressed: _coverBusy ? null : _pickCover,
                 icon: Icon(_coverFileId == null ? Icons.add_photo_alternate_rounded : Icons.photo_rounded),
-                label: Text(_coverFileId == null ? 'Ajouter une photo de couverture' : 'Changer la photo'),
+                label: Text(_coverFileId == null ? tr('Ajouter une photo de couverture') : tr('Changer la photo')),
               ),
             ),
           ],
@@ -297,7 +298,7 @@ class _ShopSettingsScreenState extends ConsumerState<ShopSettingsScreen> {
           Padding(
             padding: const EdgeInsets.only(top: 6),
             child: Text(
-              'Une belle photo de vos produits ou de votre boutique, en largeur.',
+              tr('Une belle photo de vos produits ou de votre boutique, en largeur.'),
               style: TextStyle(color: AppColors.muted, fontSize: 12),
             ),
           ),
@@ -308,9 +309,9 @@ class _ShopSettingsScreenState extends ConsumerState<ShopSettingsScreen> {
           maxLength: 120,
           textCapitalization: TextCapitalization.sentences,
           onChanged: (_) => setState(() {}),
-          decoration: const InputDecoration(
-            labelText: 'Phrase d’accroche',
-            hintText: 'Ex. Des soins naturels pour chaque peau',
+          decoration: InputDecoration(
+            labelText: tr('Phrase d’accroche'),
+            hintText: tr('Ex. Des soins naturels pour chaque peau'),
             prefixIcon: Icon(Icons.format_quote_rounded),
           ),
         ),
@@ -322,9 +323,9 @@ class _ShopSettingsScreenState extends ConsumerState<ShopSettingsScreen> {
           maxLines: 4,
           textCapitalization: TextCapitalization.sentences,
           onChanged: (_) => setState(() {}),
-          decoration: const InputDecoration(
-            labelText: 'Petit texte (facultatif)',
-            hintText: 'Ex. Cosmétiques naturels, livrés partout à Dakar en 24 h',
+          decoration: InputDecoration(
+            labelText: tr('Petit texte (facultatif)'),
+            hintText: tr('Ex. Cosmétiques naturels, livrés partout à Dakar en 24 h'),
           ),
         ),
       ],
@@ -349,7 +350,7 @@ class _ShopSettingsScreenState extends ConsumerState<ShopSettingsScreen> {
                 key: Key('zoneName$i'),
                 controller: z.name,
                 textCapitalization: TextCapitalization.words,
-                decoration: const InputDecoration(labelText: 'Zone', hintText: 'Ex. Plateau'),
+                decoration: InputDecoration(labelText: tr('Zone'), hintText: tr('Ex. Plateau')),
               ),
             ),
             const SizedBox(width: 8),
@@ -360,11 +361,11 @@ class _ShopSettingsScreenState extends ConsumerState<ShopSettingsScreen> {
                 controller: z.fee,
                 keyboardType: TextInputType.number,
                 inputFormatters: digits,
-                decoration: const InputDecoration(labelText: 'Prix', suffixText: 'F', hintText: '0 = offerte'),
+                decoration: InputDecoration(labelText: tr('Prix'), suffixText: 'F', hintText: tr('0 = offerte')),
               ),
             ),
             IconButton(
-              tooltip: 'Retirer cette zone',
+              tooltip: tr('Retirer cette zone'),
               onPressed: () => setState(() {
                 final removed = _zones.removeAt(i);
                 removed.name.dispose();
@@ -381,14 +382,14 @@ class _ShopSettingsScreenState extends ConsumerState<ShopSettingsScreen> {
         key: const Key('zoneAdd'),
         onPressed: () => setState(_addZone),
         icon: const Icon(Icons.add_rounded, size: 18),
-        label: const Text('Ajouter une zone'),
+        label: Text(tr('Ajouter une zone')),
       ),
     ),
   ];
 
   Widget _paymentSection() => _Section(
-    title: 'Paiement',
-    subtitle: 'Ce que le client peut choisir en commandant',
+    title: tr('Paiement'),
+    subtitle: tr('Ce que le client peut choisir en commandant'),
     children: [
       Wrap(
         spacing: 6,
@@ -417,8 +418,12 @@ class _ShopSettingsScreenState extends ConsumerState<ShopSettingsScreen> {
             if (mounted) setState(() => _accounts = b.payAccounts.keys.toSet());
           },
           child: Text(
-            'Ajoutez vos numéros ${_payChoices().where((m) => m != PayMethod.cash && _pay.contains(m.api) && !_accounts.contains(m)).map((m) => m.label).join(', ')} '
-            'pour que le client puisse payer d’avance →',
+            tr('Ajoutez vos numéros {0} pour que le client puisse payer d’avance →', [
+              _payChoices()
+                  .where((m) => m != PayMethod.cash && _pay.contains(m.api) && !_accounts.contains(m))
+                  .map((m) => m.label)
+                  .join(', '),
+            ]),
             style: TextStyle(color: AppColors.green, fontWeight: FontWeight.w700, fontSize: 13),
           ),
         ),
@@ -441,8 +446,8 @@ class _ShopSettingsScreenState extends ConsumerState<ShopSettingsScreen> {
   }
 
   Widget _hoursSection() => _Section(
-    title: 'Horaires',
-    subtitle: 'Les clients voient « Ouvert maintenant » ou « Fermé »',
+    title: tr('Horaires'),
+    subtitle: tr('Les clients voient « Ouvert maintenant » ou « Fermé »'),
     children: [
       SwitchListTile(
         key: const Key('shopHours'),
@@ -453,7 +458,7 @@ class _ShopSettingsScreenState extends ConsumerState<ShopSettingsScreen> {
               ? {for (final d in ShopSettings.days) d: d == 'sun' ? null : (open: '08:00', close: '20:00')}
               : null,
         ),
-        title: const Text('Afficher mes horaires', style: TextStyle(fontWeight: FontWeight.w700)),
+        title: Text(tr('Afficher mes horaires'), style: TextStyle(fontWeight: FontWeight.w700)),
       ),
       if (_hours != null)
         for (final (i, d) in ShopSettings.days.indexed)
@@ -471,7 +476,7 @@ class _ShopSettingsScreenState extends ConsumerState<ShopSettingsScreen> {
               ),
               const SizedBox(width: 6),
               if (_hours![d] == null)
-                Text('Fermé', style: TextStyle(color: AppColors.muted))
+                Text(tr('Fermé'), style: TextStyle(color: AppColors.muted))
               else ...[
                 TextButton(onPressed: () => _pickTime(d, true), child: Text(_hours![d]!.open)),
                 const Text('–'),
@@ -483,15 +488,15 @@ class _ShopSettingsScreenState extends ConsumerState<ShopSettingsScreen> {
   );
 
   Widget _infosSection() => _Section(
-    title: 'Infos pour les clients',
+    title: tr('Infos pour les clients'),
     children: [
       TextField(
         key: const Key('shopAnnouncement'),
         controller: _announcement,
         maxLength: 160,
-        decoration: const InputDecoration(
-          labelText: 'Annonce en haut de la boutique',
-          hintText: 'Ex. -10 % sur tout ce week-end',
+        decoration: InputDecoration(
+          labelText: tr('Annonce en haut de la boutique'),
+          hintText: tr('Ex. -10 % sur tout ce week-end'),
         ),
       ),
       TextField(
@@ -500,15 +505,15 @@ class _ShopSettingsScreenState extends ConsumerState<ShopSettingsScreen> {
         minLines: 2,
         maxLines: 6,
         maxLength: 3000,
-        decoration: const InputDecoration(
-          labelText: 'Conditions (retours, échanges)',
-          hintText: 'Ex. Échange possible sous 7 jours avec le ticket.',
+        decoration: InputDecoration(
+          labelText: tr('Conditions (retours, échanges)'),
+          hintText: tr('Ex. Échange possible sous 7 jours avec le ticket.'),
         ),
       ),
-      for (final (k, label, hint) in const [
-        ('instagram', 'Instagram', 'awa.beaute'),
-        ('facebook', 'Facebook', 'Lien ou nom de la page'),
-        ('tiktok', 'TikTok', 'awa.beaute'),
+      for (final (k, label, hint) in [
+        ('instagram', tr('Instagram'), 'awa.beaute'),
+        ('facebook', tr('Facebook'), tr('Lien ou nom de la page')),
+        ('tiktok', tr('TikTok'), 'awa.beaute'),
       ])
         Padding(
           padding: const EdgeInsets.only(top: 8),
@@ -527,7 +532,7 @@ class _ShopSettingsScreenState extends ConsumerState<ShopSettingsScreen> {
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Adresse de la boutique'),
+        title: Text(tr('Adresse de la boutique')),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -540,14 +545,14 @@ class _ShopSettingsScreenState extends ConsumerState<ShopSettingsScreen> {
             ),
             const SizedBox(height: 10),
             Text(
-              'Attention : les liens déjà partagés (et vos QR codes imprimés) ne marcheront plus.',
+              tr('Attention : les liens déjà partagés (et vos QR codes imprimés) ne marcheront plus.'),
               style: TextStyle(color: AppColors.danger, fontSize: 12.5),
             ),
           ],
         ),
         actions: dialogActions([
           CancelButton(onPressed: () => Navigator.pop(ctx, false)),
-          ConfirmButton(label: 'Changer', onPressed: () => Navigator.pop(ctx, true)),
+          ConfirmButton(label: tr('Changer'), onPressed: () => Navigator.pop(ctx, true)),
         ]),
       ),
     );
@@ -557,7 +562,7 @@ class _ShopSettingsScreenState extends ConsumerState<ShopSettingsScreen> {
       refreshShop(ref);
       if (mounted) {
         setState(() => _slug = slug);
-        showInfo(context, 'Nouvelle adresse : …/s/$slug');
+        showInfo(context, tr('Nouvelle adresse : …/s/{0}', [slug]));
       }
     } catch (e) {
       if (mounted) showError(context, e);
@@ -570,7 +575,7 @@ class _ShopSettingsScreenState extends ConsumerState<ShopSettingsScreen> {
     return AuroraScaffold(
       appBar: AppBar(
         title: Text(
-          widget.opening ? 'Ouvrir ma boutique' : 'Réglages de la boutique',
+          widget.opening ? tr('Ouvrir ma boutique') : tr('Réglages de la boutique'),
           style: const TextStyle(fontWeight: FontWeight.w800),
         ),
       ),
@@ -585,16 +590,16 @@ class _ShopSettingsScreenState extends ConsumerState<ShopSettingsScreen> {
                       _vitrine(),
                       const SizedBox(height: 12),
                       _Section(
-                        title: 'Boutique',
+                        title: tr('Boutique'),
                         children: [
                           SwitchListTile(
                             key: const Key('shopEnabled'),
                             contentPadding: EdgeInsets.zero,
                             value: _enabled,
                             onChanged: (v) => setState(() => _enabled = v),
-                            title: const Text('Boutique ouverte', style: TextStyle(fontWeight: FontWeight.w700)),
-                            subtitle: const Text(
-                              'Fermée, la page n’est plus visible et personne ne peut commander',
+                            title: Text(tr('Boutique ouverte'), style: TextStyle(fontWeight: FontWeight.w700)),
+                            subtitle: Text(
+                              tr('Fermée, la page n’est plus visible et personne ne peut commander'),
                               style: TextStyle(fontSize: 12),
                             ),
                           ),
@@ -604,8 +609,8 @@ class _ShopSettingsScreenState extends ConsumerState<ShopSettingsScreen> {
                               contentPadding: EdgeInsets.zero,
                               value: _publishAll,
                               onChanged: (v) => setState(() => _publishAll = v ?? false),
-                              title: const Text('Mettre tous mes produits en ligne'),
-                              subtitle: const Text('Vous pourrez en retirer ensuite', style: TextStyle(fontSize: 12)),
+                              title: Text(tr('Mettre tous mes produits en ligne')),
+                              subtitle: Text(tr('Vous pourrez en retirer ensuite'), style: TextStyle(fontSize: 12)),
                             ),
                           const SizedBox(height: 6),
                           TextField(
@@ -613,7 +618,7 @@ class _ShopSettingsScreenState extends ConsumerState<ShopSettingsScreen> {
                             controller: _title,
                             textCapitalization: TextCapitalization.words,
                             onChanged: (_) => setState(() {}),
-                            decoration: const InputDecoration(labelText: 'Nom affiché'),
+                            decoration: InputDecoration(labelText: tr('Nom affiché')),
                           ),
                           const SizedBox(height: 12),
                           TextField(
@@ -621,7 +626,7 @@ class _ShopSettingsScreenState extends ConsumerState<ShopSettingsScreen> {
                             controller: _whatsapp,
                             keyboardType: TextInputType.phone,
                             decoration: InputDecoration(
-                              labelText: 'Numéro WhatsApp des clients',
+                              labelText: tr('Numéro WhatsApp des clients'),
                               prefixText: '+${ref.watch(countryProvider).dial} ',
                               errorText: _phoneError,
                             ),
@@ -631,18 +636,18 @@ class _ShopSettingsScreenState extends ConsumerState<ShopSettingsScreen> {
                             key: const Key('shopAddress'),
                             contentPadding: EdgeInsets.zero,
                             leading: const Icon(Icons.link_rounded),
-                            title: const Text('Adresse de la boutique', style: TextStyle(fontWeight: FontWeight.w700)),
+                            title: Text(tr('Adresse de la boutique'), style: TextStyle(fontWeight: FontWeight.w700)),
                             subtitle: Text('…/s/$_slug', style: TextStyle(color: AppColors.muted)),
-                            trailing: TextButton(onPressed: _editAddress, child: const Text('Modifier')),
+                            trailing: TextButton(onPressed: _editAddress, child: Text(tr('Modifier'))),
                           ),
                           SwitchListTile(
                             key: const Key('shopPaused'),
                             contentPadding: EdgeInsets.zero,
                             value: _paused,
                             onChanged: (v) => setState(() => _paused = v),
-                            title: const Text('Pause (congés, rupture)', style: TextStyle(fontWeight: FontWeight.w700)),
-                            subtitle: const Text(
-                              'La page reste visible, mais personne ne peut commander',
+                            title: Text(tr('Pause (congés, rupture)'), style: TextStyle(fontWeight: FontWeight.w700)),
+                            subtitle: Text(
+                              tr('La page reste visible, mais personne ne peut commander'),
                               style: TextStyle(fontSize: 12),
                             ),
                           ),
@@ -651,9 +656,9 @@ class _ShopSettingsScreenState extends ConsumerState<ShopSettingsScreen> {
                               key: const Key('shopPauseMsg'),
                               controller: _pauseMsg,
                               maxLength: 200,
-                              decoration: const InputDecoration(
-                                labelText: 'Message aux clients',
-                                hintText: 'Ex. En congés, de retour le 15 janvier',
+                              decoration: InputDecoration(
+                                labelText: tr('Message aux clients'),
+                                hintText: tr('Ex. En congés, de retour le 15 janvier'),
                               ),
                             ),
                           SwitchListTile(
@@ -661,12 +666,12 @@ class _ShopSettingsScreenState extends ConsumerState<ShopSettingsScreen> {
                             contentPadding: EdgeInsets.zero,
                             value: _hideOut,
                             onChanged: (v) => setState(() => _hideOut = v),
-                            title: const Text(
-                              'Masquer les produits épuisés',
+                            title: Text(
+                              tr('Masquer les produits épuisés'),
                               style: TextStyle(fontWeight: FontWeight.w700),
                             ),
-                            subtitle: const Text(
-                              'Sinon ils restent visibles avec « Rupture de stock »',
+                            subtitle: Text(
+                              tr('Sinon ils restent visibles avec « Rupture de stock »'),
                               style: TextStyle(fontSize: 12),
                             ),
                           ),
@@ -674,21 +679,21 @@ class _ShopSettingsScreenState extends ConsumerState<ShopSettingsScreen> {
                       ),
                       const SizedBox(height: 12),
                       _Section(
-                        title: 'Livraison et retrait',
+                        title: tr('Livraison et retrait'),
                         children: [
                           SwitchListTile(
                             key: const Key('shopPickup'),
                             contentPadding: EdgeInsets.zero,
                             value: _pickup,
                             onChanged: (v) => setState(() => _pickup = v),
-                            title: const Text('Retrait en boutique', style: TextStyle(fontWeight: FontWeight.w700)),
+                            title: Text(tr('Retrait en boutique'), style: TextStyle(fontWeight: FontWeight.w700)),
                           ),
                           SwitchListTile(
                             key: const Key('shopDelivery'),
                             contentPadding: EdgeInsets.zero,
                             value: _delivery,
                             onChanged: (v) => setState(() => _delivery = v),
-                            title: const Text('Livraison', style: TextStyle(fontWeight: FontWeight.w700)),
+                            title: Text(tr('Livraison'), style: TextStyle(fontWeight: FontWeight.w700)),
                           ),
                           if (_delivery) ...[
                             const SizedBox(height: 6),
@@ -697,13 +702,13 @@ class _ShopSettingsScreenState extends ConsumerState<ShopSettingsScreen> {
                               children: [
                                 Pill(
                                   key: const Key('shopOnePrice'),
-                                  label: 'Un seul prix',
+                                  label: tr('Un seul prix'),
                                   selected: !_zoned,
                                   onTap: () => setState(() => _zoned = false),
                                 ),
                                 Pill(
                                   key: const Key('shopByZone'),
-                                  label: 'Prix par zone',
+                                  label: tr('Prix par zone'),
                                   selected: _zoned,
                                   onTap: () => setState(() {
                                     _zoned = true;
@@ -724,10 +729,10 @@ class _ShopSettingsScreenState extends ConsumerState<ShopSettingsScreen> {
                                       controller: _fee,
                                       keyboardType: TextInputType.number,
                                       inputFormatters: digits,
-                                      decoration: const InputDecoration(
-                                        labelText: 'Frais de livraison',
+                                      decoration: InputDecoration(
+                                        labelText: tr('Frais de livraison'),
                                         suffixText: 'F',
-                                        helperText: 'Vide : offerte',
+                                        helperText: tr('Vide : offerte'),
                                       ),
                                     ),
                                   ),
@@ -736,7 +741,7 @@ class _ShopSettingsScreenState extends ConsumerState<ShopSettingsScreen> {
                                     child: TextField(
                                       key: const Key('shopZone'),
                                       controller: _zone,
-                                      decoration: const InputDecoration(labelText: 'Zone', hintText: 'Ex. Dakar'),
+                                      decoration: InputDecoration(labelText: tr('Zone'), hintText: tr('Ex. Dakar')),
                                     ),
                                   ),
                                 ],
@@ -750,10 +755,10 @@ class _ShopSettingsScreenState extends ConsumerState<ShopSettingsScreen> {
                                     controller: _freeFrom,
                                     keyboardType: TextInputType.number,
                                     inputFormatters: digits,
-                                    decoration: const InputDecoration(
-                                      labelText: 'Livraison offerte dès',
+                                    decoration: InputDecoration(
+                                      labelText: tr('Livraison offerte dès'),
                                       suffixText: 'F',
-                                      helperText: 'Facultatif',
+                                      helperText: tr('Facultatif'),
                                     ),
                                   ),
                                 ),
@@ -762,9 +767,9 @@ class _ShopSettingsScreenState extends ConsumerState<ShopSettingsScreen> {
                                   child: TextField(
                                     key: const Key('shopDelay'),
                                     controller: _delay,
-                                    decoration: const InputDecoration(
-                                      labelText: 'Délai',
-                                      hintText: 'Ex. Livré en 24 h',
+                                    decoration: InputDecoration(
+                                      labelText: tr('Délai'),
+                                      hintText: tr('Ex. Livré en 24 h'),
                                     ),
                                   ),
                                 ),
@@ -777,8 +782,8 @@ class _ShopSettingsScreenState extends ConsumerState<ShopSettingsScreen> {
                             controller: _min,
                             keyboardType: TextInputType.number,
                             inputFormatters: digits,
-                            decoration: const InputDecoration(
-                              labelText: 'Commande minimum (facultatif)',
+                            decoration: InputDecoration(
+                              labelText: tr('Commande minimum (facultatif)'),
                               suffixText: 'F',
                             ),
                           ),
@@ -799,7 +804,7 @@ class _ShopSettingsScreenState extends ConsumerState<ShopSettingsScreen> {
                     radius: 28,
                     padding: const EdgeInsets.all(14),
                     child: BusyButton(
-                      label: widget.opening ? 'Mettre ma boutique en ligne' : 'Enregistrer',
+                      label: widget.opening ? tr('Mettre ma boutique en ligne') : tr('Enregistrer'),
                       busy: _busy,
                       onPressed: _save,
                     ),
@@ -871,7 +876,7 @@ class _ShopProductsScreenState extends ConsumerState<ShopProductsScreen> {
     final canWrite = ref.watch(canProvider('catalog:write'));
     return AuroraScaffold(
       appBar: AppBar(
-        title: const Text('Produits en ligne', style: TextStyle(fontWeight: FontWeight.w800)),
+        title: Text(tr('Produits en ligne'), style: TextStyle(fontWeight: FontWeight.w800)),
       ),
       body: AsyncView<List<Product>>(
         value: products,
@@ -884,16 +889,14 @@ class _ShopProductsScreenState extends ConsumerState<ShopProductsScreen> {
             padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
             children: [
               Text(
-                '$count produit${count > 1 ? 's' : ''} sur ${all.length} visible${count > 1 ? 's' : ''} dans la boutique',
+                (count > 1
+                    ? tr('{0} produits sur {1} visibles dans la boutique', [count, all.length])
+                    : tr('{0} produit sur {1} visible dans la boutique', [count, all.length])),
                 style: TextStyle(color: AppColors.muted),
               ),
               const SizedBox(height: 10),
               TextField(
-                decoration: const InputDecoration(
-                  hintText: 'Rechercher',
-                  prefixIcon: Icon(Icons.search),
-                  isDense: true,
-                ),
+                decoration: InputDecoration(hintText: tr('Rechercher'), prefixIcon: Icon(Icons.search), isDense: true),
                 onChanged: (v) => setState(() => _q = v.trim().toLowerCase()),
               ),
               if (canWrite) ...[
@@ -903,14 +906,14 @@ class _ShopProductsScreenState extends ConsumerState<ShopProductsScreen> {
                     Expanded(
                       child: OutlinedButton(
                         onPressed: () => _set(null, true, all: all),
-                        child: const Text('Tout publier'),
+                        child: Text(tr('Tout publier')),
                       ),
                     ),
                     const SizedBox(width: 8),
                     Expanded(
                       child: OutlinedButton(
                         onPressed: () => _set(null, false, all: all),
-                        child: const Text('Tout retirer'),
+                        child: Text(tr('Tout retirer')),
                       ),
                     ),
                   ],

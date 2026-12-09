@@ -8,6 +8,9 @@ def enum_bodies(src):
         depth, k = 1, m.end()
         while depth:
             ch = src[k]
+            if src.startswith('//', k):
+                k = src.index('\n', k)
+                continue
             if ch in '\'"':
                 q = ch; k += 1
                 while src[k] != q:

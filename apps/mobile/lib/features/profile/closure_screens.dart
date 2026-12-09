@@ -9,6 +9,7 @@ import '../../core/theme.dart';
 import '../../core/widgets.dart';
 import '../auth/auth_controller.dart';
 import '../auth/pin_screen.dart' show confirmSensitive;
+import '../../core/i18n.dart';
 
 /// Mot à taper pour supprimer son compte (identique au serveur).
 const accountConfirmWord = 'SUPPRIMER';
@@ -140,13 +141,13 @@ class _DeleteBusinessScreenState extends ConsumerState<DeleteBusinessScreen> {
   }
 
   Future<void> _delete(BusinessLink b) async {
-    if (!await confirmSensitive(context, ref, action: 'Supprimer ${b.name}')) return;
+    if (!await confirmSensitive(context, ref, action: tr('Supprimer {0}', [b.name]))) return;
     setState(() => _busy = true);
     try {
       await ref.read(authProvider.notifier).deleteCurrentBusiness(_name.text);
       ref.invalidate(deletedBusinessesProvider);
       if (!mounted) return;
-      showInfo(context, '${b.name} est supprimée. Vous avez 30 jours pour la restaurer.');
+      showInfo(context, tr('{0} est supprimée. Vous avez 30 jours pour la restaurer.', [b.name]));
       final auth = ref.read(authProvider).value;
       context.go(auth?.businessId == null ? '/business' : '/');
     } catch (e) {
@@ -163,29 +164,29 @@ class _DeleteBusinessScreenState extends ConsumerState<DeleteBusinessScreen> {
     if (b.role != 'owner') {
       return AuroraScaffold(
         appBar: AppBar(),
-        body: const Center(child: Text('Seul le propriétaire peut supprimer la boutique.')),
+        body: Center(child: Text(tr('Seul le propriétaire peut supprimer la boutique.'))),
       );
     }
     final pro = ref.watch(subscriptionProvider).value;
     final ok = sameBusinessName(_name.text, b.name);
     return _ClosureScaffold(
-      title: 'Supprimer la boutique',
-      intro: 'Vous allez supprimer « ${b.name} »',
+      title: tr('Supprimer la boutique'),
+      intro: tr('Vous allez supprimer « {0} »', [b.name]),
       points: [
-        (Icons.group_off_rounded, 'Elle disparaît tout de suite pour vous et toute votre équipe.'),
-        (Icons.storefront_rounded, 'Votre boutique en ligne et la réservation en ligne ferment.'),
+        (Icons.group_off_rounded, tr('Elle disparaît tout de suite pour vous et toute votre équipe.')),
+        (Icons.storefront_rounded, tr('Votre boutique en ligne et la réservation en ligne ferment.')),
         (
           Icons.inventory_2_rounded,
-          'Ventes, produits, stock, clients, crédits, factures et photos sont effacés pour de bon après 30 jours.',
+          tr('Ventes, produits, stock, clients, crédits, factures et photos sont effacés pour de bon après 30 jours.'),
         ),
-        (Icons.restore_rounded, 'Pendant 30 jours, vous pouvez la restaurer avec toutes ses données.'),
+        (Icons.restore_rounded, tr('Pendant 30 jours, vous pouvez la restaurer avec toutes ses données.')),
         if (pro?.state == ProState.active)
-          (Icons.workspace_premium_rounded, 'Votre abonnement Pro en cours n’est pas remboursé.'),
+          (Icons.workspace_premium_rounded, tr('Votre abonnement Pro en cours n’est pas remboursé.')),
       ],
       field: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text('Pour confirmer, tapez le nom de la boutique :', style: TextStyle(color: AppColors.muted)),
+          Text(tr('Pour confirmer, tapez le nom de la boutique :'), style: TextStyle(color: AppColors.muted)),
           const SizedBox(height: 4),
           Text(b.name, style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 17)),
           const SizedBox(height: 10),
@@ -193,14 +194,14 @@ class _DeleteBusinessScreenState extends ConsumerState<DeleteBusinessScreen> {
             key: const Key('confirm_business_name'),
             controller: _name,
             autocorrect: false,
-            decoration: InputDecoration(labelText: 'Nom de la boutique', hintText: b.name),
+            decoration: InputDecoration(labelText: tr('Nom de la boutique'), hintText: b.name),
             onChanged: (_) => setState(() {}),
           ),
         ],
       ),
       button: _dangerButton(
         key: const Key('delete_business'),
-        label: 'Supprimer la boutique',
+        label: tr('Supprimer la boutique'),
         busy: _busy,
         onPressed: ok ? () => _delete(b) : null,
       ),
@@ -227,7 +228,7 @@ class _DeleteAccountScreenState extends ConsumerState<DeleteAccountScreen> {
   }
 
   Future<void> _delete() async {
-    if (!await confirmSensitive(context, ref, action: 'Supprimer mon compte')) return;
+    if (!await confirmSensitive(context, ref, action: tr('Supprimer mon compte'))) return;
     setState(() => _busy = true);
     try {
       await ref.read(authProvider.notifier).deleteAccount(_word.text);
@@ -246,27 +247,30 @@ class _DeleteAccountScreenState extends ConsumerState<DeleteAccountScreen> {
     final owned = me?.businesses.where((b) => b.role == 'owner').map((b) => b.name).toList() ?? const <String>[];
     final ok = _word.text.trim().toUpperCase() == accountConfirmWord;
     return _ClosureScaffold(
-      title: 'Supprimer mon compte',
-      intro: 'Vous allez supprimer votre compte XIM',
+      title: tr('Supprimer mon compte'),
+      intro: tr('Vous allez supprimer votre compte XIM'),
       points: [
         if (owned.isNotEmpty)
           (
             Icons.storefront_rounded,
             owned.length == 1
-                ? 'Votre boutique « ${owned.single} » est supprimée avec lui.'
+                ? tr('Votre boutique « {0} » est supprimée avec lui.', [owned.single])
                 : 'Vos ${owned.length} boutiques sont supprimées avec lui : ${owned.join(', ')}.',
           ),
-        (Icons.group_remove_rounded, 'Vous quittez les équipes dont vous faites partie.'),
-        (Icons.logout_rounded, 'Vous êtes déconnecté de tous vos téléphones.'),
-        (Icons.restore_rounded, 'Changé d’avis ? Reconnectez-vous avec votre numéro dans les 30 jours : tout revient.'),
-        (Icons.delete_forever_rounded, 'Après 30 jours, votre compte et vos boutiques sont effacés pour de bon.'),
+        (Icons.group_remove_rounded, tr('Vous quittez les équipes dont vous faites partie.')),
+        (Icons.logout_rounded, tr('Vous êtes déconnecté de tous vos téléphones.')),
+        (
+          Icons.restore_rounded,
+          tr('Changé d’avis ? Reconnectez-vous avec votre numéro dans les 30 jours : tout revient.'),
+        ),
+        (Icons.delete_forever_rounded, tr('Après 30 jours, votre compte et vos boutiques sont effacés pour de bon.')),
       ],
       field: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text.rich(
             TextSpan(
-              text: 'Pour confirmer, tapez ',
+              text: tr('Pour confirmer, tapez '),
               style: TextStyle(color: AppColors.muted),
               children: const [
                 TextSpan(
@@ -289,7 +293,7 @@ class _DeleteAccountScreenState extends ConsumerState<DeleteAccountScreen> {
       ),
       button: _dangerButton(
         key: const Key('delete_account'),
-        label: 'Supprimer mon compte',
+        label: tr('Supprimer mon compte'),
         busy: _busy,
         onPressed: ok ? _delete : null,
       ),
@@ -315,7 +319,7 @@ class _DeletedBusinessesListState extends ConsumerState<DeletedBusinessesList> {
       await ref.read(authProvider.notifier).restoreBusiness(b.id);
       ref.invalidate(deletedBusinessesProvider);
       if (!mounted) return;
-      showInfo(context, '${b.name} est restaurée');
+      showInfo(context, tr('{0} est restaurée', [b.name]));
       context.go('/');
     } catch (e) {
       if (mounted) showError(context, e);
@@ -333,9 +337,9 @@ class _DeletedBusinessesListState extends ConsumerState<DeletedBusinessesList> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          const Text('Boutiques supprimées', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
+          Text(tr('Boutiques supprimées'), style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
           const SizedBox(height: 2),
-          Text('Restaurables avec toutes leurs données.', style: TextStyle(color: AppColors.muted, fontSize: 12.5)),
+          Text(tr('Restaurables avec toutes leurs données.'), style: TextStyle(color: AppColors.muted, fontSize: 12.5)),
           const SizedBox(height: 8),
           for (final b in list)
             Padding(
@@ -354,7 +358,7 @@ class _DeletedBusinessesListState extends ConsumerState<DeletedBusinessesList> {
                         children: [
                           Text(b.name, style: const TextStyle(fontWeight: FontWeight.w800)),
                           Text(
-                            b.daysLeft <= 1 ? 'Effacée demain' : 'Effacée dans ${b.daysLeft} jours',
+                            b.daysLeft <= 1 ? tr('Effacée demain') : tr('Effacée dans {0} jours', [b.daysLeft]),
                             style: TextStyle(color: AppColors.danger, fontSize: 12.5, fontWeight: FontWeight.w600),
                           ),
                         ],
@@ -366,7 +370,7 @@ class _DeletedBusinessesListState extends ConsumerState<DeletedBusinessesList> {
                       icon: _busy == b.id
                           ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))
                           : const Icon(Icons.restore_rounded),
-                      label: const Text('Restaurer', style: TextStyle(fontWeight: FontWeight.w800)),
+                      label: Text(tr('Restaurer'), style: TextStyle(fontWeight: FontWeight.w800)),
                     ),
                   ],
                 ),

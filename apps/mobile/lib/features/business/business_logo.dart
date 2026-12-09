@@ -9,6 +9,7 @@ import '../../core/providers.dart';
 import '../../core/theme.dart';
 import '../../core/widgets.dart';
 import '../catalog/product_photo.dart';
+import '../../core/i18n.dart';
 
 /// Logo de l'entreprise : l'image si elle existe, sinon les initiales sur fond vert.
 class BusinessLogo extends ConsumerWidget {
@@ -38,7 +39,7 @@ class BusinessLogo extends ConsumerWidget {
         width: size,
         height: size,
         fit: BoxFit.contain,
-        semanticLabel: 'Logo de ${business.name}',
+        semanticLabel: tr('Logo de {0}', [business.name]),
         errorBuilder: (_, _, _) => placeholder,
       ),
     );
@@ -57,32 +58,32 @@ Future<void> changeBusinessLogo(BuildContext context, WidgetRef ref, CurrentBusi
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          const Padding(
+          Padding(
             padding: EdgeInsets.fromLTRB(20, 0, 20, 4),
-            child: Text('Logo de l’entreprise', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+            child: Text(tr('Logo de l’entreprise'), style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
           ),
           Padding(
             padding: EdgeInsets.fromLTRB(20, 0, 20, 8),
             child: Text(
-              'Il apparaît en haut de vos factures et devis. Une image carrée sur fond blanc rend le mieux.',
+              tr('Il apparaît en haut de vos factures et devis. Une image carrée sur fond blanc rend le mieux.'),
               textAlign: TextAlign.center,
               style: TextStyle(color: AppColors.muted),
             ),
           ),
           ListTile(
             leading: Icon(Icons.photo_library_rounded, color: AppColors.green),
-            title: const Text('Choisir dans la galerie'),
+            title: Text(tr('Choisir dans la galerie')),
             onTap: () => Navigator.pop(ctx, _LogoAction.gallery),
           ),
           ListTile(
             leading: Icon(Icons.photo_camera_rounded, color: AppColors.green),
-            title: const Text('Prendre une photo'),
+            title: Text(tr('Prendre une photo')),
             onTap: () => Navigator.pop(ctx, _LogoAction.camera),
           ),
           if (business.logoFileId != null)
             ListTile(
               leading: Icon(Icons.delete_rounded, color: AppColors.danger),
-              title: Text('Retirer le logo', style: TextStyle(color: AppColors.danger)),
+              title: Text(tr('Retirer le logo'), style: TextStyle(color: AppColors.danger)),
               onTap: () => Navigator.pop(ctx, _LogoAction.remove),
             ),
           const SizedBox(height: 8),
@@ -103,7 +104,7 @@ Future<void> changeBusinessLogo(BuildContext context, WidgetRef ref, CurrentBusi
       await repo.uploadBusinessLogo(photo.bytes, filename: photo.filename);
     }
     ref.invalidate(currentBusinessProvider);
-    if (context.mounted) showInfo(context, action == _LogoAction.remove ? 'Logo retiré' : 'Logo enregistré');
+    if (context.mounted) showInfo(context, action == _LogoAction.remove ? tr('Logo retiré') : tr('Logo enregistré'));
   } catch (e) {
     if (context.mounted) showError(context, e);
   }
@@ -132,8 +133,8 @@ class AddLogoHint extends ConsumerWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text('Ajoutez votre logo', style: TextStyle(fontWeight: FontWeight.w800)),
-                  Text(message, style: TextStyle(fontSize: 12.5, color: AppColors.muted)),
+                  Text(tr('Ajoutez votre logo'), style: TextStyle(fontWeight: FontWeight.w800)),
+                  Text(tr(message), style: TextStyle(fontSize: 12.5, color: AppColors.muted)),
                 ],
               ),
             ),

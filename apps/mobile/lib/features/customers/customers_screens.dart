@@ -1235,7 +1235,7 @@ class _RepaySheetState extends ConsumerState<_RepaySheet> {
         Text(tr('Remboursement'), style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
         Text(tr('Dette actuelle : {0}', [money(widget.balance)]), style: TextStyle(color: AppColors.muted)),
         const SizedBox(height: 8),
-        const SellingAtBanner(prefix: 'Encaissé à '),
+        SellingAtBanner(prefix: tr('Encaissé à ')),
         const SizedBox(height: 6),
         TextField(
           key: const Key('repayAmount'),
@@ -1338,7 +1338,7 @@ class LoyaltyCardTile extends ConsumerWidget {
                             ? plural(
                                 card.rewardsAvailable,
                                 '{0} récompense disponible · {1} chacune',
-                                '{0} récompenses disponibles · {1} chacune',
+                                tr('{0} récompenses disponibles · {1} chacune'),
                                 [moneyShort(settings.rewardValue)],
                               )
                             : tr('Encore {0} points pour {1} de réduction', [

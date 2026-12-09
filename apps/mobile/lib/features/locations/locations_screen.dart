@@ -27,7 +27,7 @@ class LocationChip extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final s = ref.watch(locationsProvider).value;
     if (s == null || (!s.several && !s.locked)) return const SizedBox.shrink();
-    final label = s.locked ? s.nameOf(s.writeTo) : (s.current?.name ?? 'Tous les points de vente');
+    final label = s.locked ? s.nameOf(s.writeTo) : (s.current?.name ?? tr('Tous les points de vente'));
     return Align(
       alignment: Alignment.centerLeft,
       child: TapTarget(
@@ -88,18 +88,18 @@ Future<void> pickLocation(BuildContext context, WidgetRef ref) async {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            const Text('Point de vente', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 18)),
+            Text(tr('Point de vente'), style: TextStyle(fontWeight: FontWeight.w800, fontSize: 18)),
             const SizedBox(height: 4),
             Text(
-              'Les chiffres, le stock et la caisse suivent le point de vente choisi.',
+              tr('Les chiffres, le stock et la caisse suivent le point de vente choisi.'),
               style: TextStyle(color: AppColors.muted, fontSize: 13),
             ),
             const SizedBox(height: 12),
             _PickTile(
               key: const Key('pick_location_all'),
               icon: Icons.hub_rounded,
-              title: 'Tous les points de vente',
-              subtitle: 'Chiffres et stock additionnés',
+              title: tr('Tous les points de vente'),
+              subtitle: tr('Chiffres et stock additionnés'),
               selected: s.currentId == null,
               onTap: () => Navigator.pop(ctx, ''),
             ),
@@ -108,7 +108,10 @@ Future<void> pickLocation(BuildContext context, WidgetRef ref) async {
                 key: Key('pick_location_${l.id}'),
                 icon: Icons.place_rounded,
                 title: l.name,
-                subtitle: [if (l.isDefault) 'Principal', 'Aujourd’hui ${moneyShort(l.todayRevenue)}'].join(' · '),
+                subtitle: [
+                  if (l.isDefault) tr('Principal'),
+                  tr('Aujourd’hui {0}', [moneyShort(l.todayRevenue)]),
+                ].join(' · '),
                 selected: s.currentId == l.id,
                 onTap: () => Navigator.pop(ctx, l.id),
               ),
@@ -117,7 +120,7 @@ Future<void> pickLocation(BuildContext context, WidgetRef ref) async {
               TextButton.icon(
                 onPressed: () => Navigator.pop(ctx, '#manage'),
                 icon: const Icon(Icons.settings_rounded),
-                label: const Text('Gérer les points de vente'),
+                label: Text(tr('Gérer les points de vente')),
               ),
             ],
           ],
@@ -208,7 +211,7 @@ class SellingAtBanner extends ConsumerWidget {
               style: TextStyle(fontSize: 13.5, color: AppColors.muted),
             ),
           ),
-          if (!s.locked) TextButton(onPressed: () => pickLocation(context, ref), child: const Text('Changer')),
+          if (!s.locked) TextButton(onPressed: () => pickLocation(context, ref), child: Text(tr('Changer'))),
         ],
       ),
     );
@@ -231,10 +234,10 @@ class LocationsOfDay extends ConsumerWidget {
         children: [
           Row(
             children: [
-              const Expanded(
-                child: Text('Points de vente du jour', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 18)),
+              Expanded(
+                child: Text(tr('Points de vente du jour'), style: TextStyle(fontWeight: FontWeight.w800, fontSize: 18)),
               ),
-              TextButton(onPressed: () => context.push('/locations'), child: const Text('Gérer')),
+              TextButton(onPressed: () => context.push('/locations'), child: Text(tr('Gérer'))),
             ],
           ),
           const SizedBox(height: 6),
@@ -259,7 +262,9 @@ class LocationsOfDay extends ConsumerWidget {
                                 child: Text(l.name, style: const TextStyle(fontWeight: FontWeight.w800)),
                               ),
                               Text(
-                                '${l.salesCount} vente${l.salesCount > 1 ? 's' : ''} · ',
+                                (l.salesCount > 1
+                                    ? tr('{0} ventes · ', [l.salesCount])
+                                    : tr('{0} vente · ', [l.salesCount])),
                                 style: TextStyle(color: AppColors.muted, fontSize: 13),
                               ),
                               Text(moneyShort(l.revenue), style: const TextStyle(fontWeight: FontWeight.w800)),
@@ -320,7 +325,7 @@ class LocationsScreen extends ConsumerWidget {
     final canStock = ref.watch(canProvider('inventory:write'));
     return AuroraScaffold(
       appBar: AppBar(
-        title: const Text('Points de vente', style: TextStyle(fontWeight: FontWeight.w800)),
+        title: Text(tr('Points de vente'), style: TextStyle(fontWeight: FontWeight.w800)),
       ),
       floatingActionButton: canManage && state.hasValue
           ? FloatingActionButton.extended(
@@ -328,7 +333,7 @@ class LocationsScreen extends ConsumerWidget {
               heroTag: 'addLocation',
               onPressed: () => _add(context, ref, state.value!),
               icon: const Icon(Icons.add_business_rounded),
-              label: const Text('Nouveau point de vente'),
+              label: Text(tr('Nouveau point de vente')),
             )
           : null,
       body: AsyncView<LocationsState>(
@@ -340,8 +345,10 @@ class LocationsScreen extends ConsumerWidget {
             padding: const EdgeInsets.fromLTRB(16, 4, 16, 120),
             children: [
               Text(
-                'Chaque point de vente a son stock, sa caisse et ses ventes. '
-                'Le catalogue, les clients et les fournisseurs sont communs.',
+                tr(
+                  'Chaque point de vente a son stock, sa caisse et ses ventes. '
+                  'Le catalogue, les clients et les fournisseurs sont communs.',
+                ),
                 style: TextStyle(color: AppColors.muted, fontSize: 13.5),
               ),
               const SizedBox(height: 12),
@@ -372,7 +379,7 @@ class LocationsScreen extends ConsumerWidget {
                                     style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15.5),
                                   ),
                                 ),
-                                if (l.isDefault) ...[const SizedBox(width: 6), const _Tag('Principal')],
+                                if (l.isDefault) ...[const SizedBox(width: 6), _Tag(tr('Principal'))],
                               ],
                             ),
                             if ((l.address ?? '').isNotEmpty)
@@ -380,9 +387,10 @@ class LocationsScreen extends ConsumerWidget {
                             const SizedBox(height: 4),
                             Text(
                               [
-                                'Aujourd’hui ${moneyShort(l.todayRevenue)}',
-                                'Stock ${moneyShort(l.stockValue)}',
-                                if (l.members > 0) '${l.members} vendeur${l.members > 1 ? 's' : ''}',
+                                tr('Aujourd’hui {0}', [moneyShort(l.todayRevenue)]),
+                                tr('Stock {0}', [moneyShort(l.stockValue)]),
+                                if (l.members > 0)
+                                  (l.members > 1 ? tr('{0} vendeurs', [l.members]) : tr('{0} vendeur', [l.members])),
                               ].join(' · '),
                               style: const TextStyle(fontSize: 13),
                             ),
@@ -401,13 +409,13 @@ class LocationsScreen extends ConsumerWidget {
                   key: const Key('open_transfer'),
                   onPressed: () => context.push('/stock/transfer'),
                   icon: const Icon(Icons.swap_horiz_rounded),
-                  label: const Text('Transférer de la marchandise'),
+                  label: Text(tr('Transférer de la marchandise')),
                 ),
               ],
               if (!ref.watch(isProProvider) && canManage) ...[
                 const SizedBox(height: 14),
                 Text(
-                  'Plusieurs points de vente fait partie de XIM Pro.',
+                  tr('Plusieurs points de vente fait partie de XIM Pro.'),
                   style: TextStyle(color: AppColors.muted, fontSize: 12.5),
                 ),
               ],
@@ -472,13 +480,13 @@ class _LocationEditorState extends ConsumerState<_LocationEditor> {
 
   Future<void> _save() async {
     final name = _name.text.trim();
-    if (name.isEmpty) return showInfo(context, 'Donnez un nom au point de vente');
+    if (name.isEmpty) return showInfo(context, tr('Donnez un nom au point de vente'));
     String? clean(TextEditingController c) => c.text.trim().isEmpty ? null : c.text.trim();
     await _run(
       () => ref
           .read(repoProvider)
           .saveLocation(id: widget.location?.id, name: name, address: clean(_address), phone: clean(_phone)),
-      widget.location == null ? 'Point de vente ajouté' : 'Point de vente enregistré',
+      widget.location == null ? tr('Point de vente ajouté') : tr('Point de vente enregistré'),
     );
   }
 
@@ -487,14 +495,16 @@ class _LocationEditorState extends ConsumerState<_LocationEditor> {
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: Text('Fermer « ${l.name} » ?'),
-        content: const Text(
-          'Ses ventes passées restent dans les rapports. Son stock doit être vide '
-          '(transférez-le avant) et sa caisse fermée.',
+        title: Text(tr('Fermer « {0} » ?', [l.name])),
+        content: Text(
+          tr(
+            'Ses ventes passées restent dans les rapports. Son stock doit être vide '
+            '(transférez-le avant) et sa caisse fermée.',
+          ),
         ),
         actions: dialogActions([
           CancelButton(onPressed: () => Navigator.pop(ctx, false)),
-          ConfirmButton(danger: true, label: 'Fermer', onPressed: () => Navigator.pop(ctx, true)),
+          ConfirmButton(danger: true, label: tr('Fermer'), onPressed: () => Navigator.pop(ctx, true)),
         ]),
       ),
     );
@@ -502,7 +512,7 @@ class _LocationEditorState extends ConsumerState<_LocationEditor> {
     await _run(() async {
       await ref.read(repoProvider).archiveLocation(l.id);
       if (ref.read(locationIdProvider) == l.id) await ref.read(locationIdProvider.notifier).select(null);
-    }, 'Point de vente fermé');
+    }, tr('Point de vente fermé'));
   }
 
   @override
@@ -516,7 +526,7 @@ class _LocationEditorState extends ConsumerState<_LocationEditor> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Text(
-              l == null ? 'Nouveau point de vente' : l.name,
+              l == null ? tr('Nouveau point de vente') : l.name,
               style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 18),
             ),
             const SizedBox(height: 12),
@@ -525,25 +535,25 @@ class _LocationEditorState extends ConsumerState<_LocationEditor> {
               controller: _name,
               autofocus: l == null,
               textCapitalization: TextCapitalization.words,
-              decoration: const InputDecoration(labelText: 'Nom (ex. Boutique Médina)'),
+              decoration: InputDecoration(labelText: tr('Nom (ex. Boutique Médina)')),
             ),
             const SizedBox(height: 12),
             TextField(
               key: const Key('location_address'),
               controller: _address,
               textCapitalization: TextCapitalization.sentences,
-              decoration: const InputDecoration(labelText: 'Adresse (facultatif)'),
+              decoration: InputDecoration(labelText: tr('Adresse (facultatif)')),
             ),
             const SizedBox(height: 12),
             TextField(
               controller: _phone,
               keyboardType: TextInputType.phone,
-              decoration: const InputDecoration(labelText: 'Téléphone (facultatif)'),
+              decoration: InputDecoration(labelText: tr('Téléphone (facultatif)')),
             ),
             const SizedBox(height: 16),
             BusyButton(
               key: const Key('location_save'),
-              label: l == null ? 'Ajouter le point de vente' : 'Enregistrer',
+              label: l == null ? tr('Ajouter le point de vente') : tr('Enregistrer'),
               busy: _busy,
               onPressed: _save,
             ),
@@ -552,16 +562,18 @@ class _LocationEditorState extends ConsumerState<_LocationEditor> {
                 key: const Key('location_make_main'),
                 onPressed: _busy
                     ? null
-                    : () =>
-                          _run(() => ref.read(repoProvider).makeMainLocation(l.id), 'Point de vente principal changé'),
-                child: const Text('En faire le point de vente principal'),
+                    : () => _run(
+                        () => ref.read(repoProvider).makeMainLocation(l.id),
+                        tr('Point de vente principal changé'),
+                      ),
+                child: Text(tr('En faire le point de vente principal')),
               ),
               TextButton.icon(
                 key: const Key('location_archive'),
                 style: TextButton.styleFrom(foregroundColor: AppColors.danger),
                 onPressed: _busy ? null : _archive,
                 icon: const Icon(Icons.store_mall_directory_outlined),
-                label: const Text('Fermer ce point de vente'),
+                label: Text(tr('Fermer ce point de vente')),
               ),
             ],
           ],
@@ -630,9 +642,9 @@ class _TransferScreenState extends ConsumerState<TransferScreen> {
   }
 
   Future<void> _send() async {
-    if (_from == null || _to == null) return showInfo(context, 'Choisissez le départ et l’arrivée');
-    if (_from == _to) return showInfo(context, 'Choisissez deux points de vente différents');
-    if (_lines.isEmpty) return showInfo(context, 'Ajoutez au moins un produit');
+    if (_from == null || _to == null) return showInfo(context, tr('Choisissez le départ et l’arrivée'));
+    if (_from == _to) return showInfo(context, tr('Choisissez deux points de vente différents'));
+    if (_lines.isEmpty) return showInfo(context, tr('Ajoutez au moins un produit'));
     setState(() => _busy = true);
     try {
       final t = await ref
@@ -646,7 +658,7 @@ class _TransferScreenState extends ConsumerState<TransferScreen> {
       refreshLocations(ref);
       ref.invalidate(transfersProvider);
       if (!mounted) return;
-      showInfo(context, '${t.number} : marchandise envoyée à ${t.toName}');
+      showInfo(context, tr('{0} : marchandise envoyée à {1}', [t.number, t.toName]));
       context.pop();
     } catch (e) {
       if (mounted) {
@@ -661,14 +673,14 @@ class _TransferScreenState extends ConsumerState<TransferScreen> {
     final state = ref.watch(locationsProvider);
     return AuroraScaffold(
       appBar: AppBar(
-        title: const Text('Transfert de stock', style: TextStyle(fontWeight: FontWeight.w800)),
+        title: Text(tr('Transfert de stock'), style: TextStyle(fontWeight: FontWeight.w800)),
       ),
       bottomNavigationBar: SafeArea(
         child: Padding(
           padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
           child: BusyButton(
             key: const Key('transfer_send'),
-            label: 'Envoyer la marchandise',
+            label: tr('Envoyer la marchandise'),
             icon: Icons.local_shipping_rounded,
             busy: _busy,
             onPressed: _send,
@@ -692,7 +704,7 @@ class _TransferScreenState extends ConsumerState<TransferScreen> {
               DropdownButtonFormField<String>(
                 key: const Key('transfer_from'),
                 initialValue: _from,
-                decoration: const InputDecoration(labelText: 'Départ', prefixIcon: Icon(Icons.logout_rounded)),
+                decoration: InputDecoration(labelText: tr('Départ'), prefixIcon: Icon(Icons.logout_rounded)),
                 items: [for (final l in s.list) item(l)],
                 onChanged: s.locked
                     ? null
@@ -708,12 +720,12 @@ class _TransferScreenState extends ConsumerState<TransferScreen> {
               DropdownButtonFormField<String>(
                 key: const Key('transfer_to'),
                 initialValue: _to,
-                decoration: const InputDecoration(labelText: 'Arrivée', prefixIcon: Icon(Icons.login_rounded)),
+                decoration: InputDecoration(labelText: tr('Arrivée'), prefixIcon: Icon(Icons.login_rounded)),
                 items: [for (final l in s.list.where((l) => l.id != _from)) item(l)],
                 onChanged: (v) => setState(() => _to = v),
               ),
               const SizedBox(height: 18),
-              const Text('Marchandise', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
+              Text(tr('Marchandise'), style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
               const SizedBox(height: 8),
               for (final (i, l) in _lines.indexed) ...[
                 Glass(
@@ -729,7 +741,7 @@ class _TransferScreenState extends ConsumerState<TransferScreen> {
                             Text(l.product.name, style: const TextStyle(fontWeight: FontWeight.w800)),
                             if (_stock != null)
                               Text(
-                                '${qty(_stock![l.product.id] ?? 0)} disponible(s) au départ',
+                                tr('{0} disponible(s) au départ', [qty(_stock![l.product.id] ?? 0)]),
                                 style: TextStyle(
                                   fontSize: 12.5,
                                   color: l.quantity > (_stock![l.product.id] ?? 0) ? AppColors.danger : AppColors.muted,
@@ -739,7 +751,7 @@ class _TransferScreenState extends ConsumerState<TransferScreen> {
                         ),
                       ),
                       IconButton(
-                        tooltip: l.quantity <= 1 ? 'Retirer ${l.product.name}' : 'Un de moins',
+                        tooltip: l.quantity <= 1 ? tr('Retirer {0}', [l.product.name]) : tr('Un de moins'),
                         onPressed: () => setState(() {
                           if (l.quantity <= 1) {
                             _lines.removeAt(i);
@@ -754,7 +766,7 @@ class _TransferScreenState extends ConsumerState<TransferScreen> {
                       Text(qty(l.quantity), style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
                       IconButton(
                         key: Key('transfer_plus_$i'),
-                        tooltip: 'Un de plus',
+                        tooltip: tr('Un de plus'),
                         onPressed: () => setState(() => l.quantity += 1),
                         icon: const Icon(Icons.add_circle_outline_rounded),
                       ),
@@ -767,7 +779,7 @@ class _TransferScreenState extends ConsumerState<TransferScreen> {
                 key: const Key('transfer_add'),
                 onPressed: _addProduct,
                 icon: const Icon(Icons.add_rounded),
-                label: const Text('Ajouter un produit'),
+                label: Text(tr('Ajouter un produit')),
               ),
               const SizedBox(height: 22),
               const _RecentTransfers(),
@@ -794,7 +806,7 @@ class _RecentTransfers extends ConsumerWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const Text('Derniers transferts', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
+        Text(tr('Derniers transferts'), style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
         const SizedBox(height: 8),
         for (final t in list.take(10))
           Padding(
@@ -815,7 +827,7 @@ class _RecentTransfers extends ConsumerWidget {
                   ),
                   const SizedBox(height: 2),
                   Text(
-                    t.lines.map((l) => '${qty(l.quantity)} × ${l.name}').join(', '),
+                    t.lines.map((l) => tr('{0} × {1}', [qty(l.quantity), l.name])).join(', '),
                     style: TextStyle(fontSize: 13, color: AppColors.muted),
                   ),
                 ],

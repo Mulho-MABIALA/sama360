@@ -1,15 +1,18 @@
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:local_auth/local_auth.dart';
+import 'i18n.dart';
 
 /// Ce que le téléphone propose pour remplacer le code secret.
 enum BiometricKind {
   face('Face ID', 'Déverrouiller avec Face ID'),
   fingerprint('Empreinte digitale', 'Déverrouiller avec l’empreinte');
 
-  const BiometricKind(this.label, this.action);
-  final String label;
-  final String action;
+  const BiometricKind(this._label, this._action);
+  final String _label;
+  String get label => tr(_label);
+  final String _action;
+  String get action => tr(_action);
 }
 
 abstract class Biometrics {

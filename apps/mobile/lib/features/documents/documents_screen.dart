@@ -71,15 +71,15 @@ Color docCategoryColor(DocCategory c) => switch (c) {
 String? expiryLabel(BusinessDocument d) {
   final n = d.expiresInDays;
   if (n == null || d.expiresOn == null) return null;
-  if (n < 0) return 'Expiré depuis ${-n} j';
-  if (n == 0) return 'Expire aujourd’hui';
-  if (n <= 30) return 'Expire dans $n j';
-  return 'Expire le ${docDate(d.expiresOn!)}';
+  if (n < 0) return tr('Expiré depuis {0} j', [-n]);
+  if (n == 0) return tr('Expire aujourd’hui');
+  if (n <= 30) return tr('Expire dans {0} j', [n]);
+  return tr('Expire le {0}', [docDate(d.expiresOn!)]);
 }
 
 /// « 245 Ko », « 1,8 Mo ».
 String fileSizeLabel(int bytes) {
-  if (bytes < 1024 * 1024) return '${(bytes / 1024).ceil()} Ko';
+  if (bytes < 1024 * 1024) return tr('{0} Ko', [(bytes / 1024).ceil()]);
   return '${(bytes / (1024 * 1024)).toStringAsFixed(1).replaceAll('.', ',')} Mo';
 }
 
@@ -116,24 +116,24 @@ class _DocumentsScreenState extends ConsumerState<DocumentsScreen> {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const Padding(
+            Padding(
               padding: EdgeInsets.fromLTRB(20, 0, 20, 8),
-              child: Text('Ajouter un document', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
+              child: Text(tr('Ajouter un document'), style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
             ),
             ListTile(
               leading: const Icon(Icons.photo_camera_rounded),
-              title: const Text('Photographier un papier'),
-              subtitle: const Text('Facture, reçu, bon de livraison…'),
+              title: Text(tr('Photographier un papier')),
+              subtitle: Text(tr('Facture, reçu, bon de livraison…')),
               onTap: () => Navigator.pop(ctx, DocSource.camera),
             ),
             ListTile(
               leading: const Icon(Icons.photo_library_rounded),
-              title: const Text('Choisir une photo'),
+              title: Text(tr('Choisir une photo')),
               onTap: () => Navigator.pop(ctx, DocSource.gallery),
             ),
             ListTile(
               leading: const Icon(Icons.picture_as_pdf_rounded),
-              title: const Text('Choisir un PDF'),
+              title: Text(tr('Choisir un PDF')),
               onTap: () => Navigator.pop(ctx, DocSource.pdf),
             ),
             const SizedBox(height: 8),
@@ -146,7 +146,7 @@ class _DocumentsScreenState extends ConsumerState<DocumentsScreen> {
     try {
       file = await ref.read(docFilePickerProvider)(source);
     } catch (e) {
-      if (mounted) showError(context, 'Impossible d’ouvrir le fichier');
+      if (mounted) showError(context, tr('Impossible d’ouvrir le fichier'));
       return;
     }
     if (file == null || !mounted) return;
@@ -160,14 +160,14 @@ class _DocumentsScreenState extends ConsumerState<DocumentsScreen> {
     final canWrite = ref.can('documents:write');
     return AuroraScaffold(
       appBar: AppBar(
-        title: const Text('Documents', style: TextStyle(fontWeight: FontWeight.w800)),
+        title: Text(tr('Documents'), style: TextStyle(fontWeight: FontWeight.w800)),
       ),
       floatingActionButton: canWrite
           ? FloatingActionButton.extended(
               key: const Key('add_document'),
               onPressed: _add,
               icon: const Icon(Icons.add_rounded),
-              label: const Text('Ajouter'),
+              label: Text(tr('Ajouter')),
             )
           : null,
       body: RefreshIndicator(
@@ -187,13 +187,13 @@ class _DocumentsScreenState extends ConsumerState<DocumentsScreen> {
               padding: const EdgeInsets.symmetric(horizontal: 12),
               child: TextField(
                 key: const Key('documents_search'),
-                decoration: const InputDecoration(
+                decoration: InputDecoration(
                   border: InputBorder.none,
                   enabledBorder: InputBorder.none,
                   focusedBorder: InputBorder.none,
                   filled: false,
                   icon: Icon(Icons.search_rounded),
-                  hintText: 'Rechercher un document',
+                  hintText: tr('Rechercher un document'),
                 ),
                 onChanged: (v) => setState(() => _search = v.trim()),
               ),
@@ -206,7 +206,7 @@ class _DocumentsScreenState extends ConsumerState<DocumentsScreen> {
                   Padding(
                     padding: const EdgeInsets.only(right: 8),
                     child: Pill(
-                      label: all == null ? 'Tous' : 'Tous · ${all.total}',
+                      label: all == null ? tr('Tous') : tr('Tous · {0}', [all.total]),
                       selected: _category == null,
                       onTap: () => setState(() => _category = null),
                     ),
@@ -234,7 +234,7 @@ class _DocumentsScreenState extends ConsumerState<DocumentsScreen> {
                       ? Padding(
                           padding: const EdgeInsets.only(top: 40),
                           child: Text(
-                            'Aucun document ne correspond',
+                            tr('Aucun document ne correspond'),
                             textAlign: TextAlign.center,
                             style: TextStyle(color: AppColors.muted),
                           ),
@@ -271,8 +271,8 @@ class _AttentionBanner extends StatelessWidget {
           Expanded(
             child: Text(
               count == 1
-                  ? '1 document arrive à échéance : pensez à le renouveler'
-                  : '$count documents arrivent à échéance : pensez à les renouveler',
+                  ? tr('1 document arrive à échéance : pensez à le renouveler')
+                  : tr('{0} documents arrivent à échéance : pensez à les renouveler', [count]),
               key: const Key('documents_attention'),
               style: TextStyle(color: AppColors.warnText, fontWeight: FontWeight.w700, fontSize: 13),
             ),
@@ -300,11 +300,13 @@ class _EmptyDocuments extends StatelessWidget {
           child: Icon(Icons.folder_copy_rounded, size: 34, color: AppColors.green),
         ),
         const SizedBox(height: 12),
-        const Text('Rangez vos papiers ici', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+        Text(tr('Rangez vos papiers ici'), style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
         const SizedBox(height: 6),
         Text(
-          'Registre de commerce, NINEA, factures fournisseurs, bail, reçus… '
-          'Toujours sur vous, même si le papier se perd. XIM vous prévient avant les échéances.',
+          tr(
+            'Registre de commerce, NINEA, factures fournisseurs, bail, reçus… '
+            'Toujours sur vous, même si le papier se perd. XIM vous prévient avant les échéances.',
+          ),
           textAlign: TextAlign.center,
           style: TextStyle(color: AppColors.muted, height: 1.35),
         ),
@@ -313,7 +315,7 @@ class _EmptyDocuments extends StatelessWidget {
           FilledButton.icon(
             onPressed: onAdd,
             icon: const Icon(Icons.photo_camera_rounded),
-            label: const Text('Ajouter mon premier document'),
+            label: Text(tr('Ajouter mon premier document')),
           ),
         ],
       ],
@@ -431,14 +433,14 @@ class _StoredDocumentEditorScreenState extends ConsumerState<StoredDocumentEdito
       initialDate: _expires ?? DateTime(now.year + 1, now.month, now.day),
       firstDate: DateTime(now.year - 5),
       lastDate: DateTime(now.year + 30),
-      helpText: 'Date d’échéance',
+      helpText: tr('Date d’échéance'),
     );
     if (d != null) setState(() => _expires = d);
   }
 
   Future<void> _save() async {
     final title = _title.text.trim();
-    if (title.length < 2) return showInfo(context, 'Donnez un nom au document');
+    if (title.length < 2) return showInfo(context, tr('Donnez un nom au document'));
     setState(() => _busy = true);
     final repo = ref.read(repoProvider);
     try {
@@ -454,7 +456,7 @@ class _StoredDocumentEditorScreenState extends ConsumerState<StoredDocumentEdito
         );
         refreshStoredDocuments(ref);
         if (!mounted) return;
-        showInfo(context, 'Document rangé');
+        showInfo(context, tr('Document rangé'));
         context.pushReplacement('/documents/${d.id}');
       } else {
         await repo.updateStoredDocument(
@@ -466,7 +468,7 @@ class _StoredDocumentEditorScreenState extends ConsumerState<StoredDocumentEdito
         );
         refreshStoredDocuments(ref);
         if (!mounted) return;
-        showInfo(context, 'Document modifié');
+        showInfo(context, tr('Document modifié'));
         context.pop();
       }
     } catch (e) {
@@ -484,7 +486,7 @@ class _StoredDocumentEditorScreenState extends ConsumerState<StoredDocumentEdito
       if (doc.value != null) _fill(doc.value!);
       if (!doc.hasValue) {
         return AuroraScaffold(
-          appBar: AppBar(title: const Text('Modifier')),
+          appBar: AppBar(title: Text(tr('Modifier'))),
           body: AsyncView<BusinessDocument>(
             value: doc,
             onRetry: () => ref.invalidate(storedDocumentProvider(widget.documentId!)),
@@ -497,7 +499,10 @@ class _StoredDocumentEditorScreenState extends ConsumerState<StoredDocumentEdito
     final isPdf = f != null && f.bytes.length > 4 && String.fromCharCodes(f.bytes.take(4)) == '%PDF';
     return AuroraScaffold(
       appBar: AppBar(
-        title: Text(_isNew ? 'Nouveau document' : 'Modifier', style: const TextStyle(fontWeight: FontWeight.w800)),
+        title: Text(
+          _isNew ? tr('Nouveau document') : tr('Modifier'),
+          style: const TextStyle(fontWeight: FontWeight.w800),
+        ),
       ),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 0, 16, 32),
@@ -540,11 +545,11 @@ class _StoredDocumentEditorScreenState extends ConsumerState<StoredDocumentEdito
             key: const Key('doc_title'),
             controller: _title,
             textCapitalization: TextCapitalization.sentences,
-            decoration: const InputDecoration(labelText: 'Nom du document', hintText: 'Ex. Bail boutique Sandaga'),
+            decoration: InputDecoration(labelText: tr('Nom du document'), hintText: tr('Ex. Bail boutique Sandaga')),
           ),
           const SizedBox(height: 16),
           Text(
-            'Catégorie',
+            tr('Catégorie'),
             style: TextStyle(color: AppColors.muted, fontWeight: FontWeight.w700),
           ),
           const SizedBox(height: 8),
@@ -571,10 +576,10 @@ class _StoredDocumentEditorScreenState extends ConsumerState<StoredDocumentEdito
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const Text('Date d’échéance', style: TextStyle(fontWeight: FontWeight.w700)),
+                      Text(tr('Date d’échéance'), style: TextStyle(fontWeight: FontWeight.w700)),
                       Text(
                         _expires == null
-                            ? 'Facultatif : bail, assurance, autorisation… (rappel 30 jours avant)'
+                            ? tr('Facultatif : bail, assurance, autorisation… (rappel 30 jours avant)')
                             : docDate(_expires!),
                         key: const Key('doc_expiry'),
                         style: TextStyle(color: AppColors.muted, fontSize: 12.5),
@@ -584,7 +589,7 @@ class _StoredDocumentEditorScreenState extends ConsumerState<StoredDocumentEdito
                 ),
                 if (_expires != null)
                   IconButton(
-                    tooltip: 'Retirer la date',
+                    tooltip: tr('Retirer la date'),
                     onPressed: () => setState(() => _expires = null),
                     icon: const Icon(Icons.close_rounded),
                   ),
@@ -598,14 +603,14 @@ class _StoredDocumentEditorScreenState extends ConsumerState<StoredDocumentEdito
             minLines: 2,
             maxLines: 4,
             textCapitalization: TextCapitalization.sentences,
-            decoration: const InputDecoration(labelText: 'Note (facultatif)'),
+            decoration: InputDecoration(labelText: tr('Note (facultatif)')),
           ),
           const SizedBox(height: 22),
           SizedBox(
             height: 52,
             child: BusyButton(
               icon: Icons.check_rounded,
-              label: _isNew ? 'Ranger le document' : 'Enregistrer',
+              label: _isNew ? tr('Ranger le document') : tr('Enregistrer'),
               busy: _busy,
               onPressed: _save,
             ),
@@ -658,23 +663,23 @@ class _StoredDocumentScreenState extends ConsumerState<StoredDocumentScreen> {
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Supprimer ce document ?'),
-        content: Text('« ${d.title} » sera supprimé définitivement, fichier compris.'),
+        title: Text(tr('Supprimer ce document ?')),
+        content: Text(tr('« {0} » sera supprimé définitivement, fichier compris.', [d.title])),
         actions: dialogActions([
           CancelButton(onPressed: () => Navigator.pop(ctx, false)),
-          ConfirmButton(danger: true, label: 'Supprimer', onPressed: () => Navigator.pop(ctx, true)),
+          ConfirmButton(danger: true, label: tr('Supprimer'), onPressed: () => Navigator.pop(ctx, true)),
         ]),
       ),
     );
     if (ok != true || !mounted) return;
-    if (!await confirmSensitive(context, ref, action: 'Supprimer « ${d.title} »')) return;
+    if (!await confirmSensitive(context, ref, action: tr('Supprimer « {0} »', [d.title]))) return;
     if (!mounted) return;
     setState(() => _busy = true);
     try {
       await ref.read(repoProvider).deleteStoredDocument(d.id);
       refreshStoredDocuments(ref);
       if (!mounted) return;
-      showInfo(context, 'Document supprimé');
+      showInfo(context, tr('Document supprimé'));
       context.pop();
     } catch (e) {
       if (mounted) {
@@ -690,15 +695,15 @@ class _StoredDocumentScreenState extends ConsumerState<StoredDocumentScreen> {
     final canWrite = ref.can('documents:write');
     return AuroraScaffold(
       appBar: AppBar(
-        title: const Text('Document', style: TextStyle(fontWeight: FontWeight.w800)),
+        title: Text(tr('Document'), style: TextStyle(fontWeight: FontWeight.w800)),
         actions: [
           if (canWrite && doc.value != null) ...[
             IconButton(
-              tooltip: 'Modifier',
+              tooltip: tr('Modifier'),
               onPressed: () => context.push('/documents/${widget.id}/edit'),
               icon: const Icon(Icons.edit_rounded),
             ),
-            TrashButton(tooltip: 'Supprimer', onPressed: _busy ? null : () => _delete(doc.value!)),
+            TrashButton(tooltip: tr('Supprimer'), onPressed: _busy ? null : () => _delete(doc.value!)),
           ],
         ],
       ),
@@ -760,7 +765,7 @@ class _StoredDocumentScreenState extends ConsumerState<StoredDocumentScreen> {
                     child: OutlinedButton.icon(
                       onPressed: _busy ? null : () => _share(d),
                       icon: const Icon(Icons.ios_share_rounded),
-                      label: const Text('Partager'),
+                      label: Text(tr('Partager')),
                     ),
                   ),
                   if (d.isPdf) ...[
@@ -769,7 +774,7 @@ class _StoredDocumentScreenState extends ConsumerState<StoredDocumentScreen> {
                       child: OutlinedButton.icon(
                         onPressed: _busy ? null : () => _print(d),
                         icon: const Icon(Icons.print_rounded),
-                        label: const Text('Imprimer'),
+                        label: Text(tr('Imprimer')),
                       ),
                     ),
                   ],
@@ -823,7 +828,7 @@ class _Preview extends ConsumerWidget {
             Icon(Icons.picture_as_pdf_rounded, size: 64, color: AppColors.danger),
             const SizedBox(height: 8),
             Text(
-              'Document PDF',
+              tr('Document PDF'),
               style: TextStyle(color: AppColors.muted, fontWeight: FontWeight.w700),
             ),
           ],
@@ -861,7 +866,7 @@ class _Preview extends ConsumerWidget {
           error: (_, _) => SizedBox(
             height: 120,
             child: Center(
-              child: Text('Aperçu indisponible', style: TextStyle(color: AppColors.muted)),
+              child: Text(tr('Aperçu indisponible'), style: TextStyle(color: AppColors.muted)),
             ),
           ),
         ),

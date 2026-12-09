@@ -37,7 +37,7 @@ class ShopCover extends ConsumerWidget {
       ),
     );
     final words = headline.trim().split(RegExp(r'\s+'));
-    const serif = TextStyle(
+    final serif = TextStyle(
       fontFamily: 'serif',
       fontFamilyFallback: ['Georgia', 'Times New Roman'],
       color: Colors.white,

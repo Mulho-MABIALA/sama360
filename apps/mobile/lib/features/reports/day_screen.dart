@@ -30,21 +30,25 @@ class DayScreen extends ConsumerWidget {
   /// Le résumé en message (à s'envoyer, ou à envoyer à un associé).
   static String shareText(DayOverview d, String shop) {
     final day = DateFormat('EEEE d MMMM', appLocale).format(DateTime.parse(d.date));
-    final b = StringBuffer('*$shop — $day*\n')
-      ..writeln('Encaissé : ${receiptMoney(d.cashNet)} (${d.salesCount} vente${d.salesCount > 1 ? 's' : ''})')
-      ..writeln('Ventes : ${receiptMoney(d.revenue)} · bénéfice ${receiptMoney(d.grossProfit)}');
-    if (d.newDebt > 0) b.writeln('Vendu à crédit : ${receiptMoney(d.newDebt)}');
-    if (d.repayments > 0) b.writeln('Dettes remboursées : ${receiptMoney(d.repayments)}');
-    if (d.expenses > 0) b.writeln('Dépenses : ${receiptMoney(d.expenses)}');
+    final b = StringBuffer(tr('*{0} — {1}*\n', [shop, day]))
+      ..writeln(
+        (d.salesCount > 1
+            ? tr('Encaissé : {0} ({1} ventes)', [receiptMoney(d.cashNet), d.salesCount])
+            : tr('Encaissé : {0} ({1} vente)', [receiptMoney(d.cashNet), d.salesCount])),
+      )
+      ..writeln(tr('Ventes : {0} · bénéfice {1}', [receiptMoney(d.revenue), receiptMoney(d.grossProfit)]));
+    if (d.newDebt > 0) b.writeln(tr('Vendu à crédit : {0}', [receiptMoney(d.newDebt)]));
+    if (d.repayments > 0) b.writeln(tr('Dettes remboursées : {0}', [receiptMoney(d.repayments)]));
+    if (d.expenses > 0) b.writeln(tr('Dépenses : {0}', [receiptMoney(d.expenses)]));
     for (final g in d.cashGaps) {
       b.writeln(
         g.difference == null
-            ? 'Caisse de ${g.name} : pas comptée'
+            ? tr('Caisse de {0} : pas comptée', [g.name])
             : 'Caisse de ${g.name} : ${g.difference! > 0 ? '+' : '−'}${receiptMoney(g.difference!.abs())}',
       );
     }
     if (d.lowStockCount > 0) b.writeln('Stock bas : ${d.lowStock.join(', ')}');
-    b.write('Clients qui vous doivent : ${receiptMoney(d.debtTotal)}');
+    b.write(tr('Clients qui vous doivent : {0}', [receiptMoney(d.debtTotal)]));
     return b.toString();
   }
 
@@ -53,7 +57,7 @@ class DayScreen extends ConsumerWidget {
     final today = _ymd(DateTime.now());
     final day = date ?? today;
     final v = ref.watch(dayOverviewProvider(date));
-    final shop = ref.watch(currentBusinessProvider).value?.name ?? 'Ma boutique';
+    final shop = ref.watch(currentBusinessProvider).value?.name ?? tr('Ma boutique');
     final dt = DateTime.parse(day);
     void go(int delta) {
       final next = _ymd(dt.add(Duration(days: delta)));
@@ -62,12 +66,12 @@ class DayScreen extends ConsumerWidget {
 
     return AuroraScaffold(
       appBar: AppBar(
-        title: const Text('Ma journée', style: TextStyle(fontWeight: FontWeight.w800)),
+        title: Text(tr('Ma journée'), style: TextStyle(fontWeight: FontWeight.w800)),
         actions: [
           if (v.value case final d?)
             IconButton(
               key: const Key('day_share'),
-              tooltip: 'Envoyer sur WhatsApp',
+              tooltip: tr('Envoyer sur WhatsApp'),
               onPressed: () => ref.read(openUrlProvider)(
                 Uri.parse('https://wa.me/?text=${Uri.encodeComponent(shareText(d, shop))}'),
               ),
@@ -85,14 +89,14 @@ class DayScreen extends ConsumerWidget {
               children: [
                 IconButton(
                   key: const Key('day_prev'),
-                  tooltip: 'Jour précédent',
+                  tooltip: tr('Jour précédent'),
                   onPressed: () => go(-1),
                   icon: const Icon(Icons.chevron_left_rounded),
                 ),
                 Expanded(
                   child: Text(
                     day == today
-                        ? 'Aujourd’hui'
+                        ? tr('Aujourd’hui')
                         : toBeginningOfSentenceCase(DateFormat('EEEE d MMMM', appLocale).format(dt)),
                     textAlign: TextAlign.center,
                     style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16),
@@ -100,7 +104,7 @@ class DayScreen extends ConsumerWidget {
                 ),
                 IconButton(
                   key: const Key('day_next'),
-                  tooltip: 'Jour suivant',
+                  tooltip: tr('Jour suivant'),
                   onPressed: day == today ? null : () => go(1),
                   icon: const Icon(Icons.chevron_right_rounded),
                 ),
@@ -113,7 +117,7 @@ class DayScreen extends ConsumerWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    'Encaissé',
+                    tr('Encaissé'),
                     style: TextStyle(color: AppColors.muted, fontWeight: FontWeight.w700),
                   ),
                   Text(
@@ -122,9 +126,9 @@ class DayScreen extends ConsumerWidget {
                     style: const TextStyle(fontSize: 32, fontWeight: FontWeight.w800),
                   ),
                   Text(
-                    '${d.salesCount} vente${d.salesCount > 1 ? 's' : ''} · ${moneyShort(d.revenue)} vendus'
-                    '${d.repayments > 0 ? ' · ${moneyShort(d.repayments)} de dettes remboursées' : ''}'
-                    '${d.expenses > 0 ? ' · − ${moneyShort(d.expenses)} de dépenses' : ''}',
+                    plural(d.salesCount, '{0} vente · {1} vendus', '{0} ventes · {1} vendus', [moneyShort(d.revenue)]) +
+                        (d.repayments > 0 ? tr(' · {0} de dettes remboursées', [moneyShort(d.repayments)]) : '') +
+                        (d.expenses > 0 ? tr(' · − {0} de dépenses', [moneyShort(d.expenses)]) : ''),
                     style: TextStyle(color: AppColors.muted),
                   ),
                 ],
@@ -134,31 +138,34 @@ class DayScreen extends ConsumerWidget {
             Row(
               children: [
                 Expanded(
-                  child: _Stat(label: 'Bénéfice', value: moneyShort(d.grossProfit), color: AppColors.green),
+                  child: _Stat(label: tr('Bénéfice'), value: moneyShort(d.grossProfit), color: AppColors.green),
                 ),
                 const SizedBox(width: 10),
                 Expanded(
                   child: _Stat(
-                    label: 'Vendu à crédit',
+                    label: tr('Vendu à crédit'),
                     value: moneyShort(d.newDebt),
                     color: d.newDebt > 0 ? AppColors.warnText : AppColors.muted,
                   ),
                 ),
                 const SizedBox(width: 10),
                 Expanded(
-                  child: _Stat(label: 'On vous doit', value: moneyShort(d.debtTotal), color: AppColors.warnText),
+                  child: _Stat(label: tr('On vous doit'), value: moneyShort(d.debtTotal), color: AppColors.warnText),
                 ),
               ],
             ),
             const SizedBox(height: 16),
             _Section(
-              title: 'Caisse',
+              title: tr('Caisse'),
               child: d.cashGaps.isEmpty
                   ? Text(
                       d.openCash > 0
-                          ? '${d.openCash} caisse${d.openCash > 1 ? 's' : ''} encore ouverte${d.openCash > 1 ? 's' : ''}. '
-                                'Pas d’écart sur les caisses fermées.'
-                          : 'Pas d’écart : les caisses fermées tombent juste.',
+                          ? plural(
+                              d.openCash,
+                              '{0} caisse encore ouverte. Pas d’écart sur les caisses fermées.',
+                              '{0} caisses encore ouvertes. Pas d’écart sur les caisses fermées.',
+                            )
+                          : tr('Pas d’écart : les caisses fermées tombent juste.'),
                       style: TextStyle(color: AppColors.muted),
                     )
                   : Column(
@@ -167,7 +174,7 @@ class DayScreen extends ConsumerWidget {
                           _Line(
                             g.name,
                             g.difference == null
-                                ? 'pas comptée'
+                                ? tr('pas comptée')
                                 : '${g.difference! > 0 ? '+' : '−'}${moneyShort(g.difference!.abs())}',
                             color: AppColors.danger,
                           ),
@@ -176,21 +183,25 @@ class DayScreen extends ConsumerWidget {
             ),
             if (d.top.isNotEmpty)
               _Section(
-                title: 'Les plus vendus',
+                title: tr('Les plus vendus'),
                 child: Column(
-                  children: [for (final t in d.top) _Line('${qty(t.quantity)} × ${t.name}', moneyShort(t.revenue))],
+                  children: [
+                    for (final t in d.top) _Line(tr('{0} × {1}', [qty(t.quantity), t.name]), moneyShort(t.revenue)),
+                  ],
                 ),
               ),
             _Section(
-              title: 'Stock',
+              title: tr('Stock'),
               child: d.lowStockCount == 0
-                  ? Text('Rien en stock bas.', style: TextStyle(color: AppColors.muted))
+                  ? Text(tr('Rien en stock bas.'), style: TextStyle(color: AppColors.muted))
                   : Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
                         Text(
-                          '${d.lowStockCount} article${d.lowStockCount > 1 ? 's' : ''} en stock bas : ${d.lowStock.join(', ')}'
-                          '${d.lowStockCount > d.lowStock.length ? '…' : ''}',
+                          plural(d.lowStockCount, '{0} article en stock bas : {1}', '{0} articles en stock bas : {1}', [
+                                d.lowStock.join(', '),
+                              ]) +
+                              (d.lowStockCount > d.lowStock.length ? '…' : ''),
                           style: TextStyle(color: AppColors.danger, fontWeight: FontWeight.w700),
                         ),
                         const SizedBox(height: 8),
@@ -200,7 +211,7 @@ class DayScreen extends ConsumerWidget {
                             key: const Key('day_reorder'),
                             onPressed: () => context.push('/reorder'),
                             icon: const Icon(Icons.shopping_cart_checkout_rounded),
-                            label: const Text('Voir ce qu’il faut commander'),
+                            label: Text(tr('Voir ce qu’il faut commander')),
                           ),
                         ),
                       ],
@@ -213,7 +224,7 @@ class DayScreen extends ConsumerWidget {
                 Uri.parse('https://wa.me/?text=${Uri.encodeComponent(shareText(d, shop))}'),
               ),
               icon: const Icon(Icons.send_rounded),
-              label: const Text('Envoyer ce résumé sur WhatsApp'),
+              label: Text(tr('Envoyer ce résumé sur WhatsApp')),
             ),
           ],
         ),

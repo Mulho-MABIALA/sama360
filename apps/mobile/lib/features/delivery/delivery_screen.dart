@@ -12,6 +12,7 @@ import '../../core/theme.dart';
 import '../../core/widgets.dart';
 import '../customers/customer_picker.dart' show pickCustomer;
 import '../sales/receipt_screen.dart' show receiptActionsProvider, whatsAppUri;
+import '../../core/i18n.dart';
 
 const _orange = Color(0xFFD9822B);
 
@@ -26,13 +27,13 @@ String courierMessage(Delivery d, {required String business, String? city}) {
   final lines = [
     '🛵 *Course $business*${d.orderNumber == null ? '' : ' (${d.orderNumber})'}',
     'Client : ${d.customerName}${(d.customerPhone ?? '').isEmpty ? '' : ' · ${d.customerPhone}'}',
-    'Adresse : ${d.address}',
-    'Carte : ${mapsLink(d.address, city)}',
+    tr('Adresse : {0}', [d.address]),
+    tr('Carte : {0}', [mapsLink(d.address, city)]),
     if (d.amountToCollect > 0)
       '💰 À récupérer : *${moneyShort(d.amountToCollect).replaceAll(' ', ' ')}*'
     else
-      'Rien à récupérer (déjà payé)',
-    if ((d.note ?? '').isNotEmpty) 'Note : ${d.note}',
+      tr('Rien à récupérer (déjà payé)'),
+    if ((d.note ?? '').isNotEmpty) tr('Note : {0}', [d.note]),
   ];
   return lines.join('\n');
 }
@@ -66,9 +67,9 @@ Future<Courier?> pickCourier(BuildContext context, WidgetRef ref) async {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          const Padding(
+          Padding(
             padding: EdgeInsets.fromLTRB(20, 0, 20, 8),
-            child: Text('Quel livreur ?', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+            child: Text(tr('Quel livreur ?'), style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
           ),
           for (final c in couriers)
             ListTile(
@@ -82,7 +83,7 @@ Future<Courier?> pickCourier(BuildContext context, WidgetRef ref) async {
             ),
           ListTile(
             leading: const CircleAvatar(child: Icon(Icons.person_add_rounded)),
-            title: const Text('Ajouter un livreur'),
+            title: Text(tr('Ajouter un livreur')),
             onTap: () async {
               final c = await courierDialog(ctx, ref);
               if (c != null && ctx.mounted) Navigator.pop(ctx, c);
@@ -104,7 +105,7 @@ Future<Courier?> courierDialog(BuildContext context, WidgetRef ref, {Courier? co
     context: context,
     builder: (ctx) => StatefulBuilder(
       builder: (ctx, setState) => AlertDialog(
-        title: Text(courier == null ? 'Nouveau livreur' : 'Modifier le livreur'),
+        title: Text(courier == null ? tr('Nouveau livreur') : tr('Modifier le livreur')),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -113,14 +114,14 @@ Future<Courier?> courierDialog(BuildContext context, WidgetRef ref, {Courier? co
               controller: name,
               autofocus: true,
               textCapitalization: TextCapitalization.words,
-              decoration: const InputDecoration(labelText: 'Nom'),
+              decoration: InputDecoration(labelText: tr('Nom')),
             ),
             const SizedBox(height: 10),
             TextField(
               key: const Key('courier_phone'),
               controller: phone,
               keyboardType: TextInputType.phone,
-              decoration: const InputDecoration(labelText: 'Téléphone (WhatsApp)'),
+              decoration: InputDecoration(labelText: tr('Téléphone (WhatsApp)')),
             ),
             const SizedBox(height: 12),
             Wrap(
@@ -135,7 +136,7 @@ Future<Courier?> courierDialog(BuildContext context, WidgetRef ref, {Courier? co
         ),
         actions: dialogActions([
           CancelButton(onPressed: () => Navigator.pop(ctx, false)),
-          ConfirmButton(label: 'Enregistrer', onPressed: () => Navigator.pop(ctx, name.text.trim().length >= 2)),
+          ConfirmButton(label: tr('Enregistrer'), onPressed: () => Navigator.pop(ctx, name.text.trim().length >= 2)),
         ]),
       ),
     ),
@@ -204,33 +205,37 @@ class _DeliveriesScreenState extends ConsumerState<DeliveriesScreen> {
             phone: d.courierPhone,
           ),
         );
-    if (!ok && mounted) showInfo(context, 'Impossible d’ouvrir WhatsApp');
+    if (!ok && mounted) showInfo(context, tr('Impossible d’ouvrir WhatsApp'));
   }
 
   Future<void> _settle(CourierBalance c) async {
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: Text('${c.name} vous a remis ${moneyShort(c.owed)} ?'),
+        title: Text(tr('{0} vous a remis {1} ?', [c.name, moneyShort(c.owed)])),
         content: Text(
-          'Encaissé sur ${c.deliveries} livraison${c.deliveries > 1 ? 's' : ''}. Pensez à le mettre en caisse.',
+          (c.deliveries > 1
+              ? tr('Encaissé sur {0} livraisons. Pensez à le mettre en caisse.', [c.deliveries])
+              : tr('Encaissé sur {0} livraison. Pensez à le mettre en caisse.', [c.deliveries])),
         ),
         actions: dialogActions([
           CancelButton(onPressed: () => Navigator.pop(ctx, false)),
-          ConfirmButton(label: 'Argent reçu', onPressed: () => Navigator.pop(ctx, true)),
+          ConfirmButton(label: tr('Argent reçu'), onPressed: () => Navigator.pop(ctx, true)),
         ]),
       ),
     );
-    if (ok == true) await _run(() => ref.read(repoProvider).settleCourier(c.courierId), 'Argent reçu de ${c.name}');
+    if (ok == true) {
+      await _run(() => ref.read(repoProvider).settleCourier(c.courierId), tr('Argent reçu de {0}', [c.name]));
+    }
   }
 
   Future<String?> _failureReason() async {
     final ctrl = TextEditingController();
-    const reasons = ['Client absent', 'Client injoignable', 'Adresse introuvable', 'Client a refusé'];
+    final reasons = [tr('Client absent'), tr('Client injoignable'), tr('Adresse introuvable'), tr('Client a refusé')];
     return showDialog<String>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Que s’est-il passé ?'),
+        title: Text(tr('Que s’est-il passé ?')),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -242,15 +247,15 @@ class _DeliveriesScreenState extends ConsumerState<DeliveriesScreen> {
             const SizedBox(height: 10),
             TextField(
               controller: ctrl,
-              decoration: const InputDecoration(labelText: 'Autre raison'),
+              decoration: InputDecoration(labelText: tr('Autre raison')),
             ),
           ],
         ),
         actions: dialogActions([
           CancelButton(onPressed: () => Navigator.pop(ctx)),
           ConfirmButton(
-            label: 'Valider',
-            onPressed: () => Navigator.pop(ctx, ctrl.text.trim().isEmpty ? 'Échec' : ctrl.text.trim()),
+            label: tr('Valider'),
+            onPressed: () => Navigator.pop(ctx, ctrl.text.trim().isEmpty ? tr('Échec') : ctrl.text.trim()),
           ),
         ]),
       ),
@@ -286,47 +291,47 @@ class _DeliveriesScreenState extends ConsumerState<DeliveriesScreen> {
               if (d.courierId != null && active)
                 ListTile(
                   leading: Icon(Icons.chat_rounded, color: AppColors.whatsapp),
-                  title: Text('Envoyer la course à ${d.courierName}'),
-                  subtitle: const Text('Adresse, carte, client, montant'),
+                  title: Text(tr('Envoyer la course à {0}', [d.courierName])),
+                  subtitle: Text(tr('Adresse, carte, client, montant')),
                   onTap: () => Navigator.pop(ctx, 'send'),
                 ),
               if ((d.customerPhone ?? '').isNotEmpty)
                 ListTile(
                   leading: const Icon(Icons.phone_in_talk_rounded),
-                  title: const Text('Écrire au client'),
+                  title: Text(tr('Écrire au client')),
                   onTap: () => Navigator.pop(ctx, 'client'),
                 ),
               if (canAssign)
                 ListTile(
                   leading: const Icon(Icons.two_wheeler_rounded),
-                  title: Text(d.courierId == null ? 'Choisir un livreur' : 'Changer de livreur'),
+                  title: Text(d.courierId == null ? tr('Choisir un livreur') : tr('Changer de livreur')),
                   onTap: () => Navigator.pop(ctx, 'assign'),
                 ),
               if (d.status == DeliveryStatus.assigned)
                 ListTile(
                   leading: const Icon(Icons.local_shipping_rounded, color: _orange),
-                  title: const Text('Colis récupéré : en route'),
+                  title: Text(tr('Colis récupéré : en route')),
                   onTap: () => Navigator.pop(ctx, 'picked'),
                 ),
               if (d.status == DeliveryStatus.assigned || d.status == DeliveryStatus.picked) ...[
                 ListTile(
                   leading: Icon(Icons.check_circle_rounded, color: AppColors.green),
-                  title: const Text('Livrée'),
+                  title: Text(tr('Livrée')),
                   subtitle: d.amountToCollect > 0
-                      ? Text('${moneyShort(d.amountToCollect)} encaissés par le livreur')
+                      ? Text(tr('{0} encaissés par le livreur', [moneyShort(d.amountToCollect)]))
                       : null,
                   onTap: () => Navigator.pop(ctx, 'delivered'),
                 ),
                 ListTile(
                   leading: Icon(Icons.report_rounded, color: AppColors.danger),
-                  title: const Text('Échec de livraison'),
+                  title: Text(tr('Échec de livraison')),
                   onTap: () => Navigator.pop(ctx, 'failed'),
                 ),
               ],
               if (active)
                 ListTile(
                   leading: Icon(Icons.close_rounded, color: AppColors.muted),
-                  title: const Text('Annuler la livraison'),
+                  title: Text(tr('Annuler la livraison')),
                   onTap: () => Navigator.pop(ctx, 'cancel'),
                 ),
               const SizedBox(height: 8),
@@ -355,17 +360,17 @@ class _DeliveriesScreenState extends ConsumerState<DeliveriesScreen> {
         await _run(() async {
           final updated = await repo.updateDelivery(d.id, {'courierId': c.id});
           if (mounted) await _sendToCourier(updated);
-        }, 'Livraison confiée à ${c.name}');
+        }, tr('Livraison confiée à {0}', [c.name]));
       case 'picked':
-        await _run(() => repo.updateDelivery(d.id, {'status': 'picked'}), 'Livraison en route');
+        await _run(() => repo.updateDelivery(d.id, {'status': 'picked'}), tr('Livraison en route'));
       case 'delivered':
-        await _run(() => repo.updateDelivery(d.id, {'status': 'delivered'}), 'Livraison terminée');
+        await _run(() => repo.updateDelivery(d.id, {'status': 'delivered'}), tr('Livraison terminée'));
       case 'failed':
         final why = await _failureReason();
         if (why == null) return;
-        await _run(() => repo.updateDelivery(d.id, {'status': 'failed', 'failureReason': why}), 'Échec noté');
+        await _run(() => repo.updateDelivery(d.id, {'status': 'failed', 'failureReason': why}), tr('Échec noté'));
       case 'cancel':
-        await _run(() => repo.updateDelivery(d.id, {'status': 'cancelled'}), 'Livraison annulée');
+        await _run(() => repo.updateDelivery(d.id, {'status': 'cancelled'}), tr('Livraison annulée'));
     }
   }
 
@@ -374,10 +379,10 @@ class _DeliveriesScreenState extends ConsumerState<DeliveriesScreen> {
     final board = ref.watch(deliveryBoardProvider(_done));
     return AuroraScaffold(
       appBar: AppBar(
-        title: const Text('Livraisons', style: TextStyle(fontWeight: FontWeight.w800)),
+        title: Text(tr('Livraisons'), style: TextStyle(fontWeight: FontWeight.w800)),
         actions: [
           IconButton(
-            tooltip: 'Mes livreurs',
+            tooltip: tr('Mes livreurs'),
             onPressed: () => context.push('/deliveries/couriers'),
             icon: const Icon(Icons.groups_rounded),
           ),
@@ -390,7 +395,7 @@ class _DeliveriesScreenState extends ConsumerState<DeliveriesScreen> {
           refreshDeliveries(ref);
         },
         icon: const Icon(Icons.add_rounded),
-        label: const Text('Livraison'),
+        label: Text(tr('Livraison')),
       ),
       body: RefreshIndicator(
         onRefresh: () async {
@@ -402,9 +407,9 @@ class _DeliveriesScreenState extends ConsumerState<DeliveriesScreen> {
           children: [
             Row(
               children: [
-                Pill(label: 'En cours', selected: !_done, onTap: () => setState(() => _done = false)),
+                Pill(label: tr('En cours'), selected: !_done, onTap: () => setState(() => _done = false)),
                 const SizedBox(width: 8),
-                Pill(label: 'Terminées', selected: _done, onTap: () => setState(() => _done = true)),
+                Pill(label: tr('Terminées'), selected: _done, onTap: () => setState(() => _done = true)),
               ],
             ),
             const SizedBox(height: 14),
@@ -417,17 +422,17 @@ class _DeliveriesScreenState extends ConsumerState<DeliveriesScreen> {
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     if (!_done && b.withCouriers.isNotEmpty) ...[
-                      _Title(Icons.payments_rounded, 'Argent chez les livreurs'),
+                      _Title(Icons.payments_rounded, tr('Argent chez les livreurs')),
                       for (final c in b.withCouriers) _OwedTile(balance: c, onSettle: () => _settle(c)),
                       const SizedBox(height: 14),
                     ],
                     if (!_done && b.toAssign.isNotEmpty) ...[
-                      _Title(Icons.shopping_bag_rounded, 'Commandes en ligne à livrer'),
+                      _Title(Icons.shopping_bag_rounded, tr('Commandes en ligne à livrer')),
                       for (final o in b.toAssign) _OrderTile(order: o, onAssign: () => _assignOrder(o)),
                       const SizedBox(height: 14),
                     ],
                     if (b.items.isNotEmpty) ...[
-                      if (!_done) _Title(Icons.local_shipping_rounded, 'Courses'),
+                      if (!_done) _Title(Icons.local_shipping_rounded, tr('Courses')),
                       for (final d in b.items) _DeliveryTile(delivery: d, onTap: () => _actions(d)),
                     ],
                     if (empty)
@@ -439,13 +444,15 @@ class _DeliveriesScreenState extends ConsumerState<DeliveriesScreen> {
                             const PhotoThumb(Photos.livraison, size: 84, radius: 22, color: _orange),
                             const SizedBox(height: 8),
                             Text(
-                              _done ? 'Aucune livraison ces 30 derniers jours' : 'Aucune livraison en cours',
+                              _done ? tr('Aucune livraison ces 30 derniers jours') : tr('Aucune livraison en cours'),
                               style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16),
                             ),
                             const SizedBox(height: 4),
                             Text(
-                              'Confiez une course à un livreur : il reçoit l’adresse, la carte et le montant à récupérer '
-                              'sur WhatsApp.',
+                              tr(
+                                'Confiez une course à un livreur : il reçoit l’adresse, la carte et le montant à récupérer '
+                                'sur WhatsApp.',
+                              ),
                               textAlign: TextAlign.center,
                               style: TextStyle(color: AppColors.muted),
                             ),
@@ -501,7 +508,9 @@ class _OwedTile extends StatelessWidget {
               children: [
                 Text(balance.name, style: const TextStyle(fontWeight: FontWeight.w800)),
                 Text(
-                  '${moneyShort(balance.owed)} · ${balance.deliveries} livraison${balance.deliveries > 1 ? 's' : ''}',
+                  (balance.deliveries > 1
+                      ? tr('{0} · {1} livraisons', [moneyShort(balance.owed), balance.deliveries])
+                      : tr('{0} · {1} livraison', [moneyShort(balance.owed), balance.deliveries])),
                   style: TextStyle(color: AppColors.warnText, fontWeight: FontWeight.w700, fontSize: 13),
                 ),
               ],
@@ -511,7 +520,7 @@ class _OwedTile extends StatelessWidget {
             key: Key('settle_${balance.courierId}'),
             style: FilledButton.styleFrom(minimumSize: const Size(0, 42)),
             onPressed: onSettle,
-            child: const Text('Argent reçu'),
+            child: Text(tr('Argent reçu')),
           ),
         ],
       ),
@@ -552,7 +561,7 @@ class _OrderTile extends StatelessWidget {
             style: FilledButton.styleFrom(minimumSize: const Size(0, 42)),
             onPressed: onAssign,
             icon: const Icon(Icons.two_wheeler_rounded, size: 18),
-            label: const Text('Assigner'),
+            label: Text(tr('Assigner')),
           ),
         ],
       ),
@@ -622,8 +631,8 @@ class _DeliveryTile extends StatelessWidget {
                   ),
                   Text(
                     [
-                      d.courierName ?? 'Sans livreur',
-                      if (d.amountToCollect > 0) 'à récupérer ${moneyShort(d.amountToCollect)}',
+                      d.courierName ?? tr('Sans livreur'),
+                      if (d.amountToCollect > 0) tr('à récupérer {0}', [moneyShort(d.amountToCollect)]),
                       if (d.status == DeliveryStatus.failed && d.failureReason != null) d.failureReason!,
                     ].join(' · '),
                     maxLines: 1,
@@ -679,8 +688,8 @@ class _NewDeliveryScreenState extends ConsumerState<NewDeliveryScreen> {
   int _int(TextEditingController c) => int.tryParse(c.text.replaceAll(RegExp(r'\D'), '')) ?? 0;
 
   Future<void> _save() async {
-    if (_name.text.trim().length < 2) return showInfo(context, 'Indiquez le client');
-    if (_address.text.trim().isEmpty) return showInfo(context, 'Indiquez l’adresse de livraison');
+    if (_name.text.trim().length < 2) return showInfo(context, tr('Indiquez le client'));
+    if (_address.text.trim().isEmpty) return showInfo(context, tr('Indiquez l’adresse de livraison'));
     setState(() => _busy = true);
     try {
       final d = await ref.read(repoProvider).createDelivery({
@@ -705,7 +714,7 @@ class _NewDeliveryScreenState extends ConsumerState<NewDeliveryScreen> {
             );
       }
       if (!mounted) return;
-      showInfo(context, 'Livraison notée');
+      showInfo(context, tr('Livraison notée'));
       context.pop();
     } catch (e) {
       if (mounted) {
@@ -718,7 +727,7 @@ class _NewDeliveryScreenState extends ConsumerState<NewDeliveryScreen> {
   @override
   Widget build(BuildContext context) => AuroraScaffold(
     appBar: AppBar(
-      title: const Text('Nouvelle livraison', style: TextStyle(fontWeight: FontWeight.w800)),
+      title: Text(tr('Nouvelle livraison'), style: TextStyle(fontWeight: FontWeight.w800)),
     ),
     body: ListView(
       padding: const EdgeInsets.fromLTRB(16, 0, 16, 32),
@@ -730,11 +739,11 @@ class _NewDeliveryScreenState extends ConsumerState<NewDeliveryScreen> {
                 key: const Key('dl_name'),
                 controller: _name,
                 textCapitalization: TextCapitalization.words,
-                decoration: const InputDecoration(labelText: 'Client'),
+                decoration: InputDecoration(labelText: tr('Client')),
               ),
             ),
             IconButton(
-              tooltip: 'Choisir dans mes clients',
+              tooltip: tr('Choisir dans mes clients'),
               onPressed: () async {
                 final c = await pickCustomer(context);
                 if (c == null) return;
@@ -752,7 +761,7 @@ class _NewDeliveryScreenState extends ConsumerState<NewDeliveryScreen> {
           key: const Key('dl_phone'),
           controller: _phone,
           keyboardType: TextInputType.phone,
-          decoration: const InputDecoration(labelText: 'Téléphone du client'),
+          decoration: InputDecoration(labelText: tr('Téléphone du client')),
         ),
         const SizedBox(height: 10),
         TextField(
@@ -761,7 +770,7 @@ class _NewDeliveryScreenState extends ConsumerState<NewDeliveryScreen> {
           minLines: 1,
           maxLines: 3,
           textCapitalization: TextCapitalization.sentences,
-          decoration: const InputDecoration(labelText: 'Adresse', hintText: 'Quartier, rue, repère'),
+          decoration: InputDecoration(labelText: tr('Adresse'), hintText: tr('Quartier, rue, repère')),
         ),
         const SizedBox(height: 10),
         Row(
@@ -771,7 +780,7 @@ class _NewDeliveryScreenState extends ConsumerState<NewDeliveryScreen> {
                 key: const Key('dl_amount'),
                 controller: _amount,
                 keyboardType: TextInputType.number,
-                decoration: const InputDecoration(labelText: 'À récupérer (F)', hintText: '0 si déjà payé'),
+                decoration: InputDecoration(labelText: tr('À récupérer (F)'), hintText: tr('0 si déjà payé')),
               ),
             ),
             const SizedBox(width: 10),
@@ -779,7 +788,7 @@ class _NewDeliveryScreenState extends ConsumerState<NewDeliveryScreen> {
               child: TextField(
                 controller: _fee,
                 keyboardType: TextInputType.number,
-                decoration: const InputDecoration(labelText: 'Livraison (F)'),
+                decoration: InputDecoration(labelText: tr('Livraison (F)')),
               ),
             ),
           ],
@@ -788,7 +797,7 @@ class _NewDeliveryScreenState extends ConsumerState<NewDeliveryScreen> {
         TextField(
           controller: _note,
           textCapitalization: TextCapitalization.sentences,
-          decoration: const InputDecoration(labelText: 'Note pour le livreur (facultatif)'),
+          decoration: InputDecoration(labelText: tr('Note pour le livreur (facultatif)')),
         ),
         const SizedBox(height: 14),
         Glass(
@@ -805,7 +814,7 @@ class _NewDeliveryScreenState extends ConsumerState<NewDeliveryScreen> {
               const SizedBox(width: 10),
               Expanded(
                 child: Text(
-                  _courier?.name ?? 'Choisir le livreur (facultatif)',
+                  _courier?.name ?? tr('Choisir le livreur (facultatif)'),
                   style: TextStyle(
                     fontWeight: FontWeight.w700,
                     color: _courier == null ? AppColors.muted : AppColors.ink,
@@ -821,7 +830,7 @@ class _NewDeliveryScreenState extends ConsumerState<NewDeliveryScreen> {
           height: 52,
           child: BusyButton(
             icon: _courier == null ? Icons.check_rounded : Icons.send_rounded,
-            label: _courier == null ? 'Noter la livraison' : 'Envoyer au livreur',
+            label: _courier == null ? tr('Noter la livraison') : tr('Envoyer au livreur'),
             busy: _busy,
             onPressed: _save,
           ),
@@ -841,13 +850,13 @@ class CouriersScreen extends ConsumerWidget {
     final couriers = ref.watch(couriersProvider);
     return AuroraScaffold(
       appBar: AppBar(
-        title: const Text('Mes livreurs', style: TextStyle(fontWeight: FontWeight.w800)),
+        title: Text(tr('Mes livreurs'), style: TextStyle(fontWeight: FontWeight.w800)),
       ),
       floatingActionButton: FloatingActionButton.extended(
         key: const Key('add_courier'),
         onPressed: () => courierDialog(context, ref),
         icon: const Icon(Icons.person_add_rounded),
-        label: const Text('Livreur'),
+        label: Text(tr('Livreur')),
       ),
       body: AsyncView<List<Courier>>(
         value: couriers,
@@ -860,7 +869,9 @@ class CouriersScreen extends ConsumerWidget {
                 radius: 22,
                 padding: const EdgeInsets.all(20),
                 child: Text(
-                  'Ajoutez les livreurs avec qui vous travaillez (moto, voiture…) : vous leur enverrez les courses sur WhatsApp.',
+                  tr(
+                    'Ajoutez les livreurs avec qui vous travaillez (moto, voiture…) : vous leur enverrez les courses sur WhatsApp.',
+                  ),
                   textAlign: TextAlign.center,
                   style: TextStyle(color: AppColors.muted),
                 ),
@@ -887,7 +898,11 @@ class CouriersScreen extends ConsumerWidget {
                             children: [
                               Text(c.name, style: const TextStyle(fontWeight: FontWeight.w800)),
                               Text(
-                                [vehicleLabels[c.vehicle] ?? 'Moto', ?c.phone, if (!c.active) 'inactif'].join(' · '),
+                                [
+                                  vehicleLabels[c.vehicle] ?? tr('Moto'),
+                                  ?c.phone,
+                                  if (!c.active) 'inactif',
+                                ].join(' · '),
                                 style: TextStyle(color: AppColors.muted, fontSize: 12.5),
                               ),
                             ],

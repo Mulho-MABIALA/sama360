@@ -8,6 +8,7 @@ import '../../core/models.dart';
 import '../../core/providers.dart';
 import '../../core/theme.dart';
 import '../../core/widgets.dart';
+import '../../core/i18n.dart';
 
 /// Réglage du patron : ses numéros et liens de paiement mobile, montrés au client à la caisse
 /// (QR à scanner ou numéro à composer).
@@ -52,7 +53,7 @@ class _PayAccountsScreenState extends ConsumerState<PayAccountsScreen> {
       });
       ref.invalidate(currentBusinessProvider);
       if (mounted) {
-        showInfo(context, 'Paiements mobiles enregistrés');
+        showInfo(context, tr('Paiements mobiles enregistrés'));
         context.pop();
       }
     } catch (e) {
@@ -65,14 +66,14 @@ class _PayAccountsScreenState extends ConsumerState<PayAccountsScreen> {
   static String? _checkNumber(String? v) {
     final t = (v ?? '').trim();
     if (t.isEmpty) return null;
-    return RegExp(r'^\+?[\d ]{6,20}$').hasMatch(t) ? null : 'Numéro invalide';
+    return RegExp(r'^\+?[\d ]{6,20}$').hasMatch(t) ? null : tr('Numéro invalide');
   }
 
   static String? _checkLink(String? v) {
     final t = (v ?? '').trim();
     if (t.isEmpty) return null;
     final u = Uri.tryParse(t);
-    if (u == null || u.scheme != 'https' || u.host.isEmpty) return 'Collez un lien qui commence par https://';
+    if (u == null || u.scheme != 'https' || u.host.isEmpty) return tr('Collez un lien qui commence par https://');
     return null;
   }
 
@@ -81,7 +82,7 @@ class _PayAccountsScreenState extends ConsumerState<PayAccountsScreen> {
     final business = ref.watch(currentBusinessProvider);
     return AuroraScaffold(
       appBar: AppBar(
-        title: const Text('Paiement mobile', style: TextStyle(fontWeight: FontWeight.w800)),
+        title: Text(tr('Paiement mobile'), style: TextStyle(fontWeight: FontWeight.w800)),
       ),
       body: AsyncView<CurrentBusiness>(
         value: business,
@@ -102,10 +103,12 @@ class _PayAccountsScreenState extends ConsumerState<PayAccountsScreen> {
                       const SizedBox(width: 12),
                       Expanded(
                         child: Text(
-                          'À la caisse, quand le client paie par mobile, montrez-lui votre QR ou votre numéro '
-                          'avec le montant à payer.\n'
-                          'Le lien de paiement se trouve dans votre appli marchande (Wave Business, Orange Money…) : '
-                          'copiez-le et collez-le ici.',
+                          tr(
+                            'À la caisse, quand le client paie par mobile, montrez-lui votre QR ou votre numéro '
+                            'avec le montant à payer.\n'
+                            'Le lien de paiement se trouve dans votre appli marchande (Wave Business, Orange Money…) : '
+                            'copiez-le et collez-le ici.',
+                          ),
                           style: TextStyle(color: AppColors.ink, height: 1.35),
                         ),
                       ),
@@ -135,7 +138,7 @@ class _PayAccountsScreenState extends ConsumerState<PayAccountsScreen> {
                           inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[\d +]'))],
                           validator: _checkNumber,
                           decoration: InputDecoration(
-                            labelText: 'Numéro ${m.label}',
+                            labelText: tr('Numéro {0}', [m.label]),
                             hintText: b.country.example,
                             prefixIcon: const Icon(Icons.phone_rounded),
                           ),
@@ -146,8 +149,8 @@ class _PayAccountsScreenState extends ConsumerState<PayAccountsScreen> {
                           controller: _links[m],
                           keyboardType: TextInputType.url,
                           validator: _checkLink,
-                          decoration: const InputDecoration(
-                            labelText: 'Lien de paiement (facultatif)',
+                          decoration: InputDecoration(
+                            labelText: tr('Lien de paiement (facultatif)'),
                             hintText: 'https://…',
                             prefixIcon: Icon(Icons.link_rounded),
                           ),
@@ -159,7 +162,7 @@ class _PayAccountsScreenState extends ConsumerState<PayAccountsScreen> {
                 ],
                 BusyButton(
                   key: const Key('pay_accounts_save'),
-                  label: 'Enregistrer',
+                  label: tr('Enregistrer'),
                   busy: _busy,
                   onPressed: () => _save(b),
                 ),

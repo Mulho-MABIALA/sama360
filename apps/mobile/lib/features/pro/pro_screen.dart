@@ -30,26 +30,32 @@ const _gold = proGold;
 const proBadgeText = Color(0xFF9A3412);
 
 /// Ce qui reste gratuit, pour rassurer.
-String freeFeatures(ProStatus s) =>
-    'ventes, caisse, stock (jusqu’à ${s.freeProducts} produits), clients et crédits, dépenses, factures, '
-    'rapports des ${s.freeHistoryDays} derniers jours';
+String freeFeatures(ProStatus s) => tr(
+  'ventes, caisse, stock (jusqu’à {0} produits), clients et crédits, dépenses, factures, '
+  'rapports des {1} derniers jours',
+  [s.freeProducts, s.freeHistoryDays],
+);
 
 /// Message de parrainage envoyé sur WhatsApp.
-String referralMessage({required String business, required String code, required String link}) =>
-    'Salut ! Je gère $business avec XIM : ventes, stock, crédits clients, boutique en ligne… '
-    'Essaie XIM Pro gratuitement pendant 15 jours : inscris-toi avec mon code *$code*.\n'
-    '👉 $link';
+String referralMessage({required String business, required String code, required String link}) => tr(
+  'Salut ! Je gère {0} avec XIM : ventes, stock, crédits clients, boutique en ligne… '
+  'Essaie XIM Pro gratuitement pendant 15 jours : inscris-toi avec mon code *{1}*.\n'
+  '👉 {2}',
+  [business, code, link],
+);
 
 /// Lien d'inscription avec le code (version web servie par l'API).
 String referralLink(String apiBase, String code) =>
     '${apiBase.replaceAll(RegExp(r'/+$'), '')}/app/?ref=${Uri.encodeComponent(code)}';
 
 String proHeadline(ProStatus s) => switch (s.state) {
-  ProState.trial => 'Essai Pro offert · ${_daysText(s.daysLeft)}',
+  ProState.trial => tr('Essai Pro offert · {0}', [_daysText(s.daysLeft)]),
   ProState.active =>
-    proEndLabel(s.endsAt!) == 'à vie' ? 'Pro actif à vie' : 'Pro actif jusqu’au ${_day.format(s.endsAt!.toLocal())}',
-  ProState.expired => 'Votre XIM Pro est terminé',
-  ProState.free => 'Vous êtes sur l’offre gratuite',
+    proEndLabel(s.endsAt!) == tr('à vie')
+        ? tr('Pro actif à vie')
+        : tr('Pro actif jusqu’au {0}', [_day.format(s.endsAt!.toLocal())]),
+  ProState.expired => tr('Votre XIM Pro est terminé'),
+  ProState.free => tr('Vous êtes sur l’offre gratuite'),
 };
 
 /// Ouvre la page de paiement. Sur le web, dans le même onglet : Chariow ramène ensuite dans l'app.
@@ -65,9 +71,9 @@ final checkoutLauncherProvider = Provider<Future<bool> Function(Uri)>(
 final _emailRe = RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$');
 
 /// Pro à vie (offert par l'équipe) : ni prix ni paiement à montrer.
-bool _lifetime(ProStatus s) => s.state == ProState.active && s.endsAt != null && proEndLabel(s.endsAt!) == 'à vie';
+bool _lifetime(ProStatus s) => s.state == ProState.active && s.endsAt != null && proEndLabel(s.endsAt!) == tr('à vie');
 
-String _daysText(int d) => d <= 1 ? 'dernier jour' : '$d jours restants';
+String _daysText(int d) => d <= 1 ? tr('dernier jour') : tr('{0} jours restants', [d]);
 
 // ───────────────────────────────────────────────────────────── Offre Pro
 
@@ -151,7 +157,7 @@ class _ProScreenState extends ConsumerState<ProScreen> with WidgetsBindingObserv
   Future<void> _payOnline() async {
     final email = _email.text.trim();
     if (!_emailRe.hasMatch(email)) {
-      setState(() => _onlineError = 'Entrez une adresse e-mail valide : Chariow y envoie votre reçu');
+      setState(() => _onlineError = tr('Entrez une adresse e-mail valide : Chariow y envoie votre reçu'));
       return;
     }
     setState(() {
@@ -163,7 +169,7 @@ class _ProScreenState extends ConsumerState<ProScreen> with WidgetsBindingObserv
       if (!mounted) return;
       _watch(p.id);
       final opened = await ref.read(checkoutLauncherProvider)(Uri.parse(p.checkoutUrl!));
-      if (!opened && mounted) setState(() => _onlineError = 'La page de paiement ne s’est pas ouverte. Réessayez.');
+      if (!opened && mounted) setState(() => _onlineError = tr('La page de paiement ne s’est pas ouverte. Réessayez.'));
     } catch (e) {
       if (mounted) showError(context, e);
     } finally {
@@ -177,7 +183,7 @@ class _ProScreenState extends ConsumerState<ProScreen> with WidgetsBindingObserv
     final canPay = ref.can('business:update');
     return AuroraScaffold(
       appBar: AppBar(
-        title: const Text('XIM Pro', style: TextStyle(fontWeight: FontWeight.w800)),
+        title: Text(tr('XIM Pro'), style: TextStyle(fontWeight: FontWeight.w800)),
       ),
       body: AsyncView<ProStatus>(
         value: sub,
@@ -198,7 +204,7 @@ class _ProScreenState extends ConsumerState<ProScreen> with WidgetsBindingObserv
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Text('Avec Pro', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
+                    Text(tr('Avec Pro'), style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
                     const SizedBox(height: 6),
                     for (final f in ProFeature.values)
                       Padding(
@@ -222,7 +228,7 @@ class _ProScreenState extends ConsumerState<ProScreen> with WidgetsBindingObserv
                       ),
                     const Divider(height: 18),
                     Text(
-                      'Toujours gratuit : ${freeFeatures(s)}.',
+                      tr('Toujours gratuit : {0}.', [freeFeatures(s)]),
                       style: TextStyle(color: AppColors.muted, fontSize: 13),
                     ),
                     const SizedBox(height: 8),
@@ -236,9 +242,9 @@ class _ProScreenState extends ConsumerState<ProScreen> with WidgetsBindingObserv
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
                       for (final (i, c) in [
-                        ('weekly', 'Semaine', 'par semaine'),
-                        ('monthly', 'Mois', '${moneyShort(s.perDay)} par jour'),
-                        ('yearly', 'Année', '2 mois offerts'),
+                        ('weekly', tr('Semaine'), tr('par semaine')),
+                        ('monthly', tr('Mois'), tr('{0} par jour', [moneyShort(s.perDay)])),
+                        ('yearly', tr('Année'), tr('2 mois offerts')),
                       ].indexed) ...[
                         if (i > 0) const SizedBox(width: 8),
                         Expanded(
@@ -257,7 +263,7 @@ class _ProScreenState extends ConsumerState<ProScreen> with WidgetsBindingObserv
                 ),
                 const SizedBox(height: 8),
                 Text(
-                  'Un prix fixe, tout compris. Aucune commission sur vos ventes.',
+                  tr('Un prix fixe, tout compris. Aucune commission sur vos ventes.'),
                   key: const Key('pro_fixed_price'),
                   textAlign: TextAlign.center,
                   style: TextStyle(color: AppColors.muted, fontSize: 12.5, fontWeight: FontWeight.w600),
@@ -276,7 +282,7 @@ class _ProScreenState extends ConsumerState<ProScreen> with WidgetsBindingObserv
                   radius: 20,
                   padding: const EdgeInsets.all(16),
                   child: Text(
-                    'Seul le propriétaire peut payer l’abonnement. Demandez-lui de passer à Pro.',
+                    tr('Seul le propriétaire peut payer l’abonnement. Demandez-lui de passer à Pro.'),
                     style: TextStyle(color: AppColors.muted),
                   ),
                 )
@@ -292,8 +298,8 @@ class _ProScreenState extends ConsumerState<ProScreen> with WidgetsBindingObserv
                   padding: const EdgeInsets.all(16),
                   child: Text(
                     s.online
-                        ? 'Cette durée n’est pas encore payable en ligne. Choisissez le mois ou l’année.'
-                        : 'Le paiement en ligne revient dans quelques instants. Réessayez un peu plus tard.',
+                        ? tr('Cette durée n’est pas encore payable en ligne. Choisissez le mois ou l’année.')
+                        : tr('Le paiement en ligne revient dans quelques instants. Réessayez un peu plus tard.'),
                     style: TextStyle(color: AppColors.muted),
                   ),
                 ),
@@ -308,13 +314,13 @@ class _ProScreenState extends ConsumerState<ProScreen> with WidgetsBindingObserv
                   children: [
                     const Icon(Icons.card_giftcard_rounded, color: Color(0xFFDB2777)),
                     const SizedBox(width: 10),
-                    const Expanded(
+                    Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text('Des mois gratuits', style: TextStyle(fontWeight: FontWeight.w800)),
+                          Text(tr('Des mois gratuits'), style: TextStyle(fontWeight: FontWeight.w800)),
                           Text(
-                            '4 commerçants invités qui s’abonnent : 1 mois Pro offert',
+                            tr('4 commerçants invités qui s’abonnent : 1 mois Pro offert'),
                             style: TextStyle(fontSize: 12.5),
                           ),
                         ],
@@ -340,7 +346,7 @@ class _ProScreenState extends ConsumerState<ProScreen> with WidgetsBindingObserv
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text('Payer en ligne', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
+          Text(tr('Payer en ligne'), style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
           const SizedBox(height: 10),
           // Moyens acceptés : logos du pays + carte bancaire
           Wrap(
@@ -352,13 +358,13 @@ class _ProScreenState extends ConsumerState<ProScreen> with WidgetsBindingObserv
                 _MethodChip(logo: PayLogo(m, size: 22), label: m.label),
               _MethodChip(
                 logo: Icon(Icons.credit_card_rounded, size: 20, color: AppColors.ink),
-                label: 'Carte',
+                label: tr('Carte'),
               ),
             ],
           ),
           const SizedBox(height: 10),
           Text(
-            'Pro s’active tout seul dès que le paiement passe.',
+            tr('Pro s’active tout seul dès que le paiement passe.'),
             style: TextStyle(color: AppColors.muted, fontSize: 13.5),
           ),
           const SizedBox(height: 12),
@@ -368,11 +374,11 @@ class _ProScreenState extends ConsumerState<ProScreen> with WidgetsBindingObserv
             keyboardType: TextInputType.emailAddress,
             autocorrect: false,
             autofillHints: const [AutofillHints.email],
-            decoration: const InputDecoration(
-              labelText: 'Votre e-mail *',
-              hintText: 'ex. awa@gmail.com',
+            decoration: InputDecoration(
+              labelText: tr('Votre e-mail *'),
+              hintText: tr('ex. awa@gmail.com'),
               prefixIcon: Icon(Icons.mail_rounded),
-              helperText: 'Obligatoire : Chariow vous y envoie le reçu du paiement',
+              helperText: tr('Obligatoire : Chariow vous y envoie le reçu du paiement'),
             ),
           ),
           if (_onlineError != null) ...[
@@ -386,7 +392,7 @@ class _ProScreenState extends ConsumerState<ProScreen> with WidgetsBindingObserv
             child: BusyButton(
               key: const Key('pay_online'),
               accent: true,
-              label: 'Payer $amount',
+              label: tr('Payer {0}', [amount]),
               busy: _onlineBusy,
               onPressed: _payOnline,
             ),
@@ -397,7 +403,7 @@ class _ProScreenState extends ConsumerState<ProScreen> with WidgetsBindingObserv
             children: [
               Icon(Icons.lock_rounded, size: 14, color: AppColors.muted),
               const SizedBox(width: 4),
-              Text('Paiement sécurisé par Chariow', style: TextStyle(color: AppColors.muted, fontSize: 12)),
+              Text(tr('Paiement sécurisé par Chariow'), style: TextStyle(color: AppColors.muted, fontSize: 12)),
             ],
           ),
         ],
@@ -448,8 +454,8 @@ class _Hero extends StatelessWidget {
         const SizedBox(height: 6),
         Text(
           feature != null && !status.pro
-              ? '« ${feature!.label} » fait partie de XIM Pro.'
-              : 'Tout pour vendre plus : en boutique, en ligne et sur WhatsApp.',
+              ? tr('« {0} » fait partie de XIM Pro.', [feature!.label])
+              : tr('Tout pour vendre plus : en boutique, en ligne et sur WhatsApp.'),
           style: TextStyle(color: Colors.white.withValues(alpha: 0.92), fontSize: 13.5),
         ),
       ],
@@ -535,16 +541,16 @@ class _OnlineWaiting extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Text('Paiement en cours', style: TextStyle(fontWeight: FontWeight.w800)),
+              Text(tr('Paiement en cours'), style: TextStyle(fontWeight: FontWeight.w800)),
               const SizedBox(height: 3),
               Text(
-                'Terminez le paiement sur la page Chariow. Pro s’active ici dès qu’il est confirmé.',
+                tr('Terminez le paiement sur la page Chariow. Pro s’active ici dès qu’il est confirmé.'),
                 style: TextStyle(color: AppColors.muted, fontSize: 13),
               ),
             ],
           ),
         ),
-        TextButton(onPressed: onCheck, child: const Text('Vérifier')),
+        TextButton(onPressed: onCheck, child: Text(tr('Vérifier'))),
       ],
     ),
   );
@@ -566,9 +572,9 @@ class _OnlineDone extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Text('Paiement reçu, merci !', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
+              Text(tr('Paiement reçu, merci !'), style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
               const SizedBox(height: 3),
-              Text('XIM Pro est activé.', style: TextStyle(color: AppColors.muted, fontSize: 13)),
+              Text(tr('XIM Pro est activé.'), style: TextStyle(color: AppColors.muted, fontSize: 13)),
             ],
           ),
         ),
@@ -594,11 +600,14 @@ class _Pending extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Text('Paiement en cours de vérification', style: TextStyle(fontWeight: FontWeight.w800)),
+              Text(tr('Paiement en cours de vérification'), style: TextStyle(fontWeight: FontWeight.w800)),
               const SizedBox(height: 3),
               Text(
-                '${moneyShort(request.amount)} · ${request.method.label} · réf. ${request.reference}\n'
-                'Pro sera activé dès que nous aurons retrouvé le paiement.',
+                tr(
+                  '{0} · {1} · réf. {2}\n'
+                  'Pro sera activé dès que nous aurons retrouvé le paiement.',
+                  [moneyShort(request.amount), request.method.label, request.reference],
+                ),
                 style: TextStyle(color: AppColors.muted, fontSize: 13),
               ),
             ],
@@ -620,14 +629,14 @@ class ReferralScreen extends ConsumerWidget {
     final business = ref.watch(currentBusinessProvider).value;
     return AuroraScaffold(
       appBar: AppBar(
-        title: const Text('Parrainage', style: TextStyle(fontWeight: FontWeight.w800)),
+        title: Text(tr('Parrainage'), style: TextStyle(fontWeight: FontWeight.w800)),
       ),
       body: AsyncView<ReferralInfo>(
         value: info,
         onRetry: () => ref.invalidate(referralsProvider),
         data: (r) {
           final link = referralLink(ref.watch(apiBaseUrlProvider), r.code);
-          final message = referralMessage(business: business?.name ?? 'ma boutique', code: r.code, link: link);
+          final message = referralMessage(business: business?.name ?? tr('ma boutique'), code: r.code, link: link);
           return ListView(
             padding: const EdgeInsets.fromLTRB(16, 0, 16, 32),
             children: [
@@ -641,7 +650,7 @@ class ReferralScreen extends ConsumerWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      'Invitez ${r.perBonus} commerçants,\ngagnez 1 mois Pro',
+                      tr('Invitez {0} commerçants,\ngagnez 1 mois Pro', [r.perBonus]),
                       style: const TextStyle(
                         color: Colors.white,
                         fontWeight: FontWeight.w800,
@@ -651,9 +660,12 @@ class ReferralScreen extends ConsumerWidget {
                     ),
                     const SizedBox(height: 8),
                     Text(
-                      'Ils s’inscrivent avec votre code. Quand ${r.perBonus} d’entre eux ont payé leur premier '
-                      'abonnement, vous recevez ${r.bonusDays} jours de Pro. Et ainsi de suite : '
-                      '${r.perBonus} de plus, un mois de plus.',
+                      tr(
+                        'Ils s’inscrivent avec votre code. Quand {0} d’entre eux ont payé leur premier '
+                        'abonnement, vous recevez {1} jours de Pro. Et ainsi de suite : '
+                        '{2} de plus, un mois de plus.',
+                        [r.perBonus, r.bonusDays, r.perBonus],
+                      ),
                       style: TextStyle(color: Colors.white.withValues(alpha: 0.92), fontSize: 13.5),
                     ),
                     const SizedBox(height: 14),
@@ -677,8 +689,12 @@ class ReferralScreen extends ConsumerWidget {
                     const SizedBox(height: 6),
                     Text(
                       r.untilBonus == 1
-                          ? 'Plus qu’un filleul abonné avant votre mois offert !'
-                          : '${r.progress} sur ${r.perBonus} : encore ${r.untilBonus} filleuls abonnés pour un mois offert',
+                          ? tr('Plus qu’un filleul abonné avant votre mois offert !')
+                          : tr('{0} sur {1} : encore {2} filleuls abonnés pour un mois offert', [
+                              r.progress,
+                              r.perBonus,
+                              r.untilBonus,
+                            ]),
                       style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700, fontSize: 13),
                     ),
                     const SizedBox(height: 16),
@@ -704,11 +720,11 @@ class ReferralScreen extends ConsumerWidget {
                         const SizedBox(width: 8),
                         IconButton.filled(
                           key: const Key('copy_code'),
-                          tooltip: 'Copier le code',
+                          tooltip: tr('Copier le code'),
                           style: IconButton.styleFrom(backgroundColor: Colors.white.withValues(alpha: 0.25)),
                           onPressed: () async {
                             await Clipboard.setData(ClipboardData(text: r.code));
-                            if (context.mounted) showInfo(context, 'Code copié');
+                            if (context.mounted) showInfo(context, tr('Code copié'));
                           },
                           icon: const Icon(Icons.copy_rounded, color: Colors.white),
                         ),
@@ -728,7 +744,7 @@ class ReferralScreen extends ConsumerWidget {
                   ),
                   onPressed: () => ref.read(receiptActionsProvider).openWhatsApp(whatsAppUri(message)),
                   icon: const Icon(Icons.chat_rounded),
-                  label: const Text('Inviter sur WhatsApp'),
+                  label: Text(tr('Inviter sur WhatsApp')),
                 ),
               ),
               const SizedBox(height: 14),
@@ -739,11 +755,11 @@ class ReferralScreen extends ConsumerWidget {
                   ),
                   const SizedBox(width: 10),
                   Expanded(
-                    child: _Stat(value: '${r.subscribed}', label: 'abonnés'),
+                    child: _Stat(value: '${r.subscribed}', label: tr('abonnés')),
                   ),
                   const SizedBox(width: 10),
                   Expanded(
-                    child: _Stat(value: '${(r.daysEarned / 30).floor()}', label: 'mois gagnés'),
+                    child: _Stat(value: '${(r.daysEarned / 30).floor()}', label: tr('mois gagnés')),
                   ),
                 ],
               ),
@@ -753,7 +769,7 @@ class ReferralScreen extends ConsumerWidget {
                   radius: 20,
                   padding: const EdgeInsets.all(18),
                   child: Text(
-                    'Personne encore. Pensez à vos voisins de marché, vos fournisseurs, vos amis commerçants.',
+                    tr('Personne encore. Pensez à vos voisins de marché, vos fournisseurs, vos amis commerçants.'),
                     textAlign: TextAlign.center,
                     style: TextStyle(color: AppColors.muted),
                   ),
@@ -777,11 +793,11 @@ class ReferralScreen extends ConsumerWidget {
                           subtitle: Text(
                             [
                               if (x.city != null) x.city!,
-                              'inscrit le ${_day.format(x.joinedAt.toLocal())}',
+                              tr('inscrit le {0}', [_day.format(x.joinedAt.toLocal())]),
                             ].join(' · '),
                           ),
                           trailing: Text(
-                            x.rewarded ? 'Abonné' : 'Pas encore abonné',
+                            x.rewarded ? tr('Abonné') : tr('Pas encore abonné'),
                             style: TextStyle(
                               color: x.rewarded ? AppColors.green : AppColors.muted,
                               fontWeight: FontWeight.w800,
@@ -875,8 +891,8 @@ class _PromoEntryState extends ConsumerState<_PromoEntry> {
       showInfo(
         context,
         r.kind == 'days'
-            ? '${r.days} jours de Pro offerts. Merci !'
-            : 'Remise de ${r.percent} % sur votre prochain paiement',
+            ? tr('{0} jours de Pro offerts. Merci !', [r.days])
+            : tr('Remise de {0} % sur votre prochain paiement', [r.percent]),
       );
       setState(() => _open = false);
     } catch (e) {
@@ -894,7 +910,7 @@ class _PromoEntryState extends ConsumerState<_PromoEntry> {
           key: const Key('promo_open'),
           onPressed: () => setState(() => _open = true),
           icon: const Icon(Icons.local_offer_rounded, size: 18),
-          label: const Text('J’ai un code promo'),
+          label: Text(tr('J’ai un code promo')),
         ),
       );
     }
@@ -911,7 +927,7 @@ class _PromoEntryState extends ConsumerState<_PromoEntry> {
               autofocus: true,
               textCapitalization: TextCapitalization.characters,
               onSubmitted: (_) => _apply(),
-              decoration: const InputDecoration(labelText: 'Code promo', hintText: 'ex. TABASKI30'),
+              decoration: InputDecoration(labelText: tr('Code promo'), hintText: tr('ex. TABASKI30')),
             ),
           ),
           const SizedBox(width: 8),
@@ -920,7 +936,7 @@ class _PromoEntryState extends ConsumerState<_PromoEntry> {
             child: FilledButton(
               key: const Key('promo_apply'),
               onPressed: _busy ? null : _apply,
-              child: Text(_busy ? '…' : 'Valider'),
+              child: Text(_busy ? '…' : tr('Valider')),
             ),
           ),
         ],
@@ -953,14 +969,14 @@ class _PromoPayState extends ConsumerState<_PromoPay> {
   Future<void> _send() async {
     final method = _method ?? widget.status.methods.firstOrNull;
     if (method == null || _ref.text.trim().length < 4) {
-      showInfo(context, 'Entrez la référence de la transaction (reçue par SMS)');
+      showInfo(context, tr('Entrez la référence de la transaction (reçue par SMS)'));
       return;
     }
     setState(() => _busy = true);
     try {
       await ref.read(repoProvider).requestProPayment(cycle: widget.cycle, method: method, reference: _ref.text.trim());
       ref.invalidate(subscriptionProvider);
-      if (mounted) showInfo(context, 'Paiement envoyé : l’équipe XIM le vérifie, en général dans l’heure');
+      if (mounted) showInfo(context, tr('Paiement envoyé : l’équipe XIM le vérifie, en général dans l’heure'));
     } catch (e) {
       if (mounted) showError(context, e);
     } finally {
@@ -985,7 +1001,7 @@ class _PromoPayState extends ConsumerState<_PromoPay> {
               const SizedBox(width: 8),
               Expanded(
                 child: Text(
-                  'Code ${promo.code} : -${promo.percent} %',
+                  tr('Code {0} : -{1} %', [promo.code, promo.percent]),
                   style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 16),
                 ),
               ),
@@ -996,7 +1012,7 @@ class _PromoPayState extends ConsumerState<_PromoPay> {
           Text.rich(
             TextSpan(
               children: [
-                const TextSpan(text: 'À payer : '),
+                TextSpan(text: tr('À payer : ')),
                 TextSpan(
                   text: moneyShort(s.priceOf(widget.cycle)),
                   style: const TextStyle(fontWeight: FontWeight.w900),
@@ -1007,7 +1023,7 @@ class _PromoPayState extends ConsumerState<_PromoPay> {
           ),
           if (s.payTo != null) ...[
             const SizedBox(height: 6),
-            Text('Envoyez le montant : ${s.payTo}', style: TextStyle(color: AppColors.muted)),
+            Text(tr('Envoyez le montant : {0}', [s.payTo]), style: TextStyle(color: AppColors.muted)),
           ],
           const SizedBox(height: 10),
           Wrap(
@@ -1026,13 +1042,13 @@ class _PromoPayState extends ConsumerState<_PromoPay> {
           TextField(
             key: const Key('promo_reference'),
             controller: _ref,
-            decoration: const InputDecoration(
-              labelText: 'Référence de la transaction',
-              hintText: 'Reçue par SMS après le paiement',
+            decoration: InputDecoration(
+              labelText: tr('Référence de la transaction'),
+              hintText: tr('Reçue par SMS après le paiement'),
             ),
           ),
           const SizedBox(height: 12),
-          BusyButton(key: const Key('promo_paid'), label: 'J’ai payé', busy: _busy, accent: true, onPressed: _send),
+          BusyButton(key: const Key('promo_paid'), label: tr('J’ai payé'), busy: _busy, accent: true, onPressed: _send),
         ],
       ),
     );

@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'display.dart';
+import 'i18n.dart';
 
 /// Montants masqués partout dans l'app (réglage du téléphone, gardé entre les lancements).
 final amountsHiddenProvider = Provider<bool>((ref) => ref.watch(displaySettingsProvider).hideAmounts);
@@ -27,7 +28,7 @@ class AmountsEye extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final hidden = ref.watch(amountsHiddenProvider);
     return IconButton(
-      tooltip: hidden ? 'Afficher les montants' : 'Masquer les montants',
+      tooltip: hidden ? tr('Afficher les montants') : tr('Masquer les montants'),
       constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
       padding: EdgeInsets.zero,
       onPressed: () {
