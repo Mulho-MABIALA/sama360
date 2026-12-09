@@ -13,6 +13,15 @@ uniquement dans Render (ou dans le `.env` du serveur).
 | Fichiers (logos, photos) | Cloudflare R2 | gratuit jusqu'à 10 Go |
 | Codes de connexion (SMS ou WhatsApp) | Twilio Verify (tous pays) | paiement à l'usage : ≈ 0,05 $ par connexion + prix du SMS |
 | Assistant IA, facture en photo (facultatif) | API Anthropic (console.anthropic.com) | paiement à l'usage |
+| Notifications push | Firebase Cloud Messaging (FCM) | gratuit, sans limite de messages |
+
+L'app web (`/app`) et le back office (`/admin`) ne sont **pas** sur Firebase Hosting : ils sont dans la même
+image que l'API, sur Render. Firebase ne sert qu'aux notifications push (offre gratuite Spark suffisante,
+aucune carte bancaire nécessaire).
+
+**Limites de l'offre gratuite de Render** : le service s'endort après 15 minutes sans visite et met
+environ une minute à se réveiller (la première ouverture de l'app est lente) ; 750 heures par mois.
+Pour de vrais clients, passer le service web en « Starter » : il ne s'endort plus.
 
 Vérifier les prix du moment sur les sites de chaque service.
 

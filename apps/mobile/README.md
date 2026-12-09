@@ -1,7 +1,7 @@
-# Sama360 — app mobile (Flutter)
+# XIM — app mobile et web (Flutter)
 
-Application des commerçants : connexion par SMS, accueil avec le résumé du jour, caisse,
-stock, carnet de crédit. Elle parle à l'API de `apps/api`.
+Application des commerçants (Android, iPhone, web sur `/app`) et back office XIM (`lib/admin_main.dart`,
+web sur `/admin`). Elle parle à l'API de `apps/api`. En français et en anglais (voir « Langues »).
 
 | Accueil | Caisse | Stock | Carnet de crédit |
 | --- | --- | --- | --- |
@@ -34,7 +34,8 @@ Sous Windows, autoriser Node.js dans le pare-feu si le téléphone ne joint pas 
 
 ```text
 lib/
-├── main.dart                 # point d'entrée, thème, localisation fr
+├── main.dart                 # point d'entrée, thème, langue (fr / en)
+├── admin_main.dart           # back office XIM (web /admin), en français
 ├── router.dart               # navigation + redirections selon la session
 ├── core/
 │   ├── api/api_client.dart   # Dio : jeton, X-Business-Id, rafraîchissement unique, erreurs
@@ -42,7 +43,10 @@ lib/
 │   ├── models.dart           # modèles alignés sur les réponses de l'API
 │   ├── repositories.dart     # toutes les routes utilisées, typées
 │   ├── providers.dart        # état Riverpod (entreprise, résumé, stock, crédits…)
+│   ├── i18n.dart             # tr(), plural(), langue choisie (languageProvider)
+│   ├── language_picker.dart  # choix FR · EN (connexion, Profil → Langue)
 │   └── theme.dart, format.dart, widgets.dart
+├── l10n/                     # dictionnaire anglais (en.dart, en_core.dart)
 └── features/
     ├── auth/                 # téléphone → code → nom
     ├── business/             # choisir / créer une entreprise
@@ -50,8 +54,12 @@ lib/
     ├── sales/                # caisse et panier
     ├── inventory/            # stock, entrées, nouveaux produits
     ├── customers/            # carnet de crédit, fiche client, remboursements
+    ├── guide/                # présentation de bienvenue et tutoriels pas à pas
+    ├── admin/                # écrans du back office
     └── shell/                # barre du bas, compte, démarrage
 ```
+(et les autres services : `invoicing/`, `purchasing/`, `delivery/`, `booking/`, `shop/`, `loyalty/`,
+`reports/`, `cash/`, `team/`, `documents/`, `pro/`…)
 
 Points importants :
 - **Ventes sans doublon** : chaque panier reçoit un identifiant (UUID v7) au premier encaissement ;
@@ -84,11 +92,44 @@ SAMA_API_URL=http://localhost:3000 SAMA_OTP_LOG=chemin/vers/api.log flutter test
 SAMA_SCREENSHOTS=1 flutter test test/screenshots_test.dart --update-goldens
 ```
 
+## Langues
+
+L'app est en **français** et en **anglais**. La langue se choisit dès la connexion (FR · EN en haut de
+l'écran) ou dans Profil → Langue ; elle est gardée sur le téléphone. Au premier lancement, l'app prend
+la langue du téléphone (anglais, sinon français). Le back office reste en français.
+
+**Écrire un texte affiché** : toujours en français, entouré de `tr()` ; les valeurs variables en `{0}`, `{1}`…
+
+```dart
+Text(tr('Recevoir le code'))
+tr('Envoyé {0} au {1}', [canal, numero])
+plural(n, '{0} vente', '{0} ventes')            // singulier / pluriel
+```
+
+- Le dictionnaire anglais est `lib/l10n/en_core.dart`, généré depuis `tool/i18n_en.json`
+  (`{ "texte français": "English text" }`). Une phrase absente s'affiche en français : rien ne casse.
+- Les valeurs **enregistrées** (unités, métiers, rôles, couleurs) restent en français sur le serveur ;
+  on les traduit seulement à l'affichage (`tr(unit)`), pour qu'une même boutique serve des membres de langues différentes.
+- Dates et nombres : `DateFormat(…, appLocale)` et les fonctions de `core/format.dart`.
+
+**Outils** (`tool/`, Python 3) :
+
+| Script | Rôle |
+| --- | --- |
+| `i18n_wrap.py fichiers…` | entoure les textes affichés de `tr()` et retire les `const` qui gênent (`--dry` pour voir) |
+| `i18n_plurals.py`, `i18n_enums.py`, `i18n_fields.py` | pluriels `${n > 1 ? 's' : ''}`, libellés d'enums, champs de données const |
+| `i18n_left.py fichiers…` | liste les textes français oubliés (`--data` : données const) |
+| `i18n_keys.py fichiers…` | liste toutes les clés utilisées (JSON) |
+| `i18n_build.py tool/i18n_en.json lib/l10n/en_core.dart enCore "…" [clés.json]` | régénère le dictionnaire |
+
+Après un nouvel écran : `i18n_wrap.py` sur le fichier, ajouter les traductions dans `tool/i18n_en.json`,
+`i18n_build.py`, puis `flutter test test/i18n_test.dart` (mêmes `{0}` en français et en anglais,
+principaux écrans ouverts en anglais sans erreur).
+
 ## Prochaines étapes
 
-- Mode hors ligne (base locale + synchronisation `/v1/sync`).
-- Impression / partage du reçu après une vente.
-- Factures et devis PDF, paiements Wave / Orange Money en ligne.
+- Serveur en anglais (erreurs, notifications, reçus PDF du serveur, page de la boutique).
+- Publication Play Store et App Store.
 
 ## Mode hors ligne
 

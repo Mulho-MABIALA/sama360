@@ -1,18 +1,24 @@
-# Sama360
+# XIM (anciennement Sama360)
 
-Super app multiservice pour commerçants, prestataires et petites entreprises (Sénégal d'abord).
-Un seul compte, plusieurs services : ventes, stock, facturation, boutique en ligne, paiements, documents.
+App de gestion pour commerçants, prestataires et petites entreprises d'Afrique de l'Ouest et centrale
+(Sénégal, Côte d'Ivoire, Congo). Un seul compte, plusieurs services : caisse, stock, clients et crédits,
+factures et devis, achats fournisseurs, livraisons, réservation en ligne, boutique en ligne, fidélité,
+rapports, équipe, documents. Abonnement **XIM Pro** payé en ligne (Chariow).
+
+L'app existe en **français et en anglais** (choix à la connexion ou dans Profil → Langue) ;
+voir [Langues](#langues).
 
 Ce dépôt est un monorepo :
 
 | Dossier | Contenu |
 | --- | --- |
-| `apps/api` | API NestJS + worker d'événements (TypeScript) |
-| `apps/mobile` | App Flutter des commerçants (voir `apps/mobile/README.md`) |
+| `apps/api` | API NestJS + worker d'événements (TypeScript), page publique des boutiques (`/s/<adresse>`) |
+| `apps/mobile` | App Flutter : Android, iPhone et web (`/app`), plus le back office XIM (`lib/admin_main.dart`, servi sur `/admin`) — voir `apps/mobile/README.md` |
 | `packages/contracts` | Types partagés : événements de domaine, permissions, rôles |
 | `infra` | docker-compose local (Redis, PostgreSQL optionnel) |
 
-Le back-office React et les boutiques Next.js viendront dans `apps/`.
+Une seule image Docker (`Dockerfile`) contient l'API, l'app web et le back office : tout est hébergé
+sur **Render**. Firebase ne sert qu'aux **notifications push** (Firebase Cloud Messaging).
 
 
 > **Mise en ligne** (Render, SMS Orange, fichiers sur Cloudflare R2, ou serveur à soi) : voir [DEPLOY.md](DEPLOY.md).
@@ -148,6 +154,16 @@ Toutes les erreurs : `{ "error": { "code", "message", "details?" } }`.
 
 Rôles système : `owner` (tout), `manager`, `cashier`, `accountant` — voir `migrations/0001_core.sql`.
 
+## Langues
+
+- **App** (`apps/mobile`) : français et anglais. Le texte français du code sert de clé :
+  `tr('Recevoir le code')`, `tr('Bonjour {0}', [nom])`, `plural(n, '{0} vente', '{0} ventes')`.
+  La traduction anglaise est dans `lib/l10n/en_core.dart` ; une phrase sans traduction s'affiche en français.
+  Détails et outils : `apps/mobile/README.md`, section « Langues ».
+- **Back office** : reste en français.
+- **Serveur** (messages d'erreur, notifications, reçus et page de la boutique) : encore en français,
+  traduction prévue (étape 3).
+
 ## Tests
 
 ```bash
@@ -157,10 +173,16 @@ pnpm test:e2e    # bout en bout : TEST_DATABASE_URL (base vide, rôle non superu
 
 La CI GitHub Actions lance build, typecheck, tests unitaires et e2e (PostgreSQL 16 + Redis).
 
-## Prochaines étapes
+## Où en est le projet
 
-1. ~~Module **sales** + **inventory**~~ ✔ (caisse, carnet de crédit, dépenses, résumé, stock).
-2. Synchronisation hors ligne (`/v1/sync/push`, `/v1/sync/pull`).
-3. **invoicing** + génération PDF, puis **payments** (agrégateur Wave / Orange Money).
-4. Fournisseur OTP réel (SMS / WhatsApp Business).
-5. ~~App Flutter branchée sur cette API~~ ✔ (connexion, accueil, caisse, stock, crédits).
+Fait : caisse et clôture, stock et inventaire, clients et crédits, relances, factures et devis, achats
+fournisseurs et facture en photo, livraisons, réservation en ligne, boutique en ligne complète, fidélité,
+rapports et analyses, équipe et points de vente, documents, assistant IA, XIM Pro (Chariow), codes de
+connexion Twilio Verify, notifications push, mode hors ligne des ventes, back office XIM,
+présentation de bienvenue et tutoriels, app en français et en anglais.
+
+À venir :
+1. Serveur en anglais : langue de chaque utilisateur gardée sur le serveur, erreurs, notifications,
+   reçus PDF et page de la boutique traduits.
+2. Publication Play Store (voir [PLAYSTORE.md](PLAYSTORE.md)) et App Store.
+3. Passage de Render en offre payante (« Starter ») avant les premiers vrais clients.
