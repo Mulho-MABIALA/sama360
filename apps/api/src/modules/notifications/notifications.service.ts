@@ -630,7 +630,8 @@ export class NotificationsService {
     const out: Msg[] = [];
     if (r.products > FREE_LIMITS.products)
       out.push(msg('l’ajout de produits (vous en avez {0}, {1} en gratuit)', [r.products, FREE_LIMITS.products]));
-    if (r.staff > 0) out.push(r.staff === 1 ? msg('votre vendeur') : msg('vos {0} vendeurs', [r.staff]));
+    if (r.staff > FREE_LIMITS.sellers)
+      out.push(msg('l’ajout de vendeurs (vous en avez {0}, {1} en gratuit)', [r.staff, FREE_LIMITS.sellers]));
     if (r.orders > 0)
       out.push(
         pl(r.orders, 'la boutique en ligne ({0} commande ce mois)', 'la boutique en ligne ({0} commandes ce mois)'),

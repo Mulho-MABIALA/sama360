@@ -3820,7 +3820,24 @@ describe('Socle XIM (e2e)', () => {
       );
       const locked = await http.post('/v1/couriers').set(I()).send({ name: 'Modou' }).expect(402);
       expect(locked.body.error).toMatchObject({ code: 'PRO_REQUIRED', details: { feature: 'delivery' } });
-      await http.post('/v1/members').set(I()).send({ phone: '+221770010003', roleKey: 'cashier' }).expect(402);
+      // Gratuit : un vendeur, pas de gérant
+      const mgr = await http
+        .post('/v1/members')
+        .set(I())
+        .send({ phone: '+221770010004', roleKey: 'manager' })
+        .expect(402);
+      expect(mgr.body.error).toMatchObject({ code: 'PRO_REQUIRED', details: { feature: 'team', limit: 1 } });
+      await http.post('/v1/members').set(I()).send({ phone: '+221770010003', roleKey: 'cashier' }).expect(201);
+      const second = await http
+        .post('/v1/members')
+        .set(I())
+        .send({ phone: '+221770010005', roleKey: 'cashier' })
+        .expect(402);
+      expect(second.body.error).toMatchObject({ code: 'PRO_REQUIRED', details: { feature: 'team', limit: 1 } });
+      const seller = (await http.get('/v1/members').set(I()).expect(200)).body.find(
+        (m: { phone: string }) => m.phone === '+221770010003',
+      );
+      await http.patch(`/v1/members/${seller.id}`).set(I()).send({ roleKey: 'manager' }).expect(402);
       await http.get('/v1/reports/insights').set(I()).expect(402);
       await http.get(`/v1/public/shops/${slug}`).expect(404); // boutique en ligne fermée
       await http.get('/v1/catalog/products').set(I()).expect(200);
@@ -3849,7 +3866,7 @@ describe('Socle XIM (e2e)', () => {
       expect(hist.body.error).toMatchObject({ code: 'PRO_REQUIRED', details: { feature: 'history', days: 30 } });
       const offer = (await http.get('/v1/subscription').set(I()).expect(200)).body;
       expect(offer.prices).toEqual({ weekly: 1500, monthly: 5000, yearly: 50000 });
-      expect(offer.freeLimits).toEqual({ products: 50, historyDays: 30 });
+      expect(offer.freeLimits).toEqual({ products: 50, historyDays: 30, sellers: 1 });
       expect(offer.features.map((f: { key: string }) => f.key)).toEqual(expect.arrayContaining(['catalog', 'history']));
 
       // Rappel de fin d'essai à J-3, avec ce que CE commerçant va perdre
@@ -5505,7 +5522,46 @@ describe('Socle XIM (e2e)', () => {
       await http.post('/v1/auth/otp/verify').send({ phone: '+221700000777', code: '111111' }).expect(400);
       const ok = await http.post('/v1/auth/otp/verify').send({ phone: '+221700000777', code: '246810' }).expect(200);
       expect(ok.body.accessToken).toBeTruthy();
-    });
+
+      // Boutique déjà remplie : pas d'écran de création, Pro, produits, clients, ventes des 4 semaines
+      expect(ok.body.isNewUser).toBe(false);
+      expect(ok.body.user.fullName).toBe('Awa Diop');
+      const shops = (await http.get('/v1/me').set(auth(ok.body.accessToken)).expect(200)).body.businesses as {
+        id: string;
+        name: string;
+      }[];
+      expect(shops.map((b) => b.name)).toEqual(['Boutique Awa']);
+      const D = () => auth(ok.body.accessToken, shops[0].id);
+      expect((await http.get('/v1/subscription').set(D()).expect(200)).body.pro).toBe(true);
+      const products = (await http.get('/v1/catalog/products').set(D()).expect(200)).body;
+      expect(products.data).toHaveLength(16);
+      const to = new Date().toISOString().slice(0, 10);
+      const from = new Date(Date.now() - 27 * 86_400_000).toISOString().slice(0, 10);
+      const overview = async () =>
+        (await http.get(`/v1/reports/overview?from=${from}&to=${to}`).set(D()).expect(200)).body;
+      const count = (await overview()).salesCount;
+      expect(count).toBeGreaterThan(80);
+      const debtors = (await http.get('/v1/sales/debtors').set(D()).expect(200)).body;
+      expect((debtors.items ?? debtors).length).toBeGreaterThan(0);
+
+      // Reconnexion : même boutique, rien en double
+      await dbs.db.execute(sql`DELETE FROM core.otp_codes WHERE phone = '+221700000777'`);
+      await http.post('/v1/auth/otp/request').send({ phone: '+221700000777' }).expect(200);
+      const again = await http.post('/v1/auth/otp/verify').send({ phone: '+221700000777', code: '246810' }).expect(200);
+      expect((await http.get('/v1/me').set(auth(again.body.accessToken)).expect(200)).body.businesses).toHaveLength(1);
+      expect((await overview()).salesCount).toBe(count);
+
+      // La boutique de démonstration crée beaucoup d'événements : on les traite avant les tests suivants
+      while ((await relay.relayOnce()) > 0);
+      const queue = (
+        relay as unknown as { ensureQueue(): { getJobCounts(...s: string[]): Promise<Record<string, number>> } }
+      ).ensureQueue();
+      await waitFor(
+        () => queue.getJobCounts('waiting', 'active', 'delayed'),
+        (c) => c.waiting + c.active + c.delayed === 0,
+        120_000,
+      );
+    }, 180_000);
   });
 
   describe('Pages légales et suppression du compte depuis le web', () => {

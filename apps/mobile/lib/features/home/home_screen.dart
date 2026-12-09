@@ -227,7 +227,6 @@ const _team = _Service(
   Color(0xFFDB2777),
   route: '/team',
   art: 'equipe',
-  pro: ProFeature.team,
   perm: 'members:read',
   svc: BizService.team,
   desc: 'Ajouter vos vendeurs et gérants, choisir ce qu’ils peuvent faire',

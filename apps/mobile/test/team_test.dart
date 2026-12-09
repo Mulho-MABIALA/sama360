@@ -32,6 +32,20 @@ void main() {
     expect(t, contains('+221 78 111 22 33'));
   });
 
+  testWidgets('version gratuite : l’équipe reste ouverte, avec un vendeur', (tester) async {
+    phoneSize(tester);
+    final repo = FakeRepo()..proUntil = null;
+    await pumpSama(tester, location: '/team', repo: repo);
+    expect(find.byKey(const Key('team_free_note')), findsOneWidget);
+    expect(find.text('Version gratuite : 1 vendeur'), findsOneWidget);
+    expect(find.text('Inviter'), findsOneWidget);
+
+    // Pro : pas de note
+    final pro = FakeRepo();
+    await pumpSama(tester, location: '/team', repo: pro);
+    expect(find.byKey(const Key('team_free_note')), findsNothing);
+  });
+
   testWidgets('l’équipe : membres, rôles et invitations en attente', (tester) async {
     phoneSize(tester);
     await pumpSama(tester, location: '/team');

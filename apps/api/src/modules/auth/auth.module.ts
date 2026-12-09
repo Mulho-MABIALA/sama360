@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 import { JwtModule } from '@nestjs/jwt';
+import { DemoModule } from '../demo/demo.module';
 import { FilesModule } from '../files/files.module';
 import { NotificationsModule } from '../notifications/notifications.module';
 import { AuthController } from './auth.controller';
@@ -8,7 +9,7 @@ import { MeController } from './me.controller';
 import { ConsoleOtpSender, createOtpSender, OTP_SENDER } from './otp-sender';
 
 @Module({
-  imports: [JwtModule.register({}), FilesModule, NotificationsModule],
+  imports: [JwtModule.register({}), FilesModule, NotificationsModule, DemoModule],
   controllers: [AuthController, MeController],
   providers: [
     AuthService,

@@ -32,8 +32,8 @@ const proBadgeText = Color(0xFF9A3412);
 /// Ce qui reste gratuit, pour rassurer.
 String freeFeatures(ProStatus s) => tr(
   'ventes, caisse, stock (jusqu’à {0} produits), clients et crédits, dépenses, factures, '
-  'rapports des {1} derniers jours',
-  [s.freeProducts, s.freeHistoryDays],
+  'rapports des {1} derniers jours, {2} vendeur',
+  [s.freeProducts, s.freeHistoryDays, s.freeSellers],
 );
 
 /// Message de parrainage envoyé sur WhatsApp.

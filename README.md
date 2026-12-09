@@ -5,6 +5,14 @@ App de gestion pour commerçants, prestataires et petites entreprises d'Afrique 
 factures et devis, achats fournisseurs, livraisons, réservation en ligne, boutique en ligne, fidélité,
 rapports, équipe, documents. Abonnement **XIM Pro** payé en ligne (Chariow).
 
+**Gratuit** : vendre, caisse, stock (50 produits), clients et crédits, dépenses, factures, rapports des
+30 derniers jours, **un vendeur**. **XIM Pro** : produits illimités, tout l'historique, gérants,
+comptables et vendeurs en plus, boutique en ligne, livraisons, réservation en ligne, assistant…
+(limites dans `apps/api/src/shared/plans.ts`).
+
+**Compte de démonstration** (`REVIEW_PHONE` / `REVIEW_CODE`) : boutique « Boutique Awa » déjà
+remplie, créée à la première connexion, ventes complétées à chaque connexion — voir `PLAYSTORE.md`.
+
 L'app et le serveur existent en **français et en anglais** (choix à la connexion ou dans Profil → Langue) ;
 voir [Langues](#langues).
 

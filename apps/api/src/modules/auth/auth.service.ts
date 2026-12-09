@@ -10,6 +10,7 @@ import { normalizePhone } from '../../shared/phone';
 import { generateOtp, generateRefreshToken, hmac, safeEqualHex } from './crypto';
 import { OTP_SENDER, OtpChannel, OtpSender } from './otp-sender';
 import { NotificationsService } from '../notifications/notifications.service';
+import { DemoService, DEMO_OWNER } from '../demo/demo.service';
 import { Lang, dateTimeOf, msg } from '../../shared/i18n/i18n';
 
 /** Renvoyer un code par le même moyen : 3 minutes (le code reste valable 5 minutes). */
@@ -45,6 +46,7 @@ export class AuthService {
     private readonly jwt: JwtService,
     @Inject(OTP_SENDER) private readonly sender: OtpSender,
     private readonly notifications: NotificationsService,
+    private readonly demo: DemoService,
   ) {}
 
   requirePhone(raw: string): string {
@@ -228,6 +230,19 @@ export class AuthService {
 
     if (!result.ok) {
       throw new AppError('OTP_INVALID', 'Code incorrect', 400, { remainingAttempts: result.remainingAttempts });
+    }
+    // Compte de démonstration : boutique remplie et ventes à jour, sans passer par la création du profil
+    if (this.isReview(phone)) {
+      try {
+        await this.demo.ensure(result.session.user.id);
+        result.session = {
+          ...result.session,
+          isNewUser: false,
+          user: { ...result.session.user, fullName: result.session.user.fullName ?? DEMO_OWNER },
+        };
+      } catch (err) {
+        this.logger.error(`Boutique de démonstration impossible : ${(err as Error).message}`);
+      }
     }
     // Connexion sur un appareil jamais vu alors que le compte est ouvert ailleurs : prévenir les autres appareils
     if (result.newDevice) {

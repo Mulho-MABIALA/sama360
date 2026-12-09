@@ -98,6 +98,28 @@ class _TeamScreenState extends ConsumerState<TeamScreen> {
                     ),
                   ],
                 ),
+                if (!ref.watch(isProProvider) && canInvite)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 12),
+                    child: Material(
+                      key: const Key('team_free_note'),
+                      color: AppColors.surface(0.7),
+                      borderRadius: BorderRadius.circular(16),
+                      child: ListTile(
+                        leading: const Icon(Icons.workspace_premium_rounded, color: Color(0xFFB45309)),
+                        title: Text(
+                          tr('Version gratuite : 1 vendeur'),
+                          style: const TextStyle(fontWeight: FontWeight.w800),
+                        ),
+                        subtitle: Text(tr('Gérant, comptable ou plus de vendeurs : avec XIM Pro.')),
+                        onTap: () => showProOffer(
+                          context,
+                          message: tr('Gérant, comptable ou plus de vendeurs : avec XIM Pro.'),
+                          feature: 'team',
+                        ),
+                      ),
+                    ),
+                  ),
                 const SizedBox(height: 14),
                 for (final m in list)
                   Padding(

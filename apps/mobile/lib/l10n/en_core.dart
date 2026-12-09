@@ -1115,6 +1115,7 @@ const enCore = <String, String>{
   'Gère tout sauf l’abonnement : ventes, stock, achats, clients, rapports, invitations.':
       'Manages everything except the subscription: sales, stock, purchases, customers, reports, invitations.',
   'Gérant': 'Manager',
+  'Gérant, comptable ou plus de vendeurs : avec XIM Pro.': 'Manager, accountant or more sellers: with XIM Pro.',
   'Gérer': 'Manage',
   'Gérer les points de vente': 'Manage outlets',
   'Habits & chaussures': 'Clothes & shoes',
@@ -1746,6 +1747,7 @@ const enCore = <String, String>{
       'Share your link: customers pick a free slot themselves.',
   'Partagez-le': 'Share it',
   'Partie en livraison': 'Out for delivery',
+  'Pas de bénéfices, d’achats ni de rapports.': 'No profits, purchases or reports.',
   'Pas de commande pour l’instant.\nPartagez votre lien sur WhatsApp !': 'No orders yet.\nShare your link on WhatsApp!',
   'Pas de comparaison': 'No comparison',
   'Pas de connexion pour l’instant. La vente est bien enregistrée sur ce téléphone et sera envoyée automatiquement dès le retour du réseau.':
@@ -2507,6 +2509,8 @@ const enCore = <String, String>{
   'Variantes retirées': 'Variants removed',
   'Variantes · {0}': 'Variants · {0}',
   'Ven': 'Fri',
+  'Vend, encaisse et tient sa caisse. Voit le stock (sans prix d’achat), les clients et ses propres ventes. ':
+      'Sells, collects payments and runs their register. Sees stock (without purchase prices), customers and their own sales. ',
   'Vend, encaisse et tient sa caisse. Voit le stock (sans prix d’achat), les clients et ses propres ventes. Pas de bénéfices, d’achats ni de rapports.':
       'Sells, collects payments and runs their register. Sees stock (without purchase prices), customers and their own sales. No profits, purchases or reports.',
   'Vendeur': 'Seller',
@@ -2563,6 +2567,7 @@ const enCore = <String, String>{
   'Ventes, produits, stock, clients, crédits, factures et photos sont effacés pour de bon après 30 jours.':
       'Sales, products, stock, customers, credit, invoices and photos are deleted for good after 30 days.',
   'Venu': 'Came',
+  'Version gratuite : 1 vendeur': 'Free version: 1 seller',
   'Vert': 'Green',
   'Vide : offerte': 'Empty: free',
   'Vide : pas de promo': 'Empty: no sale price',
@@ -2798,8 +2803,8 @@ const enCore = <String, String>{
   'vendre caisse encaisser ticket panier': 'sell register checkout ticket cart vendre caisse encaisser panier',
   'ventes recu historique annuler': 'sales receipt history cancel ventes recu historique annuler',
   'ventes à crédit': 'credit sales',
-  'ventes, caisse, stock (jusqu’à {0} produits), clients et crédits, dépenses, factures, rapports des {1} derniers jours':
-      'sales, register, stock (up to {0} products), customers and credit, expenses, invoices, reports for the last {1} days',
+  'ventes, caisse, stock (jusqu’à {0} produits), clients et crédits, dépenses, factures, rapports des {1} derniers jours, {2} vendeur':
+      'sales, register, stock (up to {0} products), customers and credit, expenses, invoices, reports for the last {1} days, {2} seller',
   'votre boutique': 'your shop',
   'votre facture': 'your invoice',
   'vs {0} la période précédente': 'vs {0} the previous period',

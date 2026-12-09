@@ -370,6 +370,10 @@ export const EN: Record<string, string> = {
   Venu: 'Came',
   'Version gratuite : rapports des {0} derniers jours. Passez à Pro pour tout votre historique':
     'Free version: reports for the last {0} days. Upgrade to Pro for your full history',
+  'Version gratuite : un vendeur. Passez à Pro pour ajouter un gérant ou un comptable':
+    'Free version: one seller. Upgrade to Pro to add a manager or an accountant',
+  'Version gratuite : {0} vendeur. Passez à Pro pour en ajouter d’autres':
+    'Free version: {0} seller. Upgrade to Pro to add more',
   'Vos ventes, votre stock et vos clients restent là. Passez à Pro pour retrouver le reste.':
     'Your sales, stock and customers stay. Upgrade to Pro to get the rest back.',
   'Votre abonnement XIM Pro': 'Your XIM Pro subscription',
@@ -415,6 +419,7 @@ export const EN: Record<string, string> = {
   'les livraisons': 'deliveries',
   lundi: 'Monday',
   'l’ajout de produits (vous en avez {0}, {1} en gratuit)': 'adding products (you have {0}, {1} on the free plan)',
+  'l’ajout de vendeurs (vous en avez {0}, {1} en gratuit)': 'adding sellers (you have {0}, {1} on the free plan)',
   'l’heure de fermeture doit suivre l’ouverture': 'closing time must be after opening time',
   mardi: 'Tuesday',
   mercredi: 'Wednesday',
@@ -435,8 +440,6 @@ export const EN: Record<string, string> = {
   'un vendeur': 'a seller',
   'une entrée de stock doit être positive': 'stock in must be positive',
   vendredi: 'Friday',
-  'vos {0} vendeurs': 'your {0} sellers',
-  'votre vendeur': 'your seller',
   '{0} : fonction XIM Pro': '{0}: XIM Pro feature',
   '{0} : {1} au lieu de {2}{3}{4}': '{0}: {1} instead of {2}{3}{4}',
   '{0} : {1} disponible(s) à {2}': '{0}: {1} available at {2}',

@@ -1,13 +1,16 @@
 # Publier XIM sur le Play Store
 
 Tout ce qu'il faut, dans l'ordre : le compte Play Console, la clé de signature, le fichier à
-envoyer, la fiche et les questionnaires. Les visuels (icône, bannière, 8 captures) sont prêts dans
-`apps/mobile/store/playstore/` ; pour les refaire après un changement d'écran :
+envoyer, la fiche (français et anglais) et les questionnaires. Les visuels (icône, bannière,
+8 captures) sont prêts dans `apps/mobile/store/playstore/` (français) et
+`apps/mobile/store/playstore/en/` (anglais) ; pour les refaire après un changement d'écran :
 
 ```bash
 cd apps/mobile
 SAMA_SCREENSHOTS=1 flutter test test/store_screenshots_test.dart --update-goldens
 python3 store/compose_store.py
+SAMA_LANG=en SAMA_SCREENSHOTS=1 flutter test test/store_screenshots_test.dart --update-goldens
+python3 store/compose_store.py en
 ```
 
 ---
@@ -132,12 +135,19 @@ la clé de diffusion, nous gardons seulement la clé upload.
 > • Téléphonie : IMEI et garantie sur le reçu.
 > • Salon et prestataires : rendez-vous en ligne.
 >
+> 🔔 PRÉVENU AU BON MOMENT
+> • Stock bas ou épuisé, produits bientôt périmés, écart de caisse, caisse restée ouverte.
+> • Nouvelle commande en ligne, client qui n'a pas remboursé, facture en retard.
+> • Votre journée et votre bilan du mois, prêts à partager.
+>
 > 👥 EN ÉQUIPE
 > • Invitez vos vendeurs avec leur rôle : chacun voit ce qu'il doit voir.
 > • Code PIN et empreinte pour les actions sensibles.
 >
-> Gratuit pour commencer. XIM Pro débloque la boutique en ligne, les vendeurs,
-> les livraisons et l'assistant.
+> 🌍 En français et en anglais.
+>
+> Gratuit pour commencer, avec un vendeur. XIM Pro débloque la boutique en ligne,
+> les gérants et vendeurs en plus, les livraisons et l'assistant.
 > Pour le Sénégal, la Côte d'Ivoire et le Congo.
 
 **Catégorie** : Entreprise · **Tags** : point de vente, gestion de stock, facturation.
@@ -155,6 +165,77 @@ la clé de diffusion, nous gardons seulement la clé upload.
 | Bannière 1024 × 500 | `banniere-1024x500.png` |
 | Captures téléphone (8) | `capture-1.png` … `capture-8.png` (1080 × 1920) |
 
+Fichiers anglais (fiche en-US) : les mêmes noms dans `store/playstore/en/`.
+
+### Fiche en anglais (en-US)
+
+Dans **Croissance → Présence sur le Store → Fiche principale → Gérer les traductions →
+Ajouter ses propres traductions → Anglais (États-Unis) – en-US**, coller les textes ci-dessous et
+envoyer les visuels de `store/playstore/en/`.
+
+**Name** :
+> XIM: POS, stock & online shop
+
+**Short description** :
+> Register, stock, customer credit and an online shop for small businesses.
+
+**Full description** :
+
+> XIM puts your whole shop in your pocket: sell, track your stock and customer credit,
+> and sell online, all from your phone.
+>
+> 💰 A FAST REGISTER
+> • Check out in seconds: cash, Wave, Orange Money, MTN MoMo, Moov, or on credit.
+> • Scan barcodes with the camera.
+> • Show your Wave QR code to the customer with the amount.
+> • Sell even without internet: the sale is sent as soon as the network is back.
+> • Receipts sent on WhatsApp or as PDF.
+>
+> 📦 STOCK ALWAYS UP TO DATE
+> • Stock goes down with every sale, with an alert before you run out.
+> • Sizes and colours (clothes, shoes), sell by the metre, by the kilo, by the carton.
+> • Supplier orders, receiving goods, average purchase price.
+> • Several outlets, transfers between shops.
+>
+> 📒 CUSTOMER CREDIT UNDER CONTROL
+> • Who owes you how much, and since when.
+> • Credit limit per customer, reminders on WhatsApp or SMS.
+> • Loyalty programme: points and rewards.
+>
+> 🛍️ YOUR ONLINE SHOP
+> • A page in your name, with a cover photo, to share on WhatsApp, Facebook, TikTok.
+> • Customers order without an account; delivery or pickup.
+> • WhatsApp statuses ready to post, with a link to the product.
+>
+> 📊 YOUR FIGURES, CLEAR
+> • Sold, earned, owed to you, day by day.
+> • Expenses, end-of-day register count, products that don't sell.
+>
+> 🔔 ALERTS AT THE RIGHT TIME
+> • Low or out-of-stock items, products about to expire, register differences.
+> • New online orders, customers who haven't repaid, overdue invoices.
+> • Your day and your monthly report, ready to share.
+>
+> 🧑‍🍳 FOR EVERY TRADE
+> • Restaurants: extras and options.
+> • Food shops: expiry dates.
+> • Phone shops: IMEI and warranty on the receipt.
+> • Salons and service providers: online booking.
+>
+> 👥 AS A TEAM
+> • Invite your sellers with their role: everyone sees what they need to see.
+> • PIN code and fingerprint for sensitive actions.
+>
+> 🌍 In English and French.
+>
+> Free to start, with one seller. XIM Pro unlocks the online shop, managers and more sellers,
+> deliveries and the assistant.
+> For Senegal, Côte d'Ivoire and Congo.
+
+**Notes de version** (première version) :
+> fr-FR : Première version de XIM : caisse, stock, crédits clients, boutique en ligne.
+> en-US : First release of XIM: register, stock, customer credit, online shop.
+
 ## 5. Questionnaires de la Play Console
 
 ### Accès à l'application (validation par Google)
@@ -163,8 +244,17 @@ dans Render, renseigner `REVIEW_PHONE` (ex. `+221700000777`, un numéro qui n'es
 et `REVIEW_CODE` (6 chiffres). Ce numéro reçoit toujours ce code, sans SMS.
 Dans la console : « Toutes ou certaines fonctionnalités sont limitées » →
 identifiant = le numéro (77 000 07 77 avec le Sénégal choisi), mot de passe = le code,
-instructions : « Choisir Sénégal, saisir le numéro, puis le code à 6 chiffres. Créer une entreprise
-pour découvrir la caisse. »
+instructions (en anglais, pour l'équipe de Google) :
+« Choose Senegal, enter the number, then the 6-digit code. A demo shop (Boutique Awa) is already
+filled with products, customers and four weeks of sales, with all Pro features on. The app can be
+switched to English with the FR · EN toggle on the login screen. The app then asks you to choose a
+4-digit PIN: any PIN works. »
+
+À la première connexion de ce numéro, le serveur crée la **boutique de démonstration**
+(« Boutique Awa », propriétaire « Awa Diop ») : 16 produits, 6 clients dont 2 avec un crédit,
+un fournisseur, des dépenses, des ventes sur les 28 derniers jours, et XIM Pro activé.
+À chaque connexion suivante, les jours sans vente sont complétés : le tableau de bord n'est jamais
+vide. Pratique aussi pour faire une démonstration à un commerçant.
 
 ### Annonces
 L'application ne contient **pas** d'annonces.

@@ -17,7 +17,7 @@ import { FileInterceptor } from '@nestjs/platform-express';
 import { z } from 'zod';
 import { BIZ_SERVICES } from '../../shared/services';
 import { AuthUser, TenantContext } from '../../shared/auth/auth.types';
-import { CurrentTenant, CurrentUser, RequirePermission, RequirePro } from '../../shared/auth/decorators';
+import { CurrentTenant, CurrentUser, RequirePermission } from '../../shared/auth/decorators';
 import { env } from '../../shared/config/env';
 import { AppError } from '../../shared/http/app-error';
 import { parse } from '../../shared/http/zod';
@@ -195,13 +195,12 @@ export class CoreController {
   }
 
   @Post('members')
-  @RequirePro('team')
   @RequirePermission('members:invite')
   invite(@CurrentTenant() tenant: TenantContext, @CurrentUser() user: AuthUser, @Body() body: unknown) {
     const input = parse(InviteMember, body);
     const phone = normalizePhone(input.phone, tenant.country);
     if (!phone) throw new AppError('PHONE_INVALID', 'Numéro de téléphone invalide', 422);
-    return this.members.invite(tenant.businessId, user.id, { ...input, phone });
+    return this.members.invite(tenant.businessId, user.id, { ...input, phone }, tenant.pro);
   }
 
   @Patch('members/:id')
@@ -212,7 +211,7 @@ export class CoreController {
     @Param('id', ParseUUIDPipe) id: string,
     @Body() body: unknown,
   ) {
-    return this.members.update(tenant.businessId, user.id, id, parse(UpdateMember, body));
+    return this.members.update(tenant.businessId, user.id, id, parse(UpdateMember, body), tenant.pro);
   }
 
   @Delete('members/:id')

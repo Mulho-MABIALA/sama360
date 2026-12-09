@@ -317,6 +317,7 @@ class ProStatus {
     this.weekly = 1500,
     this.freeProducts = 50,
     this.freeHistoryDays = 30,
+    this.freeSellers = 1,
     this.onlineCycles = const ['monthly', 'yearly'],
     this.endsAt,
     this.currency = 'XOF',
@@ -347,6 +348,9 @@ class ProStatus {
   /// Limites de la version gratuite
   final int freeProducts;
   final int freeHistoryDays;
+
+  /// Vendeurs permis sans Pro (gérants et comptables : Pro).
+  final int freeSellers;
 
   /// Durées payables en ligne (les autres : par transfert)
   final List<String> onlineCycles;
@@ -384,6 +388,7 @@ class ProStatus {
       yearly: (prices['yearly'] as num).toInt(),
       freeProducts: ((j['freeLimits'] as Map?)?['products'] as num?)?.toInt() ?? 50,
       freeHistoryDays: ((j['freeLimits'] as Map?)?['historyDays'] as num?)?.toInt() ?? 30,
+      freeSellers: ((j['freeLimits'] as Map?)?['sellers'] as num?)?.toInt() ?? 1,
       onlineCycles: [
         for (final c in (j['onlineCycles'] as List? ?? const ['monthly', 'yearly'])) c as String,
       ],

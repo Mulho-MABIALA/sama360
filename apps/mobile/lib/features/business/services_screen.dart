@@ -13,7 +13,6 @@ import '../../core/i18n.dart';
 const _proServices = {
   BizService.delivery: ProFeature.delivery,
   BizService.shop: ProFeature.shop,
-  BizService.team: ProFeature.team,
   BizService.documents: ProFeature.documents,
   BizService.assistant: ProFeature.assistant,
 };

@@ -3,17 +3,22 @@ library;
 
 /// Captures pour la fiche Play Store (1080 × 1920, téléphone).
 /// Générer : SAMA_SCREENSHOTS=1 flutter test test/store_screenshots_test.dart --update-goldens
+/// En anglais (fiche en-US) : ajouter SAMA_LANG=en (captures dans screenshots/store_en/).
 import 'dart:io';
 
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:sama360/core/i18n.dart';
 import 'package:sama360/core/models.dart';
 import 'package:sama360/core/providers.dart';
 import 'package:sama360/features/home/monument.dart';
 
 import 'helpers.dart';
+
+final _en = Platform.environment['SAMA_LANG'] == 'en';
+final _dir = _en ? 'store_en' : 'store';
 
 void _storeSize(WidgetTester tester) {
   tester.view.physicalSize = const Size(1080, 1920);
@@ -31,7 +36,7 @@ Future<void> _shot(WidgetTester tester, String name) async {
       r.markNeedsPaint();
     }
     await tester.pumpAndSettle();
-    await expectLater(find.byType(MaterialApp), matchesGoldenFile('screenshots/store/$name.png'));
+    await expectLater(find.byType(MaterialApp), matchesGoldenFile('screenshots/$_dir/$name.png'));
   } finally {
     debugDisableShadows = true;
   }
@@ -62,6 +67,8 @@ void main() {
   setUpAll(() async {
     await loadTestFonts();
     await initializeDateFormatting('fr');
+    await initializeDateFormatting('en');
+    setAppLang(_en ? 'en' : 'fr');
     // Titres de la vitrine en police à empattements (comme sur le téléphone)
     final serif = FontLoader('serif');
     for (final f in ['DejaVuSerif.ttf', 'DejaVuSerif-Italic.ttf']) {
@@ -142,7 +149,7 @@ void main() {
     await pumpSama(
       tester,
       location: '/shop',
-      repo: FakeRepo()..shopTagline = 'Des soins naturels pour chaque peau',
+      repo: FakeRepo()..shopTagline = _en ? 'Natural care for every skin' : 'Des soins naturels pour chaque peau',
       overrides: [apiBaseUrlProvider.overrideWithValue('https://sama360-api.onrender.com')],
     );
     await _shot(tester, '7_boutique');

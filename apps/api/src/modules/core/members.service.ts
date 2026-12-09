@@ -4,7 +4,9 @@ import { and, eq, sql } from 'drizzle-orm';
 import { DbService, Tx } from '../../shared/db/db.service';
 import { auditLogs, memberships, roles, users } from '../../shared/db/schema';
 import { OutboxService } from '../../shared/events/outbox.service';
-import { AppError } from '../../shared/http/app-error';
+import { AppError, proRequired } from '../../shared/http/app-error';
+import { msg } from '../../shared/i18n/i18n';
+import { FREE_LIMITS } from '../../shared/plans';
 import { newId } from '../../shared/ids';
 import { SYSTEM_ROLE_IDS } from './roles';
 
@@ -40,12 +42,39 @@ export class MembersService {
    * Invite une personne par son numéro. Si elle n'a pas encore de compte, un compte « invited »
    * est créé ; l'adhésion devient active à sa première connexion par OTP.
    */
+  /** Version gratuite : un seul vendeur (ou caissier) ; gérants, comptables et équipe plus grande avec Pro. */
+  private async assertFreeSeat(tx: Tx, businessId: string, roleKey: Exclude<RoleKey, 'owner'>) {
+    if (roleKey !== 'cashier') {
+      throw proRequired(
+        'team',
+        msg('Version gratuite : un vendeur. Passez à Pro pour ajouter un gérant ou un comptable'),
+        {
+          limit: FREE_LIMITS.sellers,
+        },
+      );
+    }
+    const [{ n }] = (
+      await tx.execute(sql`
+        SELECT count(*)::int AS n FROM core.memberships m JOIN core.businesses b ON b.id = m.business_id
+        WHERE m.business_id = ${businessId} AND m.user_id <> b.owner_id AND m.status IN ('active', 'invited')`)
+    ).rows as { n: number }[];
+    if (n >= FREE_LIMITS.sellers) {
+      throw proRequired(
+        'team',
+        msg('Version gratuite : {0} vendeur. Passez à Pro pour en ajouter d’autres', [FREE_LIMITS.sellers]),
+        { limit: FREE_LIMITS.sellers },
+      );
+    }
+  }
+
   async invite(
     businessId: string,
     actorId: string,
     input: { phone: string; fullName?: string; roleKey: Exclude<RoleKey, 'owner'>; locationId?: string | null },
+    pro = true,
   ) {
     return this.dbs.withTenant(businessId, async (tx) => {
+      if (!pro) await this.assertFreeSeat(tx, businessId, input.roleKey);
       if (input.locationId) await this.assertLocation(tx, input.locationId);
       let [user] = await tx.select().from(users).where(eq(users.phone, input.phone)).limit(1);
       if (!user) {
@@ -92,6 +121,7 @@ export class MembersService {
     actorId: string,
     membershipId: string,
     input: { roleKey?: Exclude<RoleKey, 'owner'>; status?: 'active' | 'suspended'; locationId?: string | null },
+    pro = true,
   ) {
     if (input.locationId) await this.dbs.withTenant(businessId, (tx) => this.assertLocation(tx, input.locationId!));
     return this.dbs.transaction(async (tx) => {
@@ -103,6 +133,16 @@ export class MembersService {
       if (!m) throw AppError.notFound('Membre');
       if (m.roleId === SYSTEM_ROLE_IDS.owner) throw AppError.forbidden('Le propriétaire ne peut pas être modifié');
       if (m.userId === actorId) throw AppError.forbidden('Vous ne pouvez pas modifier votre propre accès');
+      // Gratuit : pas de nouveau gérant ou comptable (ceux de l'essai Pro restent)
+      if (!pro && input.roleKey && input.roleKey !== 'cashier' && SYSTEM_ROLE_IDS[input.roleKey] !== m.roleId) {
+        throw proRequired(
+          'team',
+          msg('Version gratuite : un vendeur. Passez à Pro pour ajouter un gérant ou un comptable'),
+          {
+            limit: FREE_LIMITS.sellers,
+          },
+        );
+      }
 
       const [updated] = await tx
         .update(memberships)

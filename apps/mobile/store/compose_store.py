@@ -4,15 +4,20 @@
    SAMA_SCREENSHOTS=1 flutter test test/store_screenshots_test.dart --update-goldens
 2. Puis, depuis apps/mobile :  python3 store/compose_store.py
    (Pillow requis : pip install pillow). Résultat dans store/playstore/.
+Anglais : captures avec SAMA_LANG=en, puis  python3 store/compose_store.py en  → store/playstore/en/.
 """
 
+import sys
 from pathlib import Path
 
 from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
 ROOT = Path(__file__).resolve().parent.parent  # apps/mobile
 OUT = ROOT / "store" / "playstore"
-RAW = ROOT / "test" / "screenshots" / "store"
+LANG = sys.argv[1] if len(sys.argv) > 1 else "fr"
+RAW = ROOT / "test" / "screenshots" / ("store_en" if LANG == "en" else "store")
+if LANG == "en":
+    OUT = OUT / "en"
 LOGO = ROOT / "assets" / "brand" / "logo.png"
 BOLD = str(ROOT / "assets" / "fonts" / "Roboto-Bold.ttf")
 REGULAR = str(ROOT / "assets" / "fonts" / "Roboto-Regular.ttf")
@@ -33,6 +38,21 @@ CAPTURES = [
     ("7_boutique", "Votre boutique en ligne,", "à partager sur WhatsApp"),
     ("8_recu", "Des reçus envoyés", "par WhatsApp"),
 ]
+
+CAPTURES_EN = [
+    ("1_accueil", "Your whole shop", "in your pocket"),
+    ("2_caisse", "Check out in", "a few seconds"),
+    ("3_variantes", "Sizes, colours,", "by the metre, by the carton"),
+    ("4_credit_client", "Keep track of", "customer credit"),
+    ("5_stock", "Your stock,", "always up to date"),
+    ("6_rapports", "Today's figures,", "clear and simple"),
+    ("7_boutique", "Your online shop,", "to share on WhatsApp"),
+    ("8_recu", "Receipts sent", "on WhatsApp"),
+]
+BANNER = {
+    "fr": ("La caisse, le stock, les crédits", "et la boutique en ligne", "Sénégal · Côte d’Ivoire · Congo"),
+    "en": ("Register, stock, customer credit", "and your online shop", "Senegal · Côte d’Ivoire · Congo"),
+}
 
 
 def gradient(size, top=TOP, bottom=BOTTOM):
@@ -113,9 +133,10 @@ def banner():
     img.alpha_composite(tile, (62, 70))
     d.text((206, 62), "XIM", font=ImageFont.truetype(BRAND, 118), fill=WHITE)
     f = ImageFont.truetype(BOLD, 40)
-    d.text((62, 232), "La caisse, le stock, les crédits", font=f, fill=WHITE)
-    d.text((62, 288), "et la boutique en ligne", font=f, fill=CREAM)
-    d.text((62, 368), "Sénégal · Côte d’Ivoire · Congo", font=ImageFont.truetype(REGULAR, 26), fill=CREAM)
+    l1, l2, l3 = BANNER[LANG]
+    d.text((62, 232), l1, font=f, fill=WHITE)
+    d.text((62, 288), l2, font=f, fill=CREAM)
+    d.text((62, 368), l3, font=ImageFont.truetype(REGULAR, 26), fill=CREAM)
     ph = phone(Image.open(RAW / "2_caisse.png"), 320, 34, 7)
     sh, pad = shadow(ph, offset=(0, 10), blur=18)
     img.alpha_composite(sh, (680 - pad, 40 - pad))
@@ -127,7 +148,7 @@ def main():
     OUT.mkdir(parents=True, exist_ok=True)
     icon().save(OUT / "icone-512.png", optimize=True)
     banner().save(OUT / "banniere-1024x500.png", optimize=True)
-    for i, (name, l1, l2) in enumerate(CAPTURES, 1):
+    for i, (name, l1, l2) in enumerate(CAPTURES_EN if LANG == "en" else CAPTURES, 1):
         capture(name, l1, l2).save(OUT / f"capture-{i}.png", optimize=True)
     print("Visuels écrits dans", OUT)
 

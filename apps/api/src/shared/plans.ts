@@ -1,10 +1,10 @@
 /**
  * XIM Pro : ce qui est payant, combien, et l'état effectif d'un abonnement.
- * Gratuit : vendre, caisse, stock, clients, dépenses, factures, rapports simples,
+ * Gratuit : vendre, caisse, stock, clients, dépenses, factures, rapports simples, un vendeur,
  * dans les limites de FREE_LIMITS. Pro : un abonnement fixe, tout compris, sans commission.
  */
 export const PRO_FEATURES = [
-  'team', // vendeurs et gérants
+  'team', // gérants, et plus de FREE_LIMITS.sellers vendeur
   'shop', // boutique en ligne et statuts WhatsApp
   'delivery', // livraisons et livreurs
   'booking_online', // réservation en ligne
@@ -33,7 +33,7 @@ export const PRO_FEATURE_LABELS: Record<ProFeature, string> = {
 };
 
 /** Ce que la version gratuite permet : de quoi démarrer, la limite tombe quand le commerce grandit. */
-export const FREE_LIMITS = { products: 50, historyDays: 30 } as const;
+export const FREE_LIMITS = { products: 50, historyDays: 30, sellers: 1 } as const;
 
 /** Premier jour visible sans Pro (AAAA-MM-JJ, heure de Dakar = UTC). */
 export function freeHistoryStart(now = new Date()): string {
