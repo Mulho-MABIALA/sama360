@@ -1,4 +1,5 @@
 import 'package:flutter/foundation.dart' show kIsWeb;
+import '../guide/welcome_sheet.dart' show welcomePendingProvider;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -97,6 +98,8 @@ class _BusinessScreenState extends ConsumerState<BusinessScreen> {
             referralCode: _referral.text.trim().isEmpty ? null : _referral.text.trim().toUpperCase(),
             country: _country.code,
           );
+      // Nouvelle boutique : la présentation de XIM s'ouvre sur l'accueil
+      ref.read(welcomePendingProvider.notifier).set(true);
       if (mounted) context.go('/');
     } catch (e) {
       if (mounted) showError(context, e);

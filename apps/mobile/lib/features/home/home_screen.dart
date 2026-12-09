@@ -20,6 +20,7 @@ import '../notifications/notifications_screen.dart' show tabRoutes;
 import '../../core/charts.dart';
 import '../../core/display.dart';
 import 'onboarding_card.dart';
+import '../guide/welcome_sheet.dart' show maybeShowWelcome;
 import '../../core/privacy.dart';
 import '../../core/skeleton.dart';
 import '../../core/op_key.dart';
@@ -297,6 +298,27 @@ class HomePinsController extends AsyncNotifier<List<String>?> {
 
 final homePinsProvider = AsyncNotifierProvider<HomePinsController, List<String>?>(HomePinsController.new);
 
+/// Ouvre la présentation de XIM une fois, à l'arrivée sur l'accueil (nouvelle boutique ou nouvel employé).
+class _WelcomeOnce extends ConsumerStatefulWidget {
+  const _WelcomeOnce();
+
+  @override
+  ConsumerState<_WelcomeOnce> createState() => _WelcomeOnceState();
+}
+
+class _WelcomeOnceState extends ConsumerState<_WelcomeOnce> {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) maybeShowWelcome(context, ref);
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) => const SizedBox.shrink();
+}
+
 /// Tous les services qu'on peut mettre en raccourci, dans l'ordre du « Plus ».
 List<_Service> get _allServices => [for (final (_, l) in _groups) ...l];
 
@@ -374,6 +396,7 @@ class HomeScreen extends ConsumerWidget {
                       const CloseCashBanner(),
                       if (newShopOrders > 0) ...[_ShopOrdersBanner(count: newShopOrders), const SizedBox(height: 12)],
                       if (lowStock > 0) ...[_LowStockBanner(count: lowStock), const SizedBox(height: 18)],
+                      const _WelcomeOnce(),
                       const OnboardingCard(),
                       if (simple) ...[
                         _SimpleHome(onMore: () => _showMore(context, ref, open)),
@@ -477,6 +500,19 @@ class HomeScreen extends ConsumerWidget {
             Text(
               'Que voulez-vous faire ? Touchez un service pour l’ouvrir.',
               style: TextStyle(color: AppColors.muted, fontWeight: FontWeight.w600),
+            ),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: TextButton.icon(
+                key: const Key('more_guide'),
+                style: TextButton.styleFrom(padding: EdgeInsets.zero),
+                onPressed: () {
+                  Navigator.pop(context);
+                  context.push('/guide');
+                },
+                icon: const Icon(Icons.menu_book_rounded, size: 18),
+                label: const Text('Comment ça marche ? Voir les tutoriels'),
+              ),
             ),
             for (final (title, list) in _groups)
               if (list.any(visible)) ...[

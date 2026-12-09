@@ -58,6 +58,7 @@ import 'features/reports/insights_screen.dart';
 import 'features/reports/reports_screen.dart';
 import 'features/sales/pos_screen.dart';
 import 'features/team/team_screen.dart';
+import 'features/guide/guide_screen.dart';
 import 'features/sales/receipt_screen.dart';
 import 'features/sales/sales_history_screen.dart';
 import 'features/shell/shell.dart';
@@ -147,6 +148,11 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(path: '/reminders', builder: (_, _) => const RemindersScreen()),
       GoRoute(path: '/settings/display', builder: (_, _) => const DisplaySettingsScreen()),
       GoRoute(path: '/feedback', builder: (_, _) => const FeedbackScreen()),
+      GoRoute(path: '/guide', builder: (_, _) => const GuideScreen()),
+      GoRoute(
+        path: '/guide/:id',
+        builder: (_, s) => GuideDetailScreen(id: s.pathParameters['id']!),
+      ),
       GoRoute(path: '/loyalty', builder: (_, _) => const LoyaltyScreen()),
       GoRoute(path: '/loyalty/settings', builder: (_, _) => const LoyaltySettingsScreen()),
       GoRoute(

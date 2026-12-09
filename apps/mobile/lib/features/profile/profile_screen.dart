@@ -397,6 +397,15 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                         onTap: () => context.push('/feedback'),
                       ),
                       SettingsRow(
+                        key: const Key('guide_row'),
+                        icon: Icons.menu_book_rounded,
+                        color: const Color(0xFF0A8453),
+                        label: 'Guide d’utilisation',
+                        value: 'Tutoriels pas à pas',
+                        hint: 'Chaque fonctionnalité expliquée, étape par étape',
+                        onTap: () => context.push('/guide'),
+                      ),
+                      SettingsRow(
                         key: const Key('legal_row'),
                         icon: Icons.gavel_rounded,
                         color: const Color(0xFF475467),

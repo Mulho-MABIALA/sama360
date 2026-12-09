@@ -269,6 +269,14 @@ const appActions = <AppAction>[
     color: Color(0xFF5E6E66),
   ),
   AppAction(
+    'guide',
+    'Guide d’utilisation',
+    'Tutoriels pas à pas pour chaque fonctionnalité',
+    Icons.menu_book_rounded,
+    '/guide',
+    words: 'aide tutoriel comment faire apprendre utiliser expliquer',
+  ),
+  AppAction(
     'pro',
     'XIM Pro',
     'Abonnement, prix, avantages',
