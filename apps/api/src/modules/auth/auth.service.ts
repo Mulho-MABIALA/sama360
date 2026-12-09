@@ -9,6 +9,7 @@ import { newId } from '../../shared/ids';
 import { normalizePhone } from '../../shared/phone';
 import { generateOtp, generateRefreshToken, hmac, safeEqualHex } from './crypto';
 import { OTP_SENDER, OtpChannel, OtpSender } from './otp-sender';
+import { NotificationsService } from '../notifications/notifications.service';
 
 /** Renvoyer un code par le même moyen : 3 minutes (le code reste valable 5 minutes). */
 const RESEND_DELAY_MS = 180_000;
@@ -38,6 +39,7 @@ export class AuthService {
     private readonly dbs: DbService,
     private readonly jwt: JwtService,
     @Inject(OTP_SENDER) private readonly sender: OtpSender,
+    private readonly notifications: NotificationsService,
   ) {}
 
   requirePhone(raw: string): string {
@@ -163,6 +165,7 @@ export class AuthService {
       if (!check.ok) return check;
 
       let [user] = await tx.select().from(users).where(eq(users.phone, phone)).limit(1);
+      const existing = !!user && user.status === 'active';
       if (!user) {
         [user] = await tx.insert(users).values({ id: newId(), phone }).returning();
       } else if (user.status === 'invited') {
@@ -196,9 +199,11 @@ export class AuthService {
         .set({ status: 'active' })
         .where(and(eq(memberships.userId, user.id), eq(memberships.status, 'invited')));
 
+      const newDevice = existing && deviceId ? await this.isNewDevice(tx, user.id, deviceId) : false;
       const tokens = await this.issueTokens(tx, user.id, deviceId);
       return {
         ok: true as const,
+        newDevice: newDevice ? { userId: user.id, deviceId: deviceId! } : null,
         session: {
           ...tokens,
           isNewUser: !user.fullName,
@@ -210,6 +215,12 @@ export class AuthService {
 
     if (!result.ok) {
       throw new AppError('OTP_INVALID', 'Code incorrect', 400, { remainingAttempts: result.remainingAttempts });
+    }
+    // Connexion sur un appareil jamais vu alors que le compte est ouvert ailleurs : prévenir les autres appareils
+    if (result.newDevice) {
+      await this.notifyNewDevice(result.newDevice.userId, result.newDevice.deviceId).catch((e) =>
+        this.logger.warn(`Alerte nouvel appareil non envoyée : ${(e as Error).message}`),
+      );
     }
     return result.session;
   }
@@ -330,6 +341,51 @@ export class AuthService {
     return rows.length;
   }
 
+  /** Appareil jamais utilisé par ce compte, qui a déjà une session ouverte ailleurs ? */
+  private async isNewDevice(tx: Tx, userId: string, deviceId: string): Promise<boolean> {
+    const r = (
+      await tx.execute(sql`
+        SELECT
+          EXISTS (SELECT 1 FROM core.refresh_tokens WHERE user_id = ${userId} AND device_id = ${deviceId}) AS known,
+          EXISTS (SELECT 1 FROM core.refresh_tokens WHERE user_id = ${userId} AND revoked_at IS NULL
+                    AND expires_at > now() AND device_id IS DISTINCT FROM ${deviceId}) AS elsewhere`)
+    ).rows[0] as { known: boolean; elsewhere: boolean };
+    return !r.known && r.elsewhere;
+  }
+
+  /** « Nouvelle connexion sur un iPhone » : notification au titulaire du compte, sur ses autres appareils. */
+  private async notifyNewDevice(userId: string, deviceId: string, now = new Date()) {
+    const [m] = await this.dbs.transaction((tx) =>
+      tx
+        .select({ businessId: memberships.businessId })
+        .from(memberships)
+        .innerJoin(businesses, eq(businesses.id, memberships.businessId))
+        .where(and(eq(memberships.userId, userId), eq(memberships.status, 'active'), isNull(businesses.deletedAt)))
+        .orderBy(memberships.createdAt)
+        .limit(1),
+    );
+    if (!m) return;
+    const device = deviceLabel(deviceId);
+    const at = new Intl.DateTimeFormat('fr-FR', {
+      timeZone: 'Africa/Dakar',
+      day: 'numeric',
+      month: 'long',
+      hour: '2-digit',
+      minute: '2-digit',
+    }).format(now);
+    await this.dbs.withTenant(m.businessId, (tx) =>
+      this.notifications.push(tx, m.businessId, {
+        kind: 'new_device',
+        title: `Nouvelle connexion sur ${device}`,
+        body: `Le ${at}. Si ce n’est pas vous : Profil → « Déconnecter tous les appareils ».`,
+        link: '/account',
+        audience: 'sales:read',
+        userId,
+        dedupeKey: `new_device:${userId}:${deviceId}`,
+      }),
+    );
+  }
+
   private async issueTokens(tx: Tx, userId: string, deviceId?: string, replacing?: string): Promise<TokenPair> {
     const e = env();
     const accessToken = await this.jwt.signAsync(
@@ -354,4 +410,16 @@ export class AuthService {
     }
     return { accessToken, refreshToken, expiresIn: e.JWT_ACCESS_TTL };
   }
+}
+
+/** « un iPhone », « un téléphone Android », « un navigateur web » (préfixe de l'identifiant envoyé par l'app). */
+export function deviceLabel(deviceId: string): string {
+  const kind = deviceId.split(':')[0];
+  return kind === 'ios'
+    ? 'un iPhone'
+    : kind === 'android'
+      ? 'un téléphone Android'
+      : kind === 'web'
+        ? 'un navigateur web'
+        : 'un nouvel appareil';
 }

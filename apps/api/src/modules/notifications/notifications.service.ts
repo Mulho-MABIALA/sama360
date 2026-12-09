@@ -17,6 +17,7 @@ export const AUDIENCES = [
   'sales:create',
   'sales:void',
   'inventory:read',
+  'purchasing:read',
   'invoicing:read',
   'reports:read',
   'contacts:read',
@@ -212,6 +213,72 @@ export class NotificationsService {
           link: `/documents/${d.id}`,
           audience: 'documents:read',
           dedupeKey: `document_expiring:${d.id}:${d.e}:${days < 0 ? 'late' : 'soon'}`,
+        });
+      }
+    }
+
+    // Produits en stock qui périment dans les 7 jours (ou déjà périmés) : une alerte par semaine
+    if (can('inventory:read') && now.getUTCHours() >= 7) {
+      const r = (
+        await tx.execute(sql`
+          SELECT p.name, (p.expires_on - current_date) AS days, count(*) OVER () AS total,
+                 count(*) FILTER (WHERE p.expires_on < current_date) OVER () AS expired
+          FROM catalog.products p
+          WHERE p.deleted_at IS NULL AND p.expires_on IS NOT NULL
+            AND p.expires_on <= current_date + 7 AND p.expires_on >= current_date - 30
+            AND (SELECT coalesce(sum(l.on_hand), 0) FROM inventory.stock_levels l WHERE l.product_id = p.id) > 0
+          ORDER BY p.expires_on, p.name LIMIT 3`)
+      ).rows as { name: string; days: number; total: number; expired: number }[];
+      if (r.length > 0) {
+        const total = Number(r[0].total);
+        const expired = Number(r[0].expired);
+        const first = r[0];
+        const firstDays = Number(first.days);
+        await this.push(tx, businessId, {
+          kind: 'stock_expiring',
+          title:
+            total === 1
+              ? firstDays < 0
+                ? `${first.name} est périmé`
+                : `${first.name} périme ${firstDays === 0 ? 'aujourd’hui' : firstDays === 1 ? 'demain' : `dans ${firstDays} jours`}`
+              : `${total} produits périment bientôt`,
+          body:
+            total === 1
+              ? 'Faites une promo pour le vendre à temps, ou retirez-le de la vente.'
+              : `${expired > 0 ? `Dont ${expired} déjà périmé${expired > 1 ? 's' : ''}. ` : ''}${r
+                  .map((x) => x.name)
+                  .join(', ')}${total > 3 ? '…' : ''} : faites une promo ou retirez-les de la vente.`,
+          link: '/stock?expiring=1',
+          audience: 'inventory:read',
+          dedupeKey: `stock_expiring:${isoWeek(now)}`,
+        });
+      }
+    }
+
+    // Marchandise attendue aujourd'hui (date de livraison du bon de commande)
+    if (can('purchasing:read') && now.getUTCHours() >= 7) {
+      const r = (
+        await tx.execute(sql`
+          SELECT o.id, o.number, c.name AS supplier, count(*) OVER () AS total
+          FROM purchasing.orders o JOIN contacts.contacts c ON c.id = o.supplier_id
+          WHERE o.status IN ('ordered', 'partial') AND o.expected_date = ${today}::date
+          ORDER BY o.number LIMIT 1`)
+      ).rows[0] as { id: string; number: string; supplier: string; total: number } | undefined;
+      if (r) {
+        const total = Number(r.total);
+        await this.push(tx, businessId, {
+          kind: 'purchase_expected',
+          title:
+            total === 1
+              ? `Marchandise attendue aujourd’hui : ${r.supplier}`
+              : `${total} livraisons de fournisseurs attendues aujourd’hui`,
+          body:
+            total === 1
+              ? `Bon ${r.number}. À l’arrivée, vérifiez les quantités et les prix, puis « Valider la réception ».`
+              : 'À l’arrivée, vérifiez les quantités et les prix, puis « Valider la réception ».',
+          link: total === 1 ? `/purchases/${r.id}` : '/purchases',
+          audience: 'purchasing:read',
+          dedupeKey: `purchase_expected:${today}`,
         });
       }
     }

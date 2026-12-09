@@ -50,7 +50,7 @@ import { ShopService } from '../src/modules/shop/shop.service';
 import { DbService } from '../src/shared/db/db.service';
 import { ClosureService } from '../src/modules/core/closure.service';
 import { NotificationsService } from '../src/modules/notifications/notifications.service';
-import { PushService } from '../src/modules/notifications/push.service';
+import { PUSH_KINDS, PushService } from '../src/modules/notifications/push.service';
 import { contacts } from '../src/shared/db/schema';
 import { migrate } from '../src/shared/db/migrate';
 import { EventWorkerService } from '../src/shared/events/event-worker.service';
@@ -4610,6 +4610,167 @@ describe('Socle XIM (e2e)', () => {
         expect((await dbs.db.execute(sql`SELECT count(*)::int AS n FROM core.push_queue`)).rows[0]).toEqual(before);
       } finally {
         push.useSender(undefined as unknown as null);
+      }
+    });
+  });
+
+  describe('Alertes : écart de caisse, péremption, marchandise attendue, nouvel appareil', () => {
+    it('le patron est prévenu au bon moment, une seule fois', async () => {
+      const { sql } = await import('drizzle-orm');
+      const notifs = app.get(NotificationsService);
+      const owner = await login('+221769090001');
+      const biz = (
+        await http.post('/v1/businesses').set(auth(owner.accessToken)).send({ name: 'Alertes Boutique' }).expect(201)
+      ).body.business.id;
+      const cashier = await login('+221769090002');
+      await http
+        .post('/v1/members')
+        .set(auth(owner.accessToken, biz))
+        .send({ phone: '+221769090002', roleKey: 'cashier' })
+        .expect(201);
+      const kinds = async (token: string) =>
+        (await http.get('/v1/notifications').set(auth(token, biz)).expect(200)).body.items as {
+          kind: string;
+          title: string;
+          body: string;
+          link: string | null;
+        }[];
+
+      // 1. Écart à la clôture d'une caisse de vendeur : patron prévenu, pas le vendeur lui-même
+      await http.patch('/v1/me').set(auth(cashier.accessToken)).send({ fullName: 'Moussa Fall' }).expect(200);
+      await http.post('/v1/cash/open').set(auth(cashier.accessToken, biz)).send({ openingFloat: 5000 }).expect(201);
+      const closed = await http
+        .post('/v1/cash/current/close')
+        .set(auth(cashier.accessToken, biz))
+        .send({ counted: { cash: 1500 }, note: 'Billet déchiré' })
+        .expect(200);
+      expect(closed.body.difference).toBe(-3500);
+      const gap = (await kinds(owner.accessToken)).find((n) => n.kind === 'cash_gap');
+      expect(gap).toMatchObject({
+        title: 'Caisse de Moussa : il manque 3 500 F',
+        link: `/cash/sessions/${closed.body.id}`,
+      });
+      expect(gap!.body).toContain('Note : Billet déchiré');
+      expect((await kinds(cashier.accessToken)).some((n) => n.kind === 'cash_gap')).toBe(false);
+      // Caisse juste : rien
+      await http.post('/v1/cash/open').set(auth(cashier.accessToken, biz)).send({ openingFloat: 2000 }).expect(201);
+      await http.post('/v1/cash/current/close').set(auth(cashier.accessToken, biz)).send({ counted: {} }).expect(200);
+      expect((await kinds(owner.accessToken)).filter((n) => n.kind === 'cash_gap')).toHaveLength(1);
+
+      // 2. Péremption : seulement les produits encore en stock, dans les 7 jours
+      const day = (n: number) => new Date(Date.now() + n * 86_400_000).toISOString().slice(0, 10);
+      const product = async (name: string, expiresOn: string, stock: number) => {
+        const id = (
+          await http
+            .post('/v1/catalog/products')
+            .set(auth(owner.accessToken, biz))
+            .send({ name, price: 1000, cost: 500, expiresOn })
+            .expect(201)
+        ).body.id;
+        if (stock > 0) {
+          await http
+            .post('/v1/inventory/movements')
+            .set(auth(owner.accessToken, biz))
+            .send({ productId: id, type: 'purchase', quantity: stock, unitCost: 500 })
+            .expect(201);
+        }
+        return id;
+      };
+      const yaourt = await product('Yaourt nature', day(3), 12);
+      await product('Lait caillé', day(1), 0); // plus en stock : pas d'alerte
+      await product('Biscuits', day(40), 5); // loin : pas d'alerte
+
+      // 3. Marchandise attendue aujourd'hui
+      const supplier = (
+        await http
+          .post('/v1/contacts')
+          .set(auth(owner.accessToken, biz))
+          .send({ name: 'Grossiste Tilène', phone: '77 600 11 22', type: 'supplier' })
+          .expect(201)
+      ).body.id;
+      const order = (
+        await http
+          .post('/v1/purchases')
+          .set(auth(owner.accessToken, biz))
+          .send({
+            supplierId: supplier,
+            expectedDate: day(0),
+            lines: [{ productId: yaourt, quantity: 10, unitCost: 500 }],
+          })
+          .expect(201)
+      ).body;
+
+      const morning = new Date(`${day(0)}T10:00:00Z`);
+      const run = () => dbs.withTenant(biz, (tx) => notifs.refreshReminders(tx, biz, owner.user.id, ['*'], morning));
+      await run();
+      await run(); // une seule fois
+      const all = await kinds(owner.accessToken);
+      const exp = all.filter((n) => n.kind === 'stock_expiring');
+      expect(exp).toHaveLength(1);
+      expect(exp[0]).toMatchObject({ title: 'Yaourt nature périme dans 3 jours', link: '/stock?expiring=1' });
+      const pe = all.filter((n) => n.kind === 'purchase_expected');
+      expect(pe).toHaveLength(1);
+      expect(pe[0]).toMatchObject({
+        title: 'Marchandise attendue aujourd’hui : Grossiste Tilène',
+        link: `/purchases/${order.id}`,
+      });
+      expect(pe[0].body).toContain(order.number);
+      // La nuit : pas de réveil pour ça
+      const night = new Date(`${day(0)}T03:00:00Z`);
+      const biz2 = biz;
+      await dbs.db.execute(
+        sql`DELETE FROM core.notifications WHERE business_id = ${biz2} AND kind IN ('stock_expiring', 'purchase_expected')`,
+      );
+      await dbs.withTenant(biz, (tx) => notifs.refreshReminders(tx, biz, owner.user.id, ['*'], night));
+      expect(
+        (
+          await dbs.db.execute(
+            sql`SELECT 1 FROM core.notifications WHERE business_id = ${biz} AND kind IN ('stock_expiring', 'purchase_expected')`,
+          )
+        ).rows,
+      ).toHaveLength(0);
+
+      // 4. Connexion sur un appareil inconnu : le titulaire est prévenu ; même appareil ensuite : rien
+      const signIn = async (deviceId?: string) => {
+        // Pas d'attente entre deux codes dans ce test
+        await dbs.db.execute(sql`DELETE FROM core.otp_codes WHERE phone = '+221769090001'`);
+        await http.post('/v1/auth/otp/request').send({ phone: '+221769090001' }).expect(200);
+        const code = otp.sent.get('+221769090001')!;
+        await http.post('/v1/auth/otp/verify').send({ phone: '+221769090001', code, deviceId }).expect(200);
+      };
+      await signIn('ios:telephone-neuf');
+      await signIn('ios:telephone-neuf');
+      await signIn(); // ancienne version de l'app, sans identifiant : rien
+      const dev = (await kinds(owner.accessToken)).filter((n) => n.kind === 'new_device');
+      expect(dev).toHaveLength(1);
+      expect(dev[0]).toMatchObject({ title: 'Nouvelle connexion sur un iPhone', link: '/account' });
+      expect(dev[0].body).toContain('Déconnecter tous les appareils');
+      // Visible seulement par le titulaire
+      expect((await kinds(cashier.accessToken)).some((n) => n.kind === 'new_device')).toBe(false);
+      // Premier téléphone d'un compte neuf : pas d'alerte
+      await http.post('/v1/auth/otp/request').send({ phone: '+221769090003' }).expect(200);
+      await http
+        .post('/v1/auth/otp/verify')
+        .send({ phone: '+221769090003', code: otp.sent.get('+221769090003')!, deviceId: 'android:premier' })
+        .expect(200);
+      expect(
+        (
+          await dbs.db.execute(
+            sql`SELECT 1 FROM core.notifications WHERE kind = 'new_device' AND dedupe_key LIKE '%android:premier%'`,
+          )
+        ).rows,
+      ).toHaveLength(0);
+
+      // Ces alertes sonnent sur le téléphone
+      for (const k of [
+        'cash_gap',
+        'stock_expiring',
+        'purchase_expected',
+        'new_device',
+        'void_request',
+        'void_accepted',
+      ]) {
+        expect(PUSH_KINDS.has(k)).toBe(true);
       }
     });
   });

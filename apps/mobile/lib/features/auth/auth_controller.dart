@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/api/api_client.dart';
 import '../../core/api/session_store.dart';
+import '../../core/device_id.dart';
 import '../../core/models.dart';
 import '../../core/offline/pending_sales.dart';
 import '../../core/pin_lock.dart';
@@ -78,7 +79,7 @@ class AuthController extends AsyncNotifier<AuthState> {
 
   /// Vrai si la connexion a rétabli un compte supprimé il y a moins de 30 jours.
   Future<bool> verifyOtp(String phone, String code) async {
-    final t = await ref.read(repoProvider).verifyOtp(phone, code);
+    final t = await ref.read(repoProvider).verifyOtp(phone, code, deviceId: await appDeviceId());
     await _store.save(Session(accessToken: t.access, refreshToken: t.refresh));
     state = AsyncData(await _load());
     return t.restored;

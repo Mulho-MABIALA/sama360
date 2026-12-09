@@ -34,6 +34,10 @@ const tabRoutes = {'/', '/pos', '/stock', '/customers'};
   'appointment_online' => (Icons.public_rounded, const Color(0xFF2F6FDB)),
   'appointments_today' => (Icons.event_available_rounded, const Color(0xFF2F6FDB)),
   'document_expiring' => (Icons.event_busy_rounded, const Color(0xFF6B7280)),
+  'cash_gap' => (Icons.point_of_sale_rounded, const Color(0xFFC62828)),
+  'stock_expiring' => (Icons.hourglass_bottom_rounded, const Color(0xFFE0533D)),
+  'purchase_expected' => (Icons.local_shipping_rounded, const Color(0xFF2F6FDB)),
+  'new_device' => (Icons.phonelink_lock_rounded, const Color(0xFFC62828)),
   _ => (Icons.notifications_rounded, AppColors.green),
 };
 
@@ -83,7 +87,7 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
     final link = n.link;
     if (link == null || !mounted) return;
     // Les onglets de la barre du bas se rejoignent, les autres écrans s'empilent (retour possible).
-    if (tabRoutes.contains(link)) {
+    if (tabRoutes.contains(Uri.parse(link).path)) {
       context.go(link);
     } else {
       await context.push(link);

@@ -340,7 +340,10 @@ final routerProvider = Provider<GoRouter>((ref) {
             routes: [
               GoRoute(
                 path: '/stock',
-                builder: (_, s) => StockScreen(lowOnly: s.uri.queryParameters['low'] == '1'),
+                builder: (_, s) => StockScreen(
+                  lowOnly: s.uri.queryParameters['low'] == '1',
+                  expiringOnly: s.uri.queryParameters['expiring'] == '1',
+                ),
               ),
             ],
           ),
@@ -374,7 +377,10 @@ final routerProvider = Provider<GoRouter>((ref) {
     }
     if (here.isEmpty || _notReady.contains(here)) return;
     ref.read(pendingLinkProvider.notifier).set(null);
-    if (here != Uri.parse(link).path) router.push(link);
+    final path = Uri.parse(link).path;
+    if (here == path) return;
+    // Onglet de la barre du bas (stock, clients…) : on y va ; autre écran : par-dessus l'accueil
+    tabRoutes.contains(path) ? router.go(link) : router.push(link);
   }
 
   ref.listen(pendingLinkProvider, (_, _) => openPending());

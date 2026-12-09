@@ -16,8 +16,11 @@ import '../../core/i18n.dart';
 
 /// Stock (maquette « Stock ») : valeur, stock bas, liste des produits, entrées et nouveaux produits.
 class StockScreen extends ConsumerStatefulWidget {
-  const StockScreen({super.key, this.lowOnly = false});
+  const StockScreen({super.key, this.lowOnly = false, this.expiringOnly = false});
   final bool lowOnly;
+
+  /// Filtre « bientôt périmés » (notification de péremption).
+  final bool expiringOnly;
   @override
   ConsumerState<StockScreen> createState() => _StockScreenState();
 }
@@ -29,7 +32,7 @@ class _StockScreenState extends ConsumerState<StockScreen> {
   bool _noCostOnly = false;
 
   /// Alimentation : seulement ce qui est périmé ou le sera dans les 30 jours.
-  bool _expiringOnly = false;
+  late bool _expiringOnly = widget.expiringOnly;
   String _search = '';
   final _searchCtrl = TextEditingController();
 
@@ -43,6 +46,7 @@ class _StockScreenState extends ConsumerState<StockScreen> {
   void didUpdateWidget(covariant StockScreen old) {
     super.didUpdateWidget(old);
     if (old.lowOnly != widget.lowOnly) _lowOnly = widget.lowOnly;
+    if (old.expiringOnly != widget.expiringOnly) _expiringOnly = widget.expiringOnly;
   }
 
   @override

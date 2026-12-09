@@ -32,6 +32,13 @@ export const PUSH_KINDS = new Set([
   'pro_ended',
   'referral_reward',
   'referral_progress',
+  'void_request',
+  'void_accepted',
+  'void_rejected',
+  'cash_gap',
+  'stock_expiring',
+  'purchase_expected',
+  'new_device',
 ]);
 
 /** Met une notification dans la file d'envoi push (même transaction que sa création). */

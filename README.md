@@ -140,7 +140,7 @@ Toutes les erreurs : `{ "error": { "code", "message", "details?" } }`.
 | GET | `/v1/cash/sessions` · `/v1/cash/sessions/:id` | `sales:create` — historique (le gérant voit toutes les caisses) et rapport Z |
 | GET | `/v1/reminders` | `contacts:read` — file des relances : crédits clients et factures impayées, jours de retard, à relancer aujourd'hui (en retard et pas relancé depuis 7 jours), historique des 30 derniers rappels |
 | POST | `/v1/reminders` | `contacts:read` — note un rappel (`kind` credit ou invoice, `id`, `channel` whatsapp, sms ou call) |
-| GET | `/v1/notifications` | membre — notifications visibles pour son rôle (30 derniers jours) et nombre de non lues ; crée au passage les rappels du jour (caisse restée ouverte, factures en retard, crédits sans remboursement depuis 30 jours) |
+| GET | `/v1/notifications` | membre — notifications visibles pour son rôle (30 derniers jours) et nombre de non lues ; crée au passage les rappels du jour (caisse restée ouverte, factures en retard, crédits sans remboursement depuis 30 jours, produits qui périment sous 7 jours, marchandise attendue aujourd'hui…). Les mêmes rappels partent chaque heure en notification push |
 | GET | `/v1/notifications/unread-count` | membre — pastille de la cloche |
 | POST | `/v1/notifications/:id/read` · `/v1/notifications/read-all` | membre — marquer lue(s), pour soi seulement |
 | GET | `/v1/sales/customers/:id/ledger` | `sales:read` — carnet de crédit d'un client |
@@ -153,6 +153,18 @@ Toutes les erreurs : `{ "error": { "code", "message", "details?" } }`.
 | GET | `/health` | public |
 
 Rôles système : `owner` (tout), `manager`, `cashier`, `accountant` — voir `migrations/0001_core.sql`.
+
+## Notifications
+
+Chaque notification a un `kind` ; celles de `PUSH_KINDS` (`apps/api/src/modules/notifications/push-queue.ts`)
+sonnent aussi sur le téléphone (Firebase Cloud Messaging), les autres restent dans la cloche.
+Principales alertes au patron et au gérant : commande en ligne, stock bas, **produits bientôt périmés**,
+**marchandise attendue aujourd'hui**, **écart à la clôture d'une caisse**, **demande d'annulation d'un vendeur**,
+vente annulée, prix changé, manques à l'inventaire, factures en retard, crédits qui traînent, résumé du jour,
+rapport de la semaine, rendez-vous du jour, documents qui expirent, anniversaires, abonnement Pro.
+Sécurité : **connexion sur un nouvel appareil** (l'app envoie un identifiant d'appareil `android:…`, `ios:…` ou
+`web:…` à la connexion ; alerte si le compte était déjà ouvert ailleurs). Les rappels calculés
+(péremption, livraison attendue) ne partent pas la nuit (avant 7 h).
 
 ## Langues
 

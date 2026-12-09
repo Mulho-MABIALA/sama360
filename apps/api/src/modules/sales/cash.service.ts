@@ -4,6 +4,7 @@ import { DbService, Tx } from '../../shared/db/db.service';
 import { AppError } from '../../shared/http/app-error';
 import { newId } from '../../shared/ids';
 import { fcfa } from './sales.service';
+import { NotificationsService } from '../notifications/notifications.service';
 
 export const CASH_METHODS = [
   'cash',
@@ -115,7 +116,10 @@ export class CashService implements OnApplicationShutdown {
   private readonly log = new Logger('Caisse');
   private timer: NodeJS.Timeout | null = null;
 
-  constructor(private readonly dbs: DbService) {}
+  constructor(
+    private readonly dbs: DbService,
+    private readonly notifications: NotificationsService,
+  ) {}
 
   /** Worker : chaque nuit à 0 h 05 (UTC, puis 1 h 05 pour le Congo), ferme les caisses oubliées. */
   startNightlyClose() {
@@ -237,7 +241,28 @@ export class CashService implements OnApplicationShutdown {
           expected = ${JSON.stringify(expected)}::jsonb, counted = ${JSON.stringify(counted)}::jsonb,
           difference = ${diff.total}, summary = ${JSON.stringify(report)}::jsonb, closing_note = ${input.note?.trim() || null}
         WHERE id = ${s.id}`);
+      // Écart au comptage : le propriétaire et le gérant sont prévenus tout de suite
+      if (diff.total !== 0) await this.notifyGap(tx, businessId, s, diff.total, userId, input.note);
       return this.detail(tx, s.id as string);
+    });
+  }
+
+  /** « Caisse de Moussa : il manque 3 500 F » (ou « 1 000 F en trop »), pour le gérant et le propriétaire. */
+  private async notifyGap(tx: Tx, businessId: string, s: Row, total: number, closedBy: string, note?: string | null) {
+    const [u] = (await tx.execute(sql`SELECT full_name, phone FROM core.users WHERE id = ${s.user_id as string}`))
+      .rows as Row[];
+    const who = ((u?.full_name as string | null) ?? '').trim().split(/\s+/)[0] || (u?.phone as string) || 'un vendeur';
+    const amount = fcfa(Math.abs(total));
+    await this.notifications.push(tx, businessId, {
+      kind: 'cash_gap',
+      title: total < 0 ? `Caisse de ${who} : il manque ${amount}` : `Caisse de ${who} : ${amount} en trop`,
+      body: [`${s.number as string} clôturée avec un écart.`, note?.trim() ? `Note : ${note.trim()}` : null]
+        .filter(Boolean)
+        .join(' '),
+      link: `/cash/sessions/${s.id as string}`,
+      audience: 'sales:void',
+      actorId: closedBy,
+      dedupeKey: `cash_gap:${s.id as string}`,
     });
   }
 

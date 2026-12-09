@@ -166,6 +166,26 @@ void main() {
     expect(find.textContaining('Périme le'), findsOneWidget);
   });
 
+  testWidgets('notification de péremption : le stock s’ouvre déjà filtré', (tester) async {
+    phoneSize(tester);
+    final soon = DateTime.now().add(const Duration(days: 3));
+    final later = DateTime.now().add(const Duration(days: 90));
+    StockItem item(String id, String name, DateTime d) => StockItem(
+      productId: id,
+      name: name,
+      price: 300,
+      cost: 200,
+      threshold: 2,
+      onHand: 10,
+      low: false,
+      expiresOn: DateTime(d.year, d.month, d.day),
+    );
+    final repo = FakeRepo()..extraStock = [item('y', 'Yaourt nature', soon), item('l', 'Lait en poudre', later)];
+    await pumpSama(tester, location: '/stock?expiring=1', repo: repo);
+    expect(find.text('Yaourt nature'), findsOneWidget);
+    expect(find.text('Lait en poudre'), findsNothing);
+  });
+
   test('reçu : IMEI et fin de garantie', () {
     final l = ReceiptLine(
       name: 'Tecno Spark 20',
