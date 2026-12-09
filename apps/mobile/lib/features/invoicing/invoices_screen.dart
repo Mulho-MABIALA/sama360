@@ -11,6 +11,7 @@ import '../../core/providers.dart';
 import '../../core/theme.dart';
 import '../../core/widgets.dart';
 import '../business/business_logo.dart';
+import '../../core/i18n.dart';
 
 /// Couleurs d'un statut (fond, texte) — contrastes ≥ 4,5:1.
 (Color, Color) docStatusColors(String status, {bool overdue = false}) {
@@ -333,7 +334,7 @@ class _DocCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final d = doc;
-    final when = DateFormat('d MMM', 'fr');
+    final when = DateFormat('d MMM', appLocale);
     final sub = [
       'du ${when.format(d.issueDate)}',
       if (d.dueDate != null && d.kind == DocKind.invoice && d.due > 0 && d.status != 'cancelled')

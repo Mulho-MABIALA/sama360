@@ -4,13 +4,15 @@ import '../../core/countries.dart';
 import '../../core/providers.dart';
 import 'monument.dart';
 import 'monuments_data.dart';
+import '../../core/i18n.dart';
 
 /// Fête ou grand événement : ce jour-là, l'accueil montre sa photo et un vœu au lieu du monument.
 class Occasion {
-  const Occasion(this.greeting, this.photo, this.days, {this.countries});
+  const Occasion(this._greeting, this.photo, this.days, {this.countries});
 
   /// « Bonne fête de Tabaski », affiché sur l'étiquette de l'en-tête.
-  final String greeting;
+  final String _greeting;
+  String get greeting => tr(_greeting);
   final Monument photo;
 
   /// Jours concernés (année, mois, jour), ou chaque année si l'année vaut 0.

@@ -15,8 +15,9 @@ import '../../core/op_key.dart';
 import 'invoice_scan_screen.dart';
 import '../customers/customers_screens.dart' show sinceText;
 import '../sales/receipt_screen.dart' show receiptActionsProvider, whatsAppUri;
+import '../../core/i18n.dart';
 
-String purchaseDay(DateTime d) => DateFormat('d MMM yyyy', 'fr').format(d);
+String purchaseDay(DateTime d) => DateFormat('d MMM yyyy', appLocale).format(d);
 
 /// Pastille de statut d'un bon de commande.
 class PurchaseStatusChip extends StatelessWidget {

@@ -6,6 +6,7 @@ import '../../core/models.dart';
 import '../../core/theme.dart';
 import '../../core/widgets.dart';
 import 'product_photo.dart';
+import '../../core/i18n.dart';
 
 /// Choix d'une variante (couleur, taille…) d'un modèle : renvoie la variante choisie.
 /// [onHand] : stock par produit (absent = stock non visible pour ce membre).
@@ -89,7 +90,7 @@ class _VariantPickerState extends ConsumerState<_VariantPicker> {
                         m != null
                             ? moneyShort(m.price)
                             : prices.length > 1
-                            ? 'dès ${moneyShort(prices.reduce((a, b) => a < b ? a : b))}'
+                            ? tr('dès {0}', [moneyShort(prices.reduce((a, b) => a < b ? a : b))])
                             : moneyShort(prices.isEmpty ? p.price : prices.first),
                         style: TextStyle(color: AppColors.green, fontWeight: FontWeight.w800, fontSize: 15),
                       ),
@@ -123,12 +124,12 @@ class _VariantPickerState extends ConsumerState<_VariantPicker> {
             const SizedBox(height: 16),
             if (complete && m == null)
               Text(
-                'Cette combinaison n’existe pas',
+                tr('Cette combinaison n’existe pas'),
                 style: TextStyle(color: AppColors.danger, fontWeight: FontWeight.w700),
               )
             else if (stock != null)
               Text(
-                stock <= 0 ? 'Rupture de stock' : 'En stock : ${qty(stock)}',
+                stock <= 0 ? tr('Rupture de stock') : tr('En stock : {0}', [qty(stock)]),
                 style: TextStyle(color: stock <= 0 ? AppColors.danger : AppColors.muted, fontWeight: FontWeight.w700),
               ),
             const SizedBox(height: 10),
@@ -142,7 +143,7 @@ class _VariantPickerState extends ConsumerState<_VariantPicker> {
                 label: Text(
                   m == null
                       ? 'Choisissez ${p.variantAxes.where((a) => _sel[a.name] == null).map((a) => a.name.toLowerCase()).join(' et ')}'
-                      : '${widget.action} · ${moneyShort(m.price)}',
+                      : '${tr(widget.action)} · ${moneyShort(m.price)}',
                 ),
               ),
             ),

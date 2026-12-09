@@ -5,6 +5,7 @@ import 'package:uuid/uuid.dart';
 
 import '../../core/discount.dart';
 import '../../core/models.dart';
+import '../../core/i18n.dart';
 
 /// Mode d'encaissement choisi à la caisse.
 enum PaymentMode {
@@ -17,8 +18,9 @@ enum PaymentMode {
   airtelMoney('Airtel', PayMethod.airtelMoney),
   credit('Crédit', null);
 
-  const PaymentMode(this.label, this.method);
-  final String label;
+  const PaymentMode(this._label, this.method);
+  final String _label;
+  String get label => tr(_label);
   final PayMethod? method; // null = crédit
 
   /// Boutons de la caisse : espèces, paiements mobiles du pays, crédit.
@@ -190,15 +192,17 @@ List<({PayMethod method, int amount})> paymentsFor(
 
 /// Pourquoi le panier ne peut pas encore être encaissé (null si c'est possible).
 String? checkoutBlocker(CartState cart) {
-  if (cart.isEmpty) return 'Ajoutez au moins un article';
-  if (cart.mode == PaymentMode.credit && cart.customer == null) return 'Choisissez le client pour une vente à crédit';
+  if (cart.isEmpty) return tr('Ajoutez au moins un article');
+  if (cart.mode == PaymentMode.credit && cart.customer == null) {
+    return tr('Choisissez le client pour une vente à crédit');
+  }
   if (cart.mode == PaymentMode.credit) {
     if (!cart.noAdvance && cart.depositMethod == null) {
-      return 'Le client a-t-il donné une avance ? Choisissez « Aucune avance » ou comment il a payé';
+      return tr('Le client a-t-il donné une avance ? Choisissez « Aucune avance » ou comment il a payé');
     }
-    if (cart.depositMethod != null && cart.deposit <= 0) return 'Entrez le montant de l’avance reçue';
+    if (cart.depositMethod != null && cart.deposit <= 0) return tr('Entrez le montant de l’avance reçue');
     if (cart.depositMethod != null && cart.deposit >= cart.total) {
-      return "L'avance couvre tout : ce n'est pas un crédit, encaissez normalement";
+      return tr("L'avance couvre tout : ce n'est pas un crédit, encaissez normalement");
     }
   }
   return null;

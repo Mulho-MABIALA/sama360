@@ -6,8 +6,9 @@ import '../../core/pdf_brand.dart';
 import '../../core/models.dart';
 import '../../core/format.dart';
 import '../sales/receipt.dart' show ReceiptFonts, receiptMoney;
+import '../../core/i18n.dart';
 
-String _day(DateTime d) => DateFormat('d MMMM yyyy', 'fr').format(d);
+String _day(DateTime d) => DateFormat('d MMMM yyyy', appLocale).format(d);
 String _period(ReportOverview r) => r.from == r.to ? _day(r.from) : 'du ${_day(r.from)} au ${_day(r.to)}';
 String _iso(DateTime d) => DateFormat('yyyy-MM-dd').format(d);
 
@@ -56,7 +57,7 @@ Future<List<int>> buildReportPdf(ReportOverview r, CurrentBusiness b, {ReceiptFo
     headerAlignments: {for (var i = 1; i < headers.length; i++) i: pw.Alignment.centerRight},
   );
 
-  final dayFmt = DateFormat(r.byMonth ? 'MMMM yyyy' : 'EEE d MMM', 'fr');
+  final dayFmt = DateFormat(r.byMonth ? 'MMMM yyyy' : 'EEE d MMM', appLocale);
   final doc = pw.Document(title: 'Rapport ${_period(r)}', author: b.name, creator: 'XIM');
   doc.addPage(
     pw.MultiPage(

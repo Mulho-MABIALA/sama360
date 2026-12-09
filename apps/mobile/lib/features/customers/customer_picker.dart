@@ -7,6 +7,7 @@ import '../../core/providers.dart';
 import '../../core/theme.dart';
 import '../../core/widgets.dart';
 import '../../core/op_key.dart';
+import '../../core/i18n.dart';
 
 /// Ouvre la liste des clients (recherche + création rapide) et renvoie le client choisi.
 Future<Contact?> pickCustomer(BuildContext context) => showModalBottomSheet<Contact>(
@@ -36,8 +37,8 @@ class _CustomerPickerState extends ConsumerState<_CustomerPicker> {
       children: [
         Row(
           children: [
-            const Expanded(
-              child: Text('Choisir un client', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+            Expanded(
+              child: Text(tr('Choisir un client'), style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
             ),
             TextButton.icon(
               onPressed: () async {
@@ -45,17 +46,13 @@ class _CustomerPickerState extends ConsumerState<_CustomerPicker> {
                 if (created != null && context.mounted) Navigator.pop(context, created);
               },
               icon: const Icon(Icons.person_add_alt_1),
-              label: const Text('Nouveau'),
+              label: Text(tr('Nouveau')),
             ),
           ],
         ),
         const SizedBox(height: 8),
         TextField(
-          decoration: const InputDecoration(
-            hintText: 'Nom ou téléphone',
-            prefixIcon: Icon(Icons.search),
-            isDense: true,
-          ),
+          decoration: InputDecoration(hintText: tr('Nom ou téléphone'), prefixIcon: Icon(Icons.search), isDense: true),
           onChanged: (v) => setState(() {
             _search = v.trim();
             _future = _load();
@@ -73,7 +70,7 @@ class _CustomerPickerState extends ConsumerState<_CustomerPicker> {
               final list = snap.data!;
               if (list.isEmpty) {
                 return Center(
-                  child: Text('Aucun client trouvé', style: TextStyle(color: AppColors.muted)),
+                  child: Text(tr('Aucun client trouvé'), style: TextStyle(color: AppColors.muted)),
                 );
               }
               return ListView.separated(
@@ -89,7 +86,7 @@ class _CustomerPickerState extends ConsumerState<_CustomerPicker> {
                         : Text(
                             [
                               if (c.phone != null) displayPhone(c.phone!),
-                              if (c.creditLimit != null) 'crédit max ${moneyShort(c.creditLimit!)}',
+                              if (c.creditLimit != null) tr('crédit max {0}', [moneyShort(c.creditLimit!)]),
                             ].join(' · '),
                           ),
                     trailing: c.balance > 0
@@ -121,7 +118,7 @@ Future<Contact?> createCustomerDialog(BuildContext context, WidgetRef ref, {Stri
       var busy = false;
       return StatefulBuilder(
         builder: (ctx, setState) => AlertDialog(
-          title: const Text('Nouveau client'),
+          title: Text(tr('Nouveau client')),
           content: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
@@ -129,14 +126,14 @@ Future<Contact?> createCustomerDialog(BuildContext context, WidgetRef ref, {Stri
                 controller: name,
                 autofocus: true,
                 textCapitalization: TextCapitalization.words,
-                decoration: const InputDecoration(labelText: 'Nom'),
+                decoration: InputDecoration(labelText: tr('Nom')),
               ),
               const SizedBox(height: 12),
               TextField(
                 controller: phone,
                 keyboardType: TextInputType.phone,
                 decoration: InputDecoration(
-                  labelText: 'Téléphone (facultatif)',
+                  labelText: tr('Téléphone (facultatif)'),
                   prefixText: '+${ref.read(countryProvider).dial} ',
                 ),
               ),
@@ -166,7 +163,7 @@ Future<Contact?> createCustomerDialog(BuildContext context, WidgetRef ref, {Stri
                         if (ctx.mounted) showError(ctx, e);
                       }
                     },
-              child: const Text('Créer'),
+              child: Text(tr('Créer')),
             ),
           ]),
         ),

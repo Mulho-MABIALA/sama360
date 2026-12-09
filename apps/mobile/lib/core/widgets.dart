@@ -11,6 +11,7 @@ import 'models.dart' show PayMethod;
 import 'providers.dart';
 import 'skeleton.dart';
 import 'theme.dart';
+import 'i18n.dart';
 
 /// Affiche chargement / erreur (avec « Réessayer ») / données d'un AsyncValue.
 class AsyncView<T> extends StatelessWidget {
@@ -68,7 +69,7 @@ class ProLockPanel extends StatelessWidget {
             style: accentButtonStyle(),
             onPressed: () => GoRouter.of(context).push('/pro${feature == null ? '' : '?feature=$feature'}'),
             icon: const Icon(Icons.workspace_premium_rounded, size: 18),
-            label: const Text('Voir XIM Pro'),
+            label: Text(tr('Voir XIM Pro')),
           ),
         ],
       ),
@@ -99,7 +100,7 @@ Future<void> showProOffer(BuildContext context, {required String message, String
               ),
               const SizedBox(height: 6),
               Text(
-                'XIM Pro : tout compris, prix fixe, sans commission. Dès 1 500 F la semaine.',
+                tr('XIM Pro : tout compris, prix fixe, sans commission. Dès 1 500 F la semaine.'),
                 textAlign: TextAlign.center,
                 style: TextStyle(color: AppColors.muted),
               ),
@@ -113,10 +114,10 @@ Future<void> showProOffer(BuildContext context, {required String message, String
                     Navigator.of(sheet).pop();
                     GoRouter.of(context).push('/pro${feature == null ? '' : '?feature=$feature'}');
                   },
-                  child: const Text('Voir XIM Pro'),
+                  child: Text(tr('Voir XIM Pro')),
                 ),
               ),
-              TextButton(onPressed: () => Navigator.of(sheet).pop(), child: const Text('Plus tard')),
+              TextButton(onPressed: () => Navigator.of(sheet).pop(), child: Text(tr('Plus tard'))),
             ],
           ),
         ),
@@ -145,7 +146,7 @@ class ErrorPanel extends StatelessWidget {
           ),
           if (onRetry != null) ...[
             const SizedBox(height: 12),
-            OutlinedButton(onPressed: onRetry, child: const Text('Réessayer')),
+            OutlinedButton(onPressed: onRetry, child: Text(tr('Réessayer'))),
           ],
         ],
       ),
@@ -189,7 +190,7 @@ class Avatar extends StatelessWidget {
         width: size,
         height: size,
         fit: BoxFit.cover,
-        semanticLabel: name == null ? 'Photo de profil' : 'Photo de $name',
+        semanticLabel: name == null ? tr('Photo de profil') : tr('Photo de {0}', [name]),
         cacheWidth: (size * MediaQuery.devicePixelRatioOf(context)).round(),
         errorBuilder: (_, _, _) => letters,
         loadingBuilder: (_, child, progress) => progress == null ? child : letters,
@@ -653,7 +654,7 @@ class CancelButton extends StatelessWidget {
       textStyle: Theme.of(context).textTheme.labelLarge?.copyWith(fontSize: 15, fontWeight: FontWeight.w700),
     ),
     onPressed: onPressed,
-    child: Text(label),
+    child: Text(tr(label)),
   );
 }
 
@@ -780,7 +781,7 @@ class CountryPills extends StatelessWidget {
                       CountryFlag(c),
                       const SizedBox(width: 8),
                       Text(
-                        c.name,
+                        tr(c.name),
                         style: TextStyle(
                           fontSize: 13,
                           fontWeight: value == c ? FontWeight.w700 : FontWeight.w600,
@@ -813,15 +814,17 @@ class AccessDeniedScreen extends StatelessWidget {
           children: [
             Icon(Icons.lock_rounded, size: 56, color: AppColors.muted),
             const SizedBox(height: 14),
-            const Text('Accès réservé', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 19)),
+            Text(tr('Accès réservé'), style: TextStyle(fontWeight: FontWeight.w800, fontSize: 19)),
             const SizedBox(height: 8),
             Text(
-              'Votre rôle ne donne pas accès à cet écran. Demandez au propriétaire de la boutique si vous en avez besoin.',
+              tr(
+                'Votre rôle ne donne pas accès à cet écran. Demandez au propriétaire de la boutique si vous en avez besoin.',
+              ),
               textAlign: TextAlign.center,
               style: TextStyle(color: AppColors.muted, height: 1.35),
             ),
             const SizedBox(height: 20),
-            FilledButton(onPressed: () => context.go('/'), child: const Text('Retour à l’accueil')),
+            FilledButton(onPressed: () => context.go('/'), child: Text(tr('Retour à l’accueil'))),
           ],
         ),
       ),
@@ -844,17 +847,17 @@ class LegalNotice extends StatelessWidget {
       alignment: WrapAlignment.center,
       crossAxisAlignment: WrapCrossAlignment.center,
       children: [
-        Text('En continuant, vous acceptez les ', style: TextStyle(color: AppColors.muted, fontSize: 12.5)),
+        Text(tr('En continuant, vous acceptez les '), style: TextStyle(color: AppColors.muted, fontSize: 12.5)),
         InkWell(
           key: const Key('legal_terms'),
           onTap: () => open(Uri.parse('$base/cgu')),
-          child: Text('conditions d’utilisation', style: link.copyWith(fontSize: 12.5)),
+          child: Text(tr('conditions d’utilisation'), style: link.copyWith(fontSize: 12.5)),
         ),
-        Text(' et la ', style: TextStyle(color: AppColors.muted, fontSize: 12.5)),
+        Text(tr(' et la '), style: TextStyle(color: AppColors.muted, fontSize: 12.5)),
         InkWell(
           key: const Key('legal_privacy'),
           onTap: () => open(Uri.parse('$base/confidentialite')),
-          child: Text('politique de confidentialité', style: link.copyWith(fontSize: 12.5)),
+          child: Text(tr('politique de confidentialité'), style: link.copyWith(fontSize: 12.5)),
         ),
         Text('.', style: TextStyle(color: AppColors.muted, fontSize: 12.5)),
       ],
@@ -916,7 +919,7 @@ class ShareAction extends StatelessWidget {
   Widget build(BuildContext context) => Padding(
     padding: const EdgeInsets.only(right: 10),
     child: Tooltip(
-      message: tooltip,
+      message: tr(tooltip),
       child: FilledButton.icon(
         key: const Key('share_action'),
         style: FilledButton.styleFrom(
@@ -935,7 +938,7 @@ class ShareAction extends StatelessWidget {
                 child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
               )
             : const Icon(Icons.ios_share_rounded, size: 18),
-        label: const Text('Partager'),
+        label: Text(tr('Partager')),
       ),
     ),
   );

@@ -17,6 +17,8 @@ import '../../core/widgets.dart';
 import '../home/monument.dart' show MonumentBackdrop;
 import '../team/team_screen.dart' show openUrlProvider;
 import 'auth_controller.dart';
+import '../../core/i18n.dart';
+import '../../core/language_picker.dart';
 
 /// Étape 1 : numéro de téléphone.
 class PhoneScreen extends ConsumerStatefulWidget {
@@ -44,7 +46,7 @@ class _PhoneScreenState extends ConsumerState<PhoneScreen> {
     final phone = localPhone(_phone.text, country);
     if (phone == null) {
       final n = country.groups.fold(0, (a, b) => a + b);
-      setState(() => _error = 'Numéro invalide : $n chiffres, ex. ${country.example}');
+      setState(() => _error = tr('Numéro invalide : {0} chiffres, ex. {1}', [n, country.example]));
       return;
     }
     final channels = ref.read(otpChannelsProvider).value ?? const [OtpChannel.sms];
@@ -106,20 +108,26 @@ class _PhoneScreenState extends ConsumerState<PhoneScreen> {
             children: [
               // En-tête émeraude : logo brillant et nom XIM juste dessous.
               MonumentHeader(
-                child: Padding(
-                  padding: EdgeInsets.fromLTRB(24, top + 36, 24, 44),
-                  child: Column(
-                    children: [
-                      const BrandMark(size: 76),
-                      const SizedBox(height: 2),
-                      const SamaLogo(size: 34, onDark: true),
-                      const SizedBox(height: 6),
-                      Text(
-                        widget.tagline,
-                        style: const TextStyle(color: Color(0xFFE6F4EE), fontSize: 15, fontWeight: FontWeight.w600),
+                child: Stack(
+                  children: [
+                    Padding(
+                      padding: EdgeInsets.fromLTRB(24, top + 36, 24, 44),
+                      child: Column(
+                        children: [
+                          const BrandMark(size: 76),
+                          const SizedBox(height: 2),
+                          const SamaLogo(size: 34, onDark: true),
+                          const SizedBox(height: 6),
+                          Text(
+                            tr(widget.tagline),
+                            style: const TextStyle(color: Color(0xFFE6F4EE), fontSize: 15, fontWeight: FontWeight.w600),
+                          ),
+                        ],
                       ),
-                    ],
-                  ),
+                    ),
+                    // Langue choisie dès le début : français ou anglais
+                    Positioned(top: top + 10, right: 14, child: const LanguageToggle(onDark: true)),
+                  ],
                 ),
               ),
               Transform.translate(
@@ -132,13 +140,13 @@ class _PhoneScreenState extends ConsumerState<PhoneScreen> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        const Text(
-                          'Votre numéro de téléphone',
+                        Text(
+                          tr('Votre numéro de téléphone'),
                           style: TextStyle(fontSize: 21, fontWeight: FontWeight.w800),
                         ),
                         const SizedBox(height: 6),
                         Text(
-                          'Nous vous envoyons un code de connexion ${channel.by}.',
+                          tr('Nous vous envoyons un code de connexion {0}.', [channel.by]),
                           key: const Key('otp_channel_text'),
                           style: TextStyle(color: AppColors.muted),
                         ),
@@ -146,7 +154,7 @@ class _PhoneScreenState extends ConsumerState<PhoneScreen> {
                           const SizedBox(height: 12),
                           Row(
                             children: [
-                              Text('Recevoir le code par', style: TextStyle(color: AppColors.muted, fontSize: 13)),
+                              Text(tr('Recevoir le code par'), style: TextStyle(color: AppColors.muted, fontSize: 13)),
                               const SizedBox(width: 10),
                               for (final c in offered) ...[
                                 Pill(
@@ -180,8 +188,8 @@ class _PhoneScreenState extends ConsumerState<PhoneScreen> {
                           ],
                           style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700, letterSpacing: 0.5),
                           decoration: InputDecoration(
-                            labelText: 'Numéro',
-                            hintText: 'ex. ${ref.watch(loginCountryProvider).example}',
+                            labelText: tr('Numéro'),
+                            hintText: tr('ex. {0}', [ref.watch(loginCountryProvider).example]),
                             hintStyle: TextStyle(
                               fontSize: 17,
                               fontWeight: FontWeight.w400,
@@ -196,7 +204,7 @@ class _PhoneScreenState extends ConsumerState<PhoneScreen> {
                           onSubmitted: (_) => _submit(),
                         ),
                         const SizedBox(height: 18),
-                        BusyButton(label: 'Recevoir le code', busy: _busy, onPressed: _submit, accent: true),
+                        BusyButton(label: tr('Recevoir le code'), busy: _busy, onPressed: _submit, accent: true),
                         const SizedBox(height: 12),
                         LegalNotice(baseUrl: ref.watch(apiBaseUrlProvider), open: (u) => ref.read(openUrlProvider)(u)),
                         if (showServerSetting) ...[
@@ -241,7 +249,7 @@ const _resendAfter = 180;
 const _switchAfter = 60;
 
 /// « 2:45 » ou « 45 s »
-String _clock(int s) => s >= 60 ? '${s ~/ 60}:${(s % 60).toString().padLeft(2, '0')}' : '$s s';
+String _clock(int s) => s >= 60 ? '${s ~/ 60}:${(s % 60).toString().padLeft(2, '0')}' : tr('{0} s', [s]);
 
 class _OtpScreenState extends ConsumerState<OtpScreen> {
   final _code = TextEditingController();
@@ -279,7 +287,7 @@ class _OtpScreenState extends ConsumerState<OtpScreen> {
 
   Future<void> _verify() async {
     if (_code.text.length != 6) {
-      setState(() => _error = 'Le code contient 6 chiffres');
+      setState(() => _error = tr('Le code contient 6 chiffres'));
       return;
     }
     setState(() {
@@ -289,10 +297,10 @@ class _OtpScreenState extends ConsumerState<OtpScreen> {
     try {
       // La redirection du routeur prend le relais une fois connecté.
       final restored = await ref.read(authProvider.notifier).verifyOtp(widget.phone, _code.text);
-      if (restored && mounted) showInfo(context, 'Bon retour ! Votre compte et vos boutiques sont restaurés.');
+      if (restored && mounted) showInfo(context, tr('Bon retour ! Votre compte et vos boutiques sont restaurés.'));
     } on ApiException catch (e) {
       final left = e.detailInt('remainingAttempts');
-      setState(() => _error = left != null ? '${e.message} — $left essai(s) restant(s)' : e.message);
+      setState(() => _error = left != null ? tr('{0} — {1} essai(s) restant(s)', [e.message, left]) : e.message);
       _code.clear();
     } finally {
       if (mounted) setState(() => _busy = false);
@@ -309,7 +317,7 @@ class _OtpScreenState extends ConsumerState<OtpScreen> {
       setState(() => _channel = sent.channel);
       if (sent.channel != OtpChannel.call) await ref.read(preferredOtpChannelProvider.notifier).set(sent.channel);
       _startTimer();
-      if (mounted) showInfo(context, 'Nouveau code envoyé ${sent.channel.by}');
+      if (mounted) showInfo(context, tr('Nouveau code envoyé {0}', [sent.channel.by]));
     } catch (e) {
       if (mounted) showError(context, e);
     } finally {
@@ -318,9 +326,9 @@ class _OtpScreenState extends ConsumerState<OtpScreen> {
   }
 
   String get _tip => switch (_channel) {
-    OtpChannel.whatsapp => 'Ouvrez WhatsApp : le code arrive dans un message.',
-    OtpChannel.call => 'Décrochez : une voix vous dicte le code.',
-    OtpChannel.sms => 'Le code arrive par SMS dans quelques secondes.',
+    OtpChannel.whatsapp => tr('Ouvrez WhatsApp : le code arrive dans un message.'),
+    OtpChannel.call => tr('Décrochez : une voix vous dicte le code.'),
+    OtpChannel.sms => tr('Le code arrive par SMS dans quelques secondes.'),
   };
 
   IconData _icon(OtpChannel c) => switch (c) {
@@ -351,7 +359,7 @@ class _OtpScreenState extends ConsumerState<OtpScreen> {
                       Align(
                         alignment: Alignment.centerLeft,
                         child: IconButton(
-                          tooltip: 'Changer de numéro',
+                          tooltip: tr('Changer de numéro'),
                           onPressed: () => context.canPop() ? context.pop() : context.go('/login'),
                           icon: const Icon(Icons.arrow_back_rounded, color: Colors.white),
                         ),
@@ -363,13 +371,13 @@ class _OtpScreenState extends ConsumerState<OtpScreen> {
                         iconColor: _channel == OtpChannel.whatsapp ? AppColors.onWhatsapp : Colors.white,
                       ),
                       const SizedBox(height: 14),
-                      const Text(
-                        'Code de connexion',
+                      Text(
+                        tr('Code de connexion'),
                         style: TextStyle(color: Colors.white, fontSize: 24, fontWeight: FontWeight.w800),
                       ),
                       const SizedBox(height: 4),
                       Text(
-                        'Envoyé ${_channel.by} au ${intlPhone(widget.phone)}',
+                        tr('Envoyé {0} au {1}', [_channel.by, intlPhone(widget.phone)]),
                         key: const Key('otp_sent_to'),
                         textAlign: TextAlign.center,
                         style: const TextStyle(color: muted, fontSize: 15),
@@ -400,13 +408,15 @@ class _OtpScreenState extends ConsumerState<OtpScreen> {
                         const SizedBox(height: 16),
                         _CodeBoxes(controller: _code, error: _error, onComplete: _verify),
                         const SizedBox(height: 18),
-                        BusyButton(label: 'Valider', busy: _busy, onPressed: _verify, accent: true),
+                        BusyButton(label: tr('Valider'), busy: _busy, onPressed: _verify, accent: true),
                         const SizedBox(height: 4),
                         TextButton.icon(
                           key: const Key('otp_resend'),
                           onPressed: _wait == 0 && _sending == null ? () => _resend() : null,
                           icon: const Icon(Icons.refresh_rounded, size: 18),
-                          label: Text(_wait == 0 ? 'Renvoyer le code' : 'Renvoyer le code dans ${_clock(_wait)}'),
+                          label: Text(
+                            _wait == 0 ? tr('Renvoyer le code') : tr('Renvoyer le code dans {0}', [_clock(_wait)]),
+                          ),
                         ),
                       ],
                     ),
@@ -422,15 +432,17 @@ class _OtpScreenState extends ConsumerState<OtpScreen> {
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
                         Text(
-                          'Pas reçu ? Essayez autrement',
+                          tr('Pas reçu ? Essayez autrement'),
                           textAlign: TextAlign.center,
                           style: TextStyle(fontWeight: FontWeight.w800, color: AppColors.ink),
                         ),
                         const SizedBox(height: 4),
                         Text(
                           _elapsed >= _switchAfter
-                              ? 'Recevez le code par un autre moyen.'
-                              : 'Possible dans ${_clock(_switchAfter - _elapsed)}, le temps que le code arrive.',
+                              ? tr('Recevez le code par un autre moyen.')
+                              : tr('Possible dans {0}, le temps que le code arrive.', [
+                                  _clock(_switchAfter - _elapsed),
+                                ]),
                           textAlign: TextAlign.center,
                           style: TextStyle(color: AppColors.muted, fontSize: 12.5),
                         ),
@@ -546,7 +558,7 @@ class _CodeBoxesState extends State<_CodeBoxes> {
             ),
             Positioned.fill(
               child: Semantics(
-                label: 'Code à 6 chiffres',
+                label: tr('Code à 6 chiffres'),
                 child: TextField(
                   key: const Key('code'),
                   controller: widget.controller,
@@ -649,8 +661,8 @@ class _ProfileSetupScreenState extends ConsumerState<ProfileSetupScreen> {
     final first = _first.text.trim().replaceAll(RegExp(r'\s+'), ' ');
     final last = _last.text.trim().replaceAll(RegExp(r'\s+'), ' ');
     setState(() {
-      _firstError = first.length < 2 ? 'Entrez votre prénom' : null;
-      _lastError = last.length < 2 ? 'Entrez votre nom' : null;
+      _firstError = first.length < 2 ? tr('Entrez votre prénom') : null;
+      _lastError = last.length < 2 ? tr('Entrez votre nom') : null;
     });
     if (_firstError != null || _lastError != null) return;
     setState(() => _busy = true);
@@ -676,18 +688,18 @@ class _ProfileSetupScreenState extends ConsumerState<ProfileSetupScreen> {
               MonumentHeader(
                 child: Padding(
                   padding: EdgeInsets.fromLTRB(24, top + 36, 24, 44),
-                  child: const Column(
+                  child: Column(
                     children: [
                       BrandMark(size: 68),
                       SizedBox(height: 12),
                       Text(
-                        'Bienvenue sur XIM',
+                        tr('Bienvenue sur XIM'),
                         textAlign: TextAlign.center,
                         style: TextStyle(color: Colors.white, fontSize: 25, fontWeight: FontWeight.w800),
                       ),
                       SizedBox(height: 4),
                       Text(
-                        'Faisons connaissance',
+                        tr('Faisons connaissance'),
                         style: TextStyle(color: Color(0xFFE6F4EE), fontSize: 15, fontWeight: FontWeight.w600),
                       ),
                     ],
@@ -704,10 +716,10 @@ class _ProfileSetupScreenState extends ConsumerState<ProfileSetupScreen> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        const Text('Quel est votre nom ?', style: TextStyle(fontSize: 21, fontWeight: FontWeight.w800)),
+                        Text(tr('Quel est votre nom ?'), style: TextStyle(fontSize: 21, fontWeight: FontWeight.w800)),
                         const SizedBox(height: 6),
                         Text(
-                          'Il s’affiche dans votre profil et auprès de votre équipe.',
+                          tr('Il s’affiche dans votre profil et auprès de votre équipe.'),
                           style: TextStyle(color: AppColors.muted),
                         ),
                         const SizedBox(height: 18),
@@ -719,8 +731,8 @@ class _ProfileSetupScreenState extends ConsumerState<ProfileSetupScreen> {
                           textInputAction: TextInputAction.next,
                           autofillHints: const [AutofillHints.givenName],
                           decoration: InputDecoration(
-                            labelText: 'Prénom',
-                            hintText: 'Ex. Awa',
+                            labelText: tr('Prénom'),
+                            hintText: tr('Ex. Awa'),
                             prefixIcon: const Icon(Icons.person_rounded),
                             errorText: _firstError,
                           ),
@@ -736,8 +748,8 @@ class _ProfileSetupScreenState extends ConsumerState<ProfileSetupScreen> {
                           textInputAction: TextInputAction.done,
                           autofillHints: const [AutofillHints.familyName],
                           decoration: InputDecoration(
-                            labelText: 'Nom',
-                            hintText: 'Ex. Ndiaye',
+                            labelText: tr('Nom'),
+                            hintText: tr('Ex. Ndiaye'),
                             prefixIcon: const Icon(Icons.badge_rounded),
                             errorText: _lastError,
                           ),
@@ -747,7 +759,7 @@ class _ProfileSetupScreenState extends ConsumerState<ProfileSetupScreen> {
                         const SizedBox(height: 20),
                         BusyButton(
                           key: const Key('profile_continue'),
-                          label: 'Continuer',
+                          label: tr('Continuer'),
                           busy: _busy,
                           onPressed: _save,
                           accent: true,
@@ -789,10 +801,7 @@ class _NextSteps extends StatelessWidget {
           children: [
             Icon(Icons.timer_outlined, size: 18, color: AppColors.green),
             const SizedBox(width: 8),
-            const Text(
-              'Votre boutique prête en 1 minute',
-              style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15.5),
-            ),
+            Text(tr('Votre boutique prête en 1 minute'), style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15.5)),
           ],
         ),
         const SizedBox(height: 14),
@@ -842,9 +851,9 @@ class _NextSteps extends StatelessWidget {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(title, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15)),
+                        Text(tr(title), style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15)),
                         const SizedBox(height: 2),
-                        Text(line, style: TextStyle(color: AppColors.muted, fontSize: 13)),
+                        Text(tr(line), style: TextStyle(color: AppColors.muted, fontSize: 13)),
                       ],
                     ),
                   ),
@@ -863,15 +872,15 @@ class _NextSteps extends StatelessWidget {
             children: [
               Icon(Icons.card_giftcard_rounded, size: 22, color: AppColors.orange),
               const SizedBox(width: 10),
-              const Expanded(
+              Expanded(
                 child: Text.rich(
                   TextSpan(
                     children: [
                       TextSpan(
-                        text: 'XIM Pro offert ',
+                        text: tr('XIM Pro offert '),
                         style: TextStyle(fontWeight: FontWeight.w800),
                       ),
-                      TextSpan(text: 'pendant 15 jours pour tout essayer'),
+                      TextSpan(text: tr('pendant 15 jours pour tout essayer')),
                     ],
                   ),
                   style: TextStyle(fontSize: 13.5),
@@ -898,13 +907,13 @@ Future<void> editServerUrl(BuildContext context, WidgetRef ref) async {
     context: context,
     builder: (ctx) => StatefulBuilder(
       builder: (ctx, setState) => AlertDialog(
-        title: const Text('Serveur XIM'),
+        title: Text(tr('Serveur XIM')),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              'Pour les tests : l’adresse du PC qui fait tourner l’API, sur le même Wi-Fi que le téléphone.',
+              tr('Pour les tests : l’adresse du PC qui fait tourner l’API, sur le même Wi-Fi que le téléphone.'),
               style: TextStyle(color: AppColors.muted, fontSize: 13),
             ),
             const SizedBox(height: 10),
@@ -918,10 +927,10 @@ Future<void> editServerUrl(BuildContext context, WidgetRef ref) async {
           ],
         ),
         actions: dialogActions([
-          TextButton(onPressed: () => Navigator.pop(ctx, ''), child: const Text('Par défaut')),
+          TextButton(onPressed: () => Navigator.pop(ctx, ''), child: Text(tr('Par défaut'))),
           CancelButton(onPressed: () => Navigator.pop(ctx)),
           ConfirmButton(
-            label: testing ? 'Test…' : 'Enregistrer',
+            label: testing ? tr('Test…') : tr('Enregistrer'),
             onPressed: () async {
               var url = ctrl.text.trim().replaceAll(RegExp(r'/+$'), '');
               if (!url.startsWith('http')) url = 'http://$url';
@@ -936,7 +945,7 @@ Future<void> editServerUrl(BuildContext context, WidgetRef ref) async {
               } else {
                 setState(() {
                   testing = false;
-                  error = 'Pas de réponse de $url/health. Vérifiez l’adresse, le Wi-Fi et que l’API tourne.';
+                  error = tr('Pas de réponse de {0}/health. Vérifiez l’adresse, le Wi-Fi et que l’API tourne.', [url]);
                 });
               }
             },
@@ -948,7 +957,7 @@ Future<void> editServerUrl(BuildContext context, WidgetRef ref) async {
   // Pas de dispose immédiat : le dialogue se ferme encore en animation avec ce contrôleur.
   if (saved == null) return;
   await ref.read(serverUrlProvider.notifier).set(saved.isEmpty ? null : saved);
-  if (context.mounted) showInfo(context, saved.isEmpty ? 'Serveur par défaut' : 'Serveur enregistré');
+  if (context.mounted) showInfo(context, saved.isEmpty ? tr('Serveur par défaut') : tr('Serveur enregistré'));
 }
 
 /// Le serveur répond-il à /health ? (remplaçable dans les tests)

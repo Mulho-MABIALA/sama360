@@ -17,6 +17,7 @@ import '../../core/theme.dart';
 import '../../core/widgets.dart';
 import '../catalog/product_photo.dart';
 import '../customers/customer_picker.dart';
+import '../../core/i18n.dart';
 
 /// Délais proposés : à réception / N jours (facture), N jours de validité (devis).
 const _invoiceTerms = [0, 7, 15, 30];
@@ -635,4 +636,4 @@ class _ProductPickerState extends ConsumerState<_ProductPicker> {
 }
 
 /// Date courte « 16 nov. 2026 ».
-String shortDocDate(DateTime d) => DateFormat('d MMM yyyy', 'fr').format(d);
+String shortDocDate(DateTime d) => DateFormat('d MMM yyyy', appLocale).format(d);

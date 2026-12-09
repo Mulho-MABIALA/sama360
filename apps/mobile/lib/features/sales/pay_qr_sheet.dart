@@ -5,6 +5,7 @@ import 'package:qr_flutter/qr_flutter.dart';
 import '../../core/format.dart';
 import '../../core/models.dart';
 import '../../core/widgets.dart';
+import '../../core/i18n.dart';
 
 /// Numéro de paiement lisible (« 77 123 45 67 »), qu'il soit saisi avec ou sans indicatif.
 String payNumberDisplay(String number, Country country) {
@@ -79,7 +80,7 @@ class _PayQr extends StatelessWidget {
                 const SizedBox(width: 10),
                 Flexible(
                   child: Text(
-                    'Payez par ${method.label}',
+                    tr('Payez par {0}', [method.label]),
                     style: const TextStyle(color: ink, fontWeight: FontWeight.w800, fontSize: 18),
                   ),
                 ),
@@ -111,7 +112,7 @@ class _PayQr extends StatelessWidget {
                     border: Border.all(color: const Color(0xFFE2E8E5), width: 2),
                   ),
                   child: Semantics(
-                    label: 'QR de paiement ${method.label}',
+                    label: tr('QR de paiement {0}', [method.label]),
                     child: QrImageView(
                       key: const Key('pay_qr_code'),
                       data: link,
@@ -125,7 +126,7 @@ class _PayQr extends StatelessWidget {
               ),
               const SizedBox(height: 10),
               Text(
-                'Scannez avec l’appli ${method.label}, puis payez ${money(amount)}.',
+                tr('Scannez avec l’appli {0}, puis payez {1}.', [method.label, money(amount)]),
                 textAlign: TextAlign.center,
                 style: const TextStyle(color: muted, fontSize: 14),
               ),
@@ -142,7 +143,7 @@ class _PayQr extends StatelessWidget {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            link == null ? 'Envoyez le montant au' : 'Ou envoyez au',
+                            link == null ? tr('Envoyez le montant au') : tr('Ou envoyez au'),
                             style: const TextStyle(color: muted, fontSize: 13),
                           ),
                           FittedBox(
@@ -158,10 +159,10 @@ class _PayQr extends StatelessWidget {
                       ),
                     ),
                     IconButton(
-                      tooltip: 'Copier le numéro',
+                      tooltip: tr('Copier le numéro'),
                       onPressed: () {
                         Clipboard.setData(ClipboardData(text: account.number!.replaceAll(' ', '')));
-                        showInfo(context, 'Numéro copié');
+                        showInfo(context, tr('Numéro copié'));
                       },
                       icon: const Icon(Icons.copy_rounded, color: ink),
                     ),
@@ -175,13 +176,13 @@ class _PayQr extends StatelessWidget {
               style: accentButtonStyle().copyWith(minimumSize: const WidgetStatePropertyAll(Size.fromHeight(54))),
               onPressed: () => Navigator.pop(context, true),
               icon: const Icon(Icons.check_circle_rounded),
-              label: const Text('J’ai reçu l’argent : encaisser'),
+              label: Text(tr('J’ai reçu l’argent : encaisser')),
             ),
             const SizedBox(height: 6),
             TextButton(
               style: TextButton.styleFrom(foregroundColor: ink, minimumSize: const Size.fromHeight(46)),
               onPressed: () => Navigator.pop(context, false),
-              child: const Text('Retour'),
+              child: Text(tr('Retour')),
             ),
           ],
         ),

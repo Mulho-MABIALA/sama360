@@ -8,6 +8,7 @@ import 'package:mobile_scanner/mobile_scanner.dart';
 import '../../core/widgets.dart';
 
 import '../../core/theme.dart';
+import '../../core/i18n.dart';
 
 /// Ouvre le scanner et renvoie le code lu (null si annulé). Remplaçable dans les tests.
 final barcodeScannerProvider = Provider<Future<String?> Function(BuildContext)>(
@@ -124,17 +125,17 @@ class _ScannerScreenState extends State<ScannerScreen> {
     final code = await showDialog<String>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Saisir le code'),
+        title: Text(tr('Saisir le code')),
         content: TextField(
           controller: ctrl,
           autofocus: true,
           keyboardType: TextInputType.number,
-          decoration: const InputDecoration(hintText: 'Chiffres sous le code-barres'),
+          decoration: InputDecoration(hintText: tr('Chiffres sous le code-barres')),
           onSubmitted: (v) => Navigator.pop(ctx, v),
         ),
         actions: dialogActions([
           CancelButton(onPressed: () => Navigator.pop(ctx)),
-          ConfirmButton(label: 'Valider', onPressed: () => Navigator.pop(ctx, ctrl.text)),
+          ConfirmButton(label: tr('Valider'), onPressed: () => Navigator.pop(ctx, ctrl.text)),
         ]),
       ),
     );
@@ -150,12 +151,12 @@ class _ScannerScreenState extends State<ScannerScreen> {
         backgroundColor: Colors.black,
         foregroundColor: Colors.white,
         title: Text(
-          widget.title,
+          tr(widget.title),
           style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800),
         ),
         actions: [
           IconButton(
-            tooltip: 'Lampe',
+            tooltip: tr('Lampe'),
             color: Colors.white,
             onPressed: () => _controller.toggleTorch(),
             icon: const Icon(Icons.flashlight_on_rounded),
@@ -175,8 +176,8 @@ class _ScannerScreenState extends State<ScannerScreen> {
               padding: const EdgeInsets.all(24),
               child: Text(
                 error.errorCode == MobileScannerErrorCode.permissionDenied
-                    ? 'Autorisez l’appareil photo pour scanner, ou saisissez le code à la main.'
-                    : 'Caméra indisponible. Saisissez le code à la main.',
+                    ? tr('Autorisez l’appareil photo pour scanner, ou saisissez le code à la main.')
+                    : tr('Caméra indisponible. Saisissez le code à la main.'),
                 textAlign: TextAlign.center,
                 style: const TextStyle(color: Colors.white, fontSize: 16),
               ),
@@ -199,8 +200,8 @@ class _ScannerScreenState extends State<ScannerScreen> {
             child: Column(
               children: [
                 if (_feedback != null) ...[ScanFeedbackBanner(feedback: _feedback!), const SizedBox(height: 14)],
-                const Text(
-                  'Placez le code-barres dans le cadre',
+                Text(
+                  tr('Placez le code-barres dans le cadre'),
                   style: TextStyle(color: Colors.white, fontSize: 15, fontWeight: FontWeight.w600),
                 ),
                 const SizedBox(height: 14),
@@ -212,7 +213,7 @@ class _ScannerScreenState extends State<ScannerScreen> {
                   ),
                   onPressed: _typeCode,
                   icon: const Icon(Icons.keyboard_rounded),
-                  label: const Text('Saisir le code'),
+                  label: Text(tr('Saisir le code')),
                 ),
                 if (widget.onCode != null) ...[
                   const SizedBox(height: 10),
@@ -227,7 +228,11 @@ class _ScannerScreenState extends State<ScannerScreen> {
                       onPressed: () => Navigator.pop(context, _count),
                       icon: const Icon(Icons.shopping_cart_checkout_rounded),
                       label: Text(
-                        _count == 0 ? 'Terminer' : 'Terminer · $_count article${_count > 1 ? 's' : ''}',
+                        _count == 0
+                            ? tr('Terminer')
+                            : (_count > 1
+                                  ? tr('Terminer · {0} articles', [_count])
+                                  : tr('Terminer · {0} article', [_count])),
                         style: const TextStyle(fontWeight: FontWeight.w800),
                       ),
                     ),

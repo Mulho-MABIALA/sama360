@@ -10,6 +10,7 @@ import '../../core/models.dart';
 import '../../core/providers.dart';
 import '../../core/widgets.dart';
 import '../../core/op_key.dart';
+import '../../core/i18n.dart';
 
 /// Fiche client ou fournisseur ([supplier]) : création ([customerId] null) ou modification.
 class CustomerEditorScreen extends ConsumerStatefulWidget {
@@ -96,15 +97,17 @@ class _CustomerEditorScreenState extends ConsumerState<CustomerEditorScreen> {
   Future<void> _save() async {
     _errors.clear();
     final name = _name.text.trim();
-    if (name.isEmpty) _errors['name'] = _supplier ? 'Indiquez le nom du fournisseur' : 'Indiquez le nom du client';
+    if (name.isEmpty) {
+      _errors['name'] = _supplier ? tr('Indiquez le nom du fournisseur') : tr('Indiquez le nom du client');
+    }
     final phone = _phone.text.trim().isEmpty ? null : localPhone(_phone.text, ref.read(countryProvider));
     if (_phone.text.trim().isNotEmpty && phone == null) _errors['phone'] = invalidPhone(ref.read(countryProvider));
     final email = _clean(_email);
     if (email != null && !RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(email)) {
-      _errors['email'] = 'Adresse e-mail invalide';
+      _errors['email'] = tr('Adresse e-mail invalide');
     }
     final limit = int.tryParse(_limit.text);
-    if (_hasLimit && limit == null) _errors['limit'] = 'Indiquez le montant maximum';
+    if (_hasLimit && limit == null) _errors['limit'] = tr('Indiquez le montant maximum');
     setState(() {});
     if (_errors.isNotEmpty) return;
 
@@ -132,7 +135,7 @@ class _CustomerEditorScreenState extends ConsumerState<CustomerEditorScreen> {
           );
       _supplier ? refreshPurchasing(ref) : refreshBusinessData(ref);
       if (!mounted) return;
-      showInfo(context, _editing ? 'Fiche enregistrée' : '${saved.name} ajouté(e)');
+      showInfo(context, _editing ? tr('Fiche enregistrée') : tr('{0} ajouté(e)', [saved.name]));
       _leave(saved);
     } catch (e) {
       if (!mounted) return;
@@ -146,36 +149,36 @@ class _CustomerEditorScreenState extends ConsumerState<CustomerEditorScreen> {
       showInfo(
         context,
         _supplier
-            ? 'Vous devez encore ${money(_balance)} à ce fournisseur : réglez-le avant de le supprimer'
-            : 'Ce client doit encore ${money(_balance)} : soldez sa dette avant de le supprimer',
+            ? tr('Vous devez encore {0} à ce fournisseur : réglez-le avant de le supprimer', [money(_balance)])
+            : tr('Ce client doit encore {0} : soldez sa dette avant de le supprimer', [money(_balance)]),
       );
       return;
     }
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: Text('Supprimer « ${_name.text} » ?'),
+        title: Text(tr('Supprimer « {0} » ?', [_name.text])),
         content: Text(
           _supplier
-              ? 'Il disparaît de vos fournisseurs. Ses bons de commande passés restent dans l’historique.'
-              : 'Il disparaît de vos clients. Ses ventes et factures passées restent dans l’historique.',
+              ? tr('Il disparaît de vos fournisseurs. Ses bons de commande passés restent dans l’historique.')
+              : tr('Il disparaît de vos clients. Ses ventes et factures passées restent dans l’historique.'),
         ),
         actions: dialogActions([
           CancelButton(onPressed: () => Navigator.pop(ctx, false)),
-          ConfirmButton(danger: true, label: 'Supprimer', onPressed: () => Navigator.pop(ctx, true)),
+          ConfirmButton(danger: true, label: tr('Supprimer'), onPressed: () => Navigator.pop(ctx, true)),
         ]),
       ),
     );
     if (ok != true || !mounted) return;
-    final who = _supplier ? 'le fournisseur' : 'le client';
-    if (!await confirmSensitive(context, ref, action: 'Supprimer $who')) return;
+    final who = _supplier ? tr('le fournisseur') : tr('le client');
+    if (!await confirmSensitive(context, ref, action: tr('Supprimer {0}', [who]))) return;
     if (!mounted) return;
     setState(() => _busy = true);
     try {
       await ref.read(repoProvider).deleteCustomer(widget.customerId!);
       _supplier ? refreshPurchasing(ref) : refreshBusinessData(ref);
       if (!mounted) return;
-      showInfo(context, _supplier ? 'Fournisseur supprimé' : 'Client supprimé');
+      showInfo(context, _supplier ? tr('Fournisseur supprimé') : tr('Client supprimé'));
       context.go(_home);
     } catch (e) {
       if (mounted) {
@@ -194,12 +197,12 @@ class _CustomerEditorScreenState extends ConsumerState<CustomerEditorScreen> {
       maxContentWidth: 760, // formulaire : largeur confortable sur grand écran
       appBar: AppBar(
         title: Text(
-          _editing ? 'Modifier le $who' : 'Nouveau $who',
+          _editing ? tr('Modifier le {0}', [who]) : tr('Nouveau {0}', [who]),
           style: const TextStyle(fontWeight: FontWeight.w800),
         ),
         actions: [
           if (_editing && canDelete)
-            TrashButton(tooltip: 'Supprimer le $who', onPressed: _busy || !_loaded ? null : _delete),
+            TrashButton(tooltip: tr('Supprimer le {0}', [who]), onPressed: _busy || !_loaded ? null : _delete),
         ],
       ),
       body: !_loaded
@@ -211,7 +214,7 @@ class _CustomerEditorScreenState extends ConsumerState<CustomerEditorScreen> {
                     padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
                     children: [
                       _Section(
-                        title: 'Coordonnées',
+                        title: tr('Coordonnées'),
                         children: [
                           TextField(
                             key: const Key('cName'),
@@ -219,7 +222,7 @@ class _CustomerEditorScreenState extends ConsumerState<CustomerEditorScreen> {
                             autofocus: !_editing && _name.text.isEmpty,
                             textCapitalization: TextCapitalization.words,
                             decoration: InputDecoration(
-                              labelText: _supplier ? 'Nom du fournisseur' : 'Nom du client',
+                              labelText: _supplier ? tr('Nom du fournisseur') : tr('Nom du client'),
                               errorText: _errors['name'],
                             ),
                           ),
@@ -229,11 +232,11 @@ class _CustomerEditorScreenState extends ConsumerState<CustomerEditorScreen> {
                             controller: _phone,
                             keyboardType: TextInputType.phone,
                             decoration: InputDecoration(
-                              labelText: 'Téléphone',
+                              labelText: tr('Téléphone'),
                               prefixText: '+${ref.watch(countryProvider).dial} ',
                               helperText: _supplier
-                                  ? 'Pour lui envoyer vos bons de commande'
-                                  : 'Pour les rappels WhatsApp et SMS',
+                                  ? tr('Pour lui envoyer vos bons de commande')
+                                  : tr('Pour les rappels WhatsApp et SMS'),
                               errorText: _errors['phone'],
                             ),
                           ),
@@ -242,14 +245,17 @@ class _CustomerEditorScreenState extends ConsumerState<CustomerEditorScreen> {
                             key: const Key('cEmail'),
                             controller: _email,
                             keyboardType: TextInputType.emailAddress,
-                            decoration: InputDecoration(labelText: 'E-mail (facultatif)', errorText: _errors['email']),
+                            decoration: InputDecoration(
+                              labelText: tr('E-mail (facultatif)'),
+                              errorText: _errors['email'],
+                            ),
                           ),
                           const SizedBox(height: 12),
                           TextField(
                             key: const Key('cAddress'),
                             controller: _address,
                             textCapitalization: TextCapitalization.sentences,
-                            decoration: const InputDecoration(labelText: 'Adresse ou quartier (facultatif)'),
+                            decoration: InputDecoration(labelText: tr('Adresse ou quartier (facultatif)')),
                           ),
                           if (!_supplier) ...[
                             const SizedBox(height: 12),
@@ -267,18 +273,18 @@ class _CustomerEditorScreenState extends ConsumerState<CustomerEditorScreen> {
                       if (!_supplier) const SizedBox(height: 12),
                       if (!_supplier)
                         _Section(
-                          title: 'Crédit',
+                          title: tr('Crédit'),
                           children: [
                             SwitchListTile(
                               key: const Key('cHasLimit'),
                               contentPadding: EdgeInsets.zero,
                               value: _hasLimit,
                               onChanged: canLimit ? (v) => setState(() => _hasLimit = v) : null,
-                              title: const Text('Crédit maximum', style: TextStyle(fontWeight: FontWeight.w700)),
+                              title: Text(tr('Crédit maximum'), style: TextStyle(fontWeight: FontWeight.w700)),
                               subtitle: Text(
                                 canLimit
-                                    ? 'La caisse refuse une vente à crédit qui dépasse ce montant'
-                                    : 'Seul le gérant ou le propriétaire peut le modifier',
+                                    ? tr('La caisse refuse une vente à crédit qui dépasse ce montant')
+                                    : tr('Seul le gérant ou le propriétaire peut le modifier'),
                                 style: const TextStyle(fontSize: 12),
                               ),
                             ),
@@ -291,7 +297,7 @@ class _CustomerEditorScreenState extends ConsumerState<CustomerEditorScreen> {
                                 keyboardType: TextInputType.number,
                                 inputFormatters: [FilteringTextInputFormatter.digitsOnly],
                                 decoration: InputDecoration(
-                                  labelText: 'Dette maximum autorisée',
+                                  labelText: tr('Dette maximum autorisée'),
                                   suffixText: 'F',
                                   errorText: _errors['limit'],
                                 ),
@@ -301,7 +307,7 @@ class _CustomerEditorScreenState extends ConsumerState<CustomerEditorScreen> {
                         ),
                       const SizedBox(height: 12),
                       _Section(
-                        title: 'Notes',
+                        title: tr('Notes'),
                         children: [
                           TextField(
                             key: const Key('cNotes'),
@@ -311,8 +317,8 @@ class _CustomerEditorScreenState extends ConsumerState<CustomerEditorScreen> {
                             textCapitalization: TextCapitalization.sentences,
                             decoration: InputDecoration(
                               hintText: _supplier
-                                  ? 'Jours de livraison, délai de paiement, contact commercial…'
-                                  : 'Préférences, jour de paie, personne à contacter…',
+                                  ? tr('Jours de livraison, délai de paiement, contact commercial…')
+                                  : tr('Préférences, jour de paie, personne à contacter…'),
                             ),
                           ),
                         ],
@@ -326,7 +332,7 @@ class _CustomerEditorScreenState extends ConsumerState<CustomerEditorScreen> {
                     radius: 28,
                     padding: const EdgeInsets.all(14),
                     child: BusyButton(
-                      label: _editing ? 'Enregistrer' : 'Ajouter le $who',
+                      label: _editing ? tr('Enregistrer') : tr('Ajouter le {0}', [who]),
                       busy: _busy,
                       onPressed: _save,
                     ),
@@ -397,9 +403,9 @@ class _BirthdayField extends StatelessWidget {
         child: DropdownButtonFormField<int?>(
           key: const Key('cBirthDay'),
           initialValue: day,
-          decoration: const InputDecoration(labelText: 'Anniversaire'),
+          decoration: InputDecoration(labelText: tr('Anniversaire')),
           items: [
-            const DropdownMenuItem(value: null, child: Text('Jour')),
+            DropdownMenuItem(value: null, child: Text(tr('Jour'))),
             for (var d = 1; d <= _daysIn(month); d++) DropdownMenuItem(value: d, child: Text('$d')),
           ],
           onChanged: (d) => onChanged(d, month),
@@ -411,7 +417,7 @@ class _BirthdayField extends StatelessWidget {
         child: DropdownButtonFormField<int?>(
           key: const Key('cBirthMonth'),
           initialValue: month,
-          decoration: const InputDecoration(labelText: 'Mois'),
+          decoration: InputDecoration(labelText: tr('Mois')),
           items: [
             const DropdownMenuItem(value: null, child: Text('—')),
             for (var m = 1; m <= 12; m++) DropdownMenuItem(value: m, child: Text(_months[m - 1])),

@@ -5,6 +5,7 @@ import '../../core/format.dart';
 import '../../core/models.dart';
 import '../../core/theme.dart';
 import '../../core/widgets.dart';
+import '../../core/i18n.dart';
 
 /// Quantité tapée à la main : 2,5 m de câble, 1 carton de 24, 50 pièces…
 /// Renvoie la nouvelle quantité (0 : retirer du panier), ou null si on annule.
@@ -90,7 +91,7 @@ class _QuantitySheetState extends State<_QuantitySheet> {
               },
               decoration: InputDecoration(
                 hintText: '0',
-                suffixText: unit.isEmpty ? 'pièce${(q ?? 0) > 1 ? 's' : ''}' : unit,
+                suffixText: unit.isEmpty ? ((q ?? 0) > 1 ? tr('pièces') : tr('pièce')) : unit,
                 helperText: packs != null && packs >= 1
                     ? '= ${qty((packs * 100).round() / 100)} ${p.packName!.toLowerCase()}${packs >= 2 ? 's' : ''} de ${qty(pack!)}'
                     : null,
@@ -135,7 +136,7 @@ class _QuantitySheetState extends State<_QuantitySheet> {
               Padding(
                 padding: const EdgeInsets.only(bottom: 8),
                 child: Text(
-                  'Il n’en reste que ${qty(widget.onHand!)} en stock',
+                  tr('Il n’en reste que {0} en stock', [qty(widget.onHand!)]),
                   style: TextStyle(color: AppColors.warnText, fontWeight: FontWeight.w700),
                 ),
               ),
@@ -148,7 +149,7 @@ class _QuantitySheetState extends State<_QuantitySheet> {
                       child: OutlinedButton(
                         key: const Key('qty_remove'),
                         onPressed: () => Navigator.pop(context, 0.0),
-                        child: Text('Retirer', style: TextStyle(color: AppColors.danger)),
+                        child: Text(tr('Retirer'), style: TextStyle(color: AppColors.danger)),
                       ),
                     ),
                   ),
@@ -162,7 +163,9 @@ class _QuantitySheetState extends State<_QuantitySheet> {
                       key: const Key('qty_ok'),
                       style: accentButtonStyle(),
                       onPressed: q == null || q == 0 ? null : () => Navigator.pop(context, q),
-                      child: Text(q == null || q == 0 ? 'Indiquez la quantité' : 'Valider · ${moneyShort(total!)}'),
+                      child: Text(
+                        q == null || q == 0 ? tr('Indiquez la quantité') : tr('Valider · {0}', [moneyShort(total!)]),
+                      ),
                     ),
                   ),
                 ),

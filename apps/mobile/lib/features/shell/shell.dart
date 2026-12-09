@@ -14,6 +14,7 @@ import '../../core/widgets.dart';
 import '../profile/profile_screen.dart' show MeAvatar;
 import '../auth/auth_controller.dart';
 import '../sales/cart.dart';
+import '../../core/i18n.dart';
 
 /// Barre de navigation du bas : Accueil, Stock, gros bouton « Vendre » au centre, Clients, Ventes
 /// (le profil s'ouvre depuis l'avatar). Vendre est l'action principale : toujours à un pouce.
@@ -72,14 +73,14 @@ class AppShell extends ConsumerWidget {
                 child: Row(
                   children: [
                     _Tab(
-                      label: 'Accueil',
+                      label: tr('Accueil'),
                       icon: Icons.home_outlined,
                       selectedIcon: Icons.home_rounded,
                       selected: shell.currentIndex == 0,
                       onTap: () => _go(0),
                     ),
                     _Tab(
-                      label: 'Stock',
+                      label: tr('Stock'),
                       icon: Icons.inventory_2_outlined,
                       selectedIcon: Icons.inventory_2,
                       selected: shell.currentIndex == 2,
@@ -87,14 +88,14 @@ class AppShell extends ConsumerWidget {
                     ),
                     const SizedBox(width: 78), // place du bouton Vendre
                     _Tab(
-                      label: 'Clients',
+                      label: tr('Clients'),
                       icon: Icons.people_alt_outlined,
                       selectedIcon: Icons.people_alt,
                       selected: shell.currentIndex == 3,
                       onTap: () => _go(3),
                     ),
                     _Tab(
-                      label: 'Ventes',
+                      label: tr('Ventes'),
                       icon: Icons.receipt_long_outlined,
                       selectedIcon: Icons.receipt_long,
                       selected: false,
@@ -129,10 +130,10 @@ class SideNav extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final items = <(String, IconData, IconData, bool, VoidCallback)>[
-      ('Accueil', Icons.home_outlined, Icons.home_rounded, current == 0, () => onGo(0)),
-      ('Stock', Icons.inventory_2_outlined, Icons.inventory_2, current == 2, () => onGo(2)),
-      ('Clients', Icons.people_alt_outlined, Icons.people_alt, current == 3, () => onGo(3)),
-      ('Ventes', Icons.receipt_long_outlined, Icons.receipt_long, false, () => context.push('/sales')),
+      (tr('Accueil'), Icons.home_outlined, Icons.home_rounded, current == 0, () => onGo(0)),
+      (tr('Stock'), Icons.inventory_2_outlined, Icons.inventory_2, current == 2, () => onGo(2)),
+      (tr('Clients'), Icons.people_alt_outlined, Icons.people_alt, current == 3, () => onGo(3)),
+      (tr('Ventes'), Icons.receipt_long_outlined, Icons.receipt_long, false, () => context.push('/sales')),
     ];
     return SafeArea(
       right: false,
@@ -160,7 +161,7 @@ class SideNav extends ConsumerWidget {
                         if (onToggle != null)
                           IconButton(
                             key: const Key('side_nav_toggle'),
-                            tooltip: 'Réduire le menu',
+                            tooltip: tr('Réduire le menu'),
                             onPressed: onToggle,
                             icon: Icon(Icons.keyboard_double_arrow_left_rounded, color: AppColors.muted),
                           ),
@@ -173,7 +174,7 @@ class SideNav extends ConsumerWidget {
                       child: IconButton(
                         key: const Key('side_nav_toggle'),
                         visualDensity: VisualDensity.compact,
-                        tooltip: 'Ouvrir le menu',
+                        tooltip: tr('Ouvrir le menu'),
                         onPressed: onToggle,
                         icon: Icon(Icons.keyboard_double_arrow_right_rounded, color: AppColors.muted),
                       ),
@@ -202,7 +203,7 @@ class SideNav extends ConsumerWidget {
                   ),
                 const Spacer(),
                 _SideItem(
-                  label: 'Mon compte',
+                  label: tr('Mon compte'),
                   icon: Icons.person_outline_rounded,
                   selectedIcon: Icons.person_rounded,
                   selected: false,
@@ -313,7 +314,7 @@ class _WideSellButton extends ConsumerWidget {
     return Semantics(
       button: true,
       selected: selected,
-      label: n > 0 ? 'Vendre, $n article${n > 1 ? 's' : ''} au panier' : 'Vendre',
+      label: n > 0 ? plural(n, 'Vendre, {0} article au panier', 'Vendre, {0} articles au panier') : tr('Vendre'),
       excludeSemantics: true,
       child: Material(
         borderRadius: BorderRadius.circular(18),
@@ -338,7 +339,7 @@ class _WideSellButton extends ConsumerWidget {
                   const SizedBox(width: 12),
                   Expanded(
                     child: Text(
-                      'Vendre',
+                      tr('Vendre'),
                       style: TextStyle(color: AppColors.onGreen, fontWeight: FontWeight.w900, fontSize: 16),
                     ),
                   ),
@@ -429,7 +430,9 @@ class SellButton extends ConsumerWidget {
     return Semantics(
       button: true,
       selected: selected,
-      label: n > 0 ? 'Vendre, $n article${n > 1 ? 's' : ''} au panier' : 'Vendre',
+      label: n > 0
+          ? (n > 1 ? tr('Vendre, {0} articles au panier', [n]) : tr('Vendre, {0} article au panier', [n]))
+          : tr('Vendre'),
       excludeSemantics: true,
       child: GestureDetector(
         onTap: onTap,
@@ -486,7 +489,7 @@ class SellButton extends ConsumerWidget {
             ),
             const SizedBox(height: 2),
             Text(
-              'Vendre',
+              tr('Vendre'),
               style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w900, color: AppColors.green),
             ),
           ],
@@ -548,7 +551,7 @@ class _SplashProgressState extends State<SplashProgress> with SingleTickerProvid
         ),
         const SizedBox(height: 10),
         Text(
-          widget.waiting && _c.isCompleted ? 'Connexion au serveur…' : 'Chargement…',
+          widget.waiting && _c.isCompleted ? tr('Connexion au serveur…') : tr('Chargement…'),
           style: const TextStyle(color: Color(0xFFCDE9DD), fontSize: 12.5, fontWeight: FontWeight.w600),
         ),
       ],
@@ -574,8 +577,8 @@ class SplashScreen extends ConsumerWidget {
               const SizedBox(height: 4),
               const SamaLogo(size: 44, onDark: true),
               const SizedBox(height: 8),
-              const Text(
-                'Un seul compte. Plusieurs services.',
+              Text(
+                tr('Un seul compte. Plusieurs services.'),
                 textAlign: TextAlign.center,
                 style: TextStyle(color: Color(0xFFCDE9DD), fontSize: 15, fontWeight: FontWeight.w600),
               ),

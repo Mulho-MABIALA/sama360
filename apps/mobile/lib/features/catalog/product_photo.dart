@@ -9,6 +9,7 @@ import '../../core/providers.dart';
 import '../../core/repositories.dart';
 import '../../core/theme.dart';
 import '../../core/widgets.dart';
+import '../../core/i18n.dart';
 
 /// Photo choisie sur le téléphone : octets déjà compressés + nom de fichier.
 class PickedPhoto {
@@ -63,12 +64,12 @@ Future<PickedPhoto?> choosePhoto(BuildContext context, WidgetRef ref, {bool docu
         children: [
           ListTile(
             leading: Icon(Icons.photo_camera_rounded, color: AppColors.green),
-            title: const Text('Prendre une photo'),
+            title: Text(tr('Prendre une photo')),
             onTap: () => Navigator.pop(ctx, ImageSource.camera),
           ),
           ListTile(
             leading: Icon(Icons.photo_library_rounded, color: AppColors.green),
-            title: const Text('Choisir dans la galerie'),
+            title: Text(tr('Choisir dans la galerie')),
             onTap: () => Navigator.pop(ctx, ImageSource.gallery),
           ),
           const SizedBox(height: 8),
@@ -118,7 +119,7 @@ class ProductThumb extends ConsumerWidget {
             : Image.network(
                 ref.watch(repoProvider).fileUrl(fileId!),
                 fit: BoxFit.cover,
-                semanticLabel: 'Photo de $name',
+                semanticLabel: tr('Photo de {0}', [name]),
                 loadingBuilder: (_, child, progress) => progress == null ? child : placeholder,
                 errorBuilder: (_, _, _) => placeholder,
               ),
@@ -143,7 +144,7 @@ class PhotoField extends ConsumerWidget {
         if (context.mounted) {
           ScaffoldMessenger.of(
             context,
-          ).showSnackBar(const SnackBar(content: Text("Impossible d'ouvrir l'appareil photo ou la galerie")));
+          ).showSnackBar(SnackBar(content: Text(tr("Impossible d'ouvrir l'appareil photo ou la galerie"))));
         }
       }
     }
@@ -152,7 +153,7 @@ class PhotoField extends ConsumerWidget {
       children: [
         Semantics(
           button: true,
-          label: photo == null ? 'Choisir une photo du produit' : 'Changer la photo du produit',
+          label: photo == null ? tr('Choisir une photo du produit') : tr('Changer la photo du produit'),
           child: InkWell(
             borderRadius: BorderRadius.circular(16),
             onTap: pick,
@@ -181,21 +182,21 @@ class PhotoField extends ConsumerWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                photo == null ? 'Ajouter une photo' : 'Photo ajoutée',
+                photo == null ? tr('Ajouter une photo') : tr('Photo ajoutée'),
                 style: const TextStyle(fontWeight: FontWeight.w800),
               ),
               const SizedBox(height: 2),
               Text(
                 photo == null
-                    ? 'Facultatif — aide à retrouver le produit à la caisse.'
-                    : 'Touchez la photo pour la changer.',
+                    ? tr('Facultatif — aide à retrouver le produit à la caisse.')
+                    : tr('Touchez la photo pour la changer.'),
                 style: TextStyle(color: AppColors.muted, fontSize: 12.5),
               ),
               if (photo != null)
                 TextButton(
                   style: TextButton.styleFrom(padding: EdgeInsets.zero, minimumSize: const Size(0, 36)),
                   onPressed: () => onChanged(null),
-                  child: const Text('Retirer'),
+                  child: Text(tr('Retirer')),
                 ),
             ],
           ),
@@ -254,7 +255,7 @@ class PhotoGallery extends ConsumerWidget {
       final p = await choosePhoto(context, ref);
       if (p != null) onChanged([...photos, GalleryPhoto(picked: p)]);
     } catch (_) {
-      if (context.mounted) showInfo(context, 'Photo impossible à ouvrir. Réessayez avec une autre.');
+      if (context.mounted) showInfo(context, tr('Photo impossible à ouvrir. Réessayez avec une autre.'));
     }
   }
 
@@ -271,14 +272,14 @@ class PhotoGallery extends ConsumerWidget {
               ListTile(
                 key: const Key('photo_main'),
                 leading: Icon(Icons.star_rounded, color: AppColors.saffron),
-                title: const Text('Mettre en photo principale', style: TextStyle(fontWeight: FontWeight.w700)),
+                title: Text(tr('Mettre en photo principale'), style: TextStyle(fontWeight: FontWeight.w700)),
                 onTap: () => Navigator.pop(ctx, 'main'),
               ),
             ListTile(
               key: const Key('photo_remove'),
               leading: Icon(Icons.delete_outline_rounded, color: AppColors.danger),
               title: Text(
-                'Retirer la photo',
+                tr('Retirer la photo'),
                 style: TextStyle(fontWeight: FontWeight.w700, color: AppColors.danger),
               ),
               onTap: () => Navigator.pop(ctx, 'remove'),
@@ -315,7 +316,7 @@ class PhotoGallery extends ConsumerWidget {
       children: [
         Row(
           children: [
-            const Text('Photos', style: TextStyle(fontWeight: FontWeight.w800)),
+            Text(tr('Photos'), style: TextStyle(fontWeight: FontWeight.w800)),
             const SizedBox(width: 6),
             Text('${photos.length}/$maxProductPhotos', style: TextStyle(color: AppColors.muted, fontSize: 12.5)),
           ],
@@ -350,8 +351,8 @@ class PhotoGallery extends ConsumerWidget {
                           child: Container(
                             padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                             decoration: BoxDecoration(color: AppColors.green, borderRadius: BorderRadius.circular(6)),
-                            child: const Text(
-                              'Principale',
+                            child: Text(
+                              tr('Principale'),
                               style: TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.w800),
                             ),
                           ),
@@ -380,7 +381,7 @@ class PhotoGallery extends ConsumerWidget {
                         Icon(Icons.add_a_photo_rounded, color: AppColors.green),
                         const SizedBox(height: 4),
                         Text(
-                          photos.isEmpty ? 'Photo' : 'Ajouter',
+                          photos.isEmpty ? tr('Photo') : tr('Ajouter'),
                           style: TextStyle(color: AppColors.green, fontWeight: FontWeight.w800, fontSize: 12),
                         ),
                       ],
@@ -393,7 +394,7 @@ class PhotoGallery extends ConsumerWidget {
         if (photos.length > 1) ...[
           const SizedBox(height: 6),
           Text(
-            'Touchez une photo pour la mettre en principale ou la retirer.',
+            tr('Touchez une photo pour la mettre en principale ou la retirer.'),
             style: TextStyle(color: AppColors.muted, fontSize: 12),
           ),
         ],

@@ -7,19 +7,22 @@ import '../../core/theme.dart';
 import '../../core/widgets.dart' show TapTarget;
 import 'monuments_data.dart';
 import 'occasions.dart';
+import '../../core/i18n.dart';
 
 /// Une photo de monument (Wikimedia Commons, licence libre) embarquée dans l'app.
 class Monument {
   const Monument({
-    required this.name,
-    required this.place,
+    required this._name,
+    required this._place,
     required this.asset,
     required this.author,
     required this.license,
     required this.source,
   });
-  final String name;
-  final String place;
+  final String _name;
+  String get name => tr(_name);
+  final String _place;
+  String get place => tr(_place);
   final String asset;
   final String author;
   final String license;
@@ -96,7 +99,7 @@ class MonumentChip extends ConsumerWidget {
     return TapTarget(
       onTap: () => showMonumentCredits(context, m, greeting: greeting),
       child: Tooltip(
-        message: greeting == null ? 'Monument du jour' : 'Fête du jour',
+        message: greeting == null ? tr('Monument du jour') : tr('Fête du jour'),
         child: Glass(
           tone: GlassTone.dark,
           radius: 20,
@@ -148,7 +151,7 @@ Future<void> showMonumentCredits(BuildContext context, Monument m, {String? gree
           ),
           const SizedBox(height: 14),
           Text(
-            greeting == null ? 'Monument du jour' : 'Fête du jour',
+            greeting == null ? tr('Monument du jour') : tr('Fête du jour'),
             style: Theme.of(context).textTheme.labelMedium?.copyWith(color: AppColors.muted),
           ),
           const SizedBox(height: 2),
@@ -165,7 +168,7 @@ Future<void> showMonumentCredits(BuildContext context, Monument m, {String? gree
           ),
           const SizedBox(height: 12),
           Text(
-            'Photo : ${m.author} — ${m.license}, via Wikimedia Commons',
+            tr('Photo : {0} — {1}, via Wikimedia Commons', [m.author, m.license]),
             style: TextStyle(fontSize: 12, color: AppColors.muted),
           ),
           const SizedBox(height: 4),
@@ -173,11 +176,11 @@ Future<void> showMonumentCredits(BuildContext context, Monument m, {String? gree
             style: TextButton.styleFrom(padding: EdgeInsets.zero, visualDensity: VisualDensity.compact),
             onPressed: () => launchUrl(Uri.parse(m.source), mode: LaunchMode.externalApplication),
             icon: const Icon(Icons.open_in_new_rounded, size: 16),
-            label: const Text('Voir la photo et sa licence'),
+            label: Text(tr('Voir la photo et sa licence')),
           ),
           const SizedBox(height: 4),
           Text(
-            'Un nouveau monument chaque jour, et une photo pour chaque fête.',
+            tr('Un nouveau monument chaque jour, et une photo pour chaque fête.'),
             style: TextStyle(fontSize: 12, color: AppColors.muted),
           ),
         ],

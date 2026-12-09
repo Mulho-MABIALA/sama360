@@ -10,6 +10,7 @@ import 'core/crash_reports.dart';
 import 'core/api/session_store.dart';
 import 'core/display.dart';
 import 'core/glass.dart';
+import 'core/i18n.dart';
 import 'core/keyboard_shortcuts.dart';
 import 'core/offline/kv_store.dart';
 import 'core/offline/pending_sales.dart';
@@ -32,6 +33,9 @@ Future<void> main() async {
     Motion.enabled = false;
   }
   await initializeDateFormatting('fr');
+  await initializeDateFormatting('en');
+  // Langue de l'app : celle choisie, sinon celle du téléphone (anglais ou français)
+  await loadAppLang(WidgetsBinding.instance.platformDispatcher.locale.languageCode);
   // Vue support XIM (lien du back office) : session à part, rien gardé dans le navigateur
   if (kIsWeb) SupportView.readFrom(Uri.base);
   SessionStore sessions = kIsWeb ? PrefsSessionStore() : SecureSessionStore();
@@ -78,6 +82,7 @@ class SamaApp extends ConsumerWidget {
     final brand = ref.watch(brandColorProvider);
     ref.watch(pushBootstrapProvider);
     ref.watch(appShortcutsProvider);
+    final lang = ref.watch(languageProvider);
     return MaterialApp.router(
       title: 'XIM',
       debugShowCheckedModeBanner: false,
@@ -85,16 +90,18 @@ class SamaApp extends ConsumerWidget {
       darkTheme: AppTheme.build(SamaPalette.dark(brand), googleFonts: googleFonts),
       themeMode: display.mode,
       routerConfig: ref.watch(routerProvider),
-      locale: const Locale('fr'),
+      locale: Locale(lang),
       supportedLocales: const [Locale('fr'), Locale('en')],
       localizationsDelegates: GlobalMaterialLocalizations.delegates,
       builder: (context, child) {
         // Mode effectif (système, clair ou sombre) et couleur de la boutique → palette de l'app.
         syncPalette(Theme.of(context).brightness, brand);
+        // Changement de langue : les écrans sont reconstruits (textes, dates) sans perdre le code secret
+        final page = KeyedSubtree(key: ValueKey('lang-$lang'), child: child!);
         // Code secret par-dessus toute l'app (l'écran en cours reste monté dessous)
         final gated = SupportBanner(
           child: _Precache(
-            child: KeyboardShortcuts(child: SupportView.active ? child! : PinGate(child: child!)),
+            child: KeyboardShortcuts(child: SupportView.active ? page : PinGate(child: page)),
           ),
         );
         // Télé et grands écrans : toute l'interface agrandie (voir UiScale)

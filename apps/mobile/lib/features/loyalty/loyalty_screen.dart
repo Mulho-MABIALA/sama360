@@ -11,6 +11,7 @@ import '../../core/providers.dart';
 import '../../core/theme.dart';
 import '../../core/widgets.dart';
 import '../sales/receipt_screen.dart' show receiptActionsProvider, whatsAppUri;
+import '../../core/i18n.dart';
 
 /// « 1 point pour 1 000 F · 100 points = 2 000 F de remise (2 %) ».
 String loyaltyRuleText(LoyaltySettings s) {
@@ -22,7 +23,7 @@ String loyaltyRuleText(LoyaltySettings s) {
 
 /// « aujourd’hui », « demain », « dans 5 j » — et la date.
 String birthdayWhen(UpcomingBirthday b) {
-  final date = DateFormat('d MMMM', 'fr').format(DateTime(2000, b.month, b.day));
+  final date = DateFormat('d MMMM', appLocale).format(DateTime(2000, b.month, b.day));
   return switch (b.inDays) {
     0 => 'Aujourd’hui · $date',
     1 => 'Demain · $date',

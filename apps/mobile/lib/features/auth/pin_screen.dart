@@ -13,6 +13,7 @@ import '../../core/theme.dart';
 import '../../core/widgets.dart';
 import '../home/monument.dart';
 import 'auth_controller.dart';
+import '../../core/i18n.dart';
 
 enum PinMode { unlock, create, change }
 
@@ -62,29 +63,29 @@ class _PinScreenState extends ConsumerState<PinScreen> with SingleTickerProvider
     if (!(ref.read(pinLockProvider).pin?.biometric ?? false)) return;
     final kind = await ref.read(biometricKindProvider.future);
     if (kind == null || !mounted) return;
-    final ok = await ref.read(biometricsProvider).authenticate('Ouvrir XIM');
+    final ok = await ref.read(biometricsProvider).authenticate(tr('Ouvrir XIM'));
     if (!mounted) return;
     if (ok) {
       HapticFeedback.mediumImpact();
       await ref.read(pinLockProvider.notifier).unlockWithBiometrics();
     } else if (!auto) {
-      setState(() => _error = 'Non reconnu. Tapez votre code secret.');
+      setState(() => _error = tr('Non reconnu. Tapez votre code secret.'));
     }
   }
 
   String get _title => switch ((widget.mode, _step)) {
-    (PinMode.unlock, _) => widget.firstName == null ? 'Bon retour !' : 'Bonjour ${widget.firstName}',
-    (PinMode.change, _Step.current) => 'Code secret actuel',
-    (_, _Step.enter) => widget.mode == PinMode.change ? 'Nouveau code secret' : 'Créez votre code secret',
-    (_, _Step.confirm) => 'Confirmez votre code',
+    (PinMode.unlock, _) => widget.firstName == null ? tr('Bon retour !') : tr('Bonjour {0}', [widget.firstName]),
+    (PinMode.change, _Step.current) => tr('Code secret actuel'),
+    (_, _Step.enter) => widget.mode == PinMode.change ? tr('Nouveau code secret') : tr('Créez votre code secret'),
+    (_, _Step.confirm) => tr('Confirmez votre code'),
     _ => '',
   };
 
   String get _subtitle => switch ((widget.mode, _step)) {
-    (PinMode.unlock, _) => 'Entrez votre code secret',
-    (PinMode.change, _Step.current) => 'Pour confirmer que c’est bien vous',
-    (_, _Step.enter) => '4 chiffres pour ouvrir l’app en toute sécurité',
-    (_, _Step.confirm) => 'Tapez-le encore une fois',
+    (PinMode.unlock, _) => tr('Entrez votre code secret'),
+    (PinMode.change, _Step.current) => tr('Pour confirmer que c’est bien vous'),
+    (_, _Step.enter) => tr('4 chiffres pour ouvrir l’app en toute sécurité'),
+    (_, _Step.confirm) => tr('Tapez-le encore une fois'),
     _ => '',
   };
 
@@ -124,7 +125,7 @@ class _PinScreenState extends ConsumerState<PinScreen> with SingleTickerProvider
       // Jamais d'écran figé : on dit ce qui ne va pas et on laisse recommencer
       if (!mounted) return;
       setState(() => _busy = false);
-      _fail('Impossible d’enregistrer le code sur cet appareil. Réessayez.');
+      _fail(tr('Impossible d’enregistrer le code sur cet appareil. Réessayez.'));
       debugPrint('Code secret : $e');
     }
   }
@@ -142,7 +143,13 @@ class _PinScreenState extends ConsumerState<PinScreen> with SingleTickerProvider
           await _signOut();
         } else {
           final left = ref.read(pinLockProvider).attemptsLeft;
-          _fail(left <= 3 ? 'Code incorrect. Plus que $left essai${left > 1 ? 's' : ''}.' : 'Code incorrect.');
+          _fail(
+            left <= 3
+                ? (left > 1
+                      ? tr('Code incorrect. Plus que {0} essais.', [left])
+                      : tr('Code incorrect. Plus que {0} essai.', [left]))
+                : tr('Code incorrect.'),
+          );
         }
       case _Step.current:
         setState(() => _busy = true);
@@ -155,7 +162,7 @@ class _PinScreenState extends ConsumerState<PinScreen> with SingleTickerProvider
             _digits = '';
           });
         } else {
-          _fail('Code incorrect.');
+          _fail(tr('Code incorrect.'));
         }
       case _Step.enter:
         final weak = weakPinReason(pin);
@@ -170,7 +177,7 @@ class _PinScreenState extends ConsumerState<PinScreen> with SingleTickerProvider
         });
       case _Step.confirm:
         if (pin != _first) {
-          _fail('Les deux codes ne correspondent pas. Recommencez.');
+          _fail(tr('Les deux codes ne correspondent pas. Recommencez.'));
           setState(() {
             _step = _Step.enter;
             _first = null;
@@ -179,7 +186,7 @@ class _PinScreenState extends ConsumerState<PinScreen> with SingleTickerProvider
         }
         final userId = ref.read(authProvider).value?.me?.id;
         if (userId == null) {
-          _fail('Session expirée. Reconnectez-vous.');
+          _fail(tr('Session expirée. Reconnectez-vous.'));
           return;
         }
         setState(() => _busy = true);
@@ -188,7 +195,7 @@ class _PinScreenState extends ConsumerState<PinScreen> with SingleTickerProvider
         setState(() => _busy = false);
         HapticFeedback.mediumImpact();
         if (widget.mode == PinMode.change) {
-          showInfo(context, 'Code secret modifié');
+          showInfo(context, tr('Code secret modifié'));
           context.pop();
         }
     }
@@ -213,7 +220,7 @@ class _PinScreenState extends ConsumerState<PinScreen> with SingleTickerProvider
           ? AppBar(
               backgroundColor: Colors.transparent,
               foregroundColor: Colors.white,
-              title: const Text('Code secret', style: TextStyle(color: Colors.white)),
+              title: Text(tr('Code secret'), style: TextStyle(color: Colors.white)),
             )
           : null,
       body: SafeArea(
@@ -306,7 +313,7 @@ class _PinScreenState extends ConsumerState<PinScreen> with SingleTickerProvider
                             ? TextButton(
                                 onPressed: _busy ? null : () => setState(() => _confirmForgot = true),
                                 child: Text(
-                                  'Code secret oublié ?',
+                                  tr('Code secret oublié ?'),
                                   style: TextStyle(
                                     fontWeight: FontWeight.w700,
                                     fontSize: 15,
@@ -317,7 +324,7 @@ class _PinScreenState extends ConsumerState<PinScreen> with SingleTickerProvider
                             : widget.mode == PinMode.create
                             ? TextButton(
                                 onPressed: _busy ? null : _signOut,
-                                child: Text('Se déconnecter', style: TextStyle(color: soft)),
+                                child: Text(tr('Se déconnecter'), style: TextStyle(color: soft)),
                               )
                             : null,
                       ),
@@ -362,7 +369,9 @@ class _Dots extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Semantics(
-    label: '$filled chiffre${filled > 1 ? 's' : ''} sur $pinLength',
+    label: (filled > 1
+        ? tr('{0} chiffres sur {1}', [filled, pinLength])
+        : tr('{0} chiffre sur {1}', [filled, pinLength])),
     excludeSemantics: true,
     child: Row(
       mainAxisSize: MainAxisSize.min,
@@ -451,7 +460,7 @@ class _Keypad extends StatelessWidget {
               // Effacer : sans bulle, pour bien le distinguer des chiffres
               _Key(
                 size: keySize,
-                label: 'Effacer',
+                label: tr('Effacer'),
                 onTap: onErase,
                 child: Icon(Icons.backspace_rounded, size: 26, color: color),
               ),
@@ -531,11 +540,13 @@ class _ForgotPanel extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          const Text('Code secret oublié ?', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 17)),
+          Text(tr('Code secret oublié ?'), style: TextStyle(fontWeight: FontWeight.w800, fontSize: 17)),
           const SizedBox(height: 6),
           Text(
-            'Vous allez être déconnecté. Reconnectez-vous avec le code reçu par SMS, '
-            'puis choisissez un nouveau code secret.',
+            tr(
+              'Vous allez être déconnecté. Reconnectez-vous avec le code reçu par SMS, '
+              'puis choisissez un nouveau code secret.',
+            ),
             style: TextStyle(color: AppColors.muted, height: 1.35),
           ),
           const SizedBox(height: 14),
@@ -547,7 +558,7 @@ class _ForgotPanel extends StatelessWidget {
                 child: FilledButton(
                   key: const Key('forgot_confirm'),
                   onPressed: onConfirm,
-                  child: const Text('Continuer'),
+                  child: Text(tr('Continuer')),
                 ),
               ),
             ],
@@ -717,7 +728,11 @@ class _PinConfirmSheetState extends ConsumerState<_PinConfirmSheet> with SingleT
         final left = ref.read(pinLockProvider).attemptsLeft;
         setState(() {
           _digits = '';
-          _error = left <= 3 ? 'Code incorrect. Plus que $left essai${left > 1 ? 's' : ''}.' : 'Code incorrect.';
+          _error = left <= 3
+              ? (left > 1
+                    ? tr('Code incorrect. Plus que {0} essais.', [left])
+                    : tr('Code incorrect. Plus que {0} essai.', [left]))
+              : tr('Code incorrect.');
         });
     }
   }
@@ -750,8 +765,8 @@ class _PinConfirmSheetState extends ConsumerState<_PinConfirmSheet> with SingleT
             child: const Icon(Icons.lock_rounded, color: Colors.white, size: 26),
           ),
           const SizedBox(height: 12),
-          const Text(
-            'Confirmez avec votre code',
+          Text(
+            tr('Confirmez avec votre code'),
             key: Key('confirm_pin_title'),
             style: TextStyle(
               fontSize: 19,
@@ -816,7 +831,7 @@ class _PinConfirmSheetState extends ConsumerState<_PinConfirmSheet> with SingleT
           TextButton(
             onPressed: () => Navigator.pop(context, false),
             child: Text(
-              'Annuler',
+              tr('Annuler'),
               style: TextStyle(color: Colors.white, fontWeight: FontWeight.w700),
             ),
           ),

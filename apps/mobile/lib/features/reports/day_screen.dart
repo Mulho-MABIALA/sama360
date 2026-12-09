@@ -11,6 +11,7 @@ import '../../core/theme.dart';
 import '../../core/widgets.dart';
 import '../sales/receipt.dart' show receiptMoney;
 import '../team/team_screen.dart' show openUrlProvider;
+import '../../core/i18n.dart';
 
 final dayOverviewProvider = FutureProvider.autoDispose.family<DayOverview, String?>((ref, date) {
   ref.watch(scopeProvider);
@@ -28,7 +29,7 @@ class DayScreen extends ConsumerWidget {
 
   /// Le résumé en message (à s'envoyer, ou à envoyer à un associé).
   static String shareText(DayOverview d, String shop) {
-    final day = DateFormat('EEEE d MMMM', 'fr').format(DateTime.parse(d.date));
+    final day = DateFormat('EEEE d MMMM', appLocale).format(DateTime.parse(d.date));
     final b = StringBuffer('*$shop — $day*\n')
       ..writeln('Encaissé : ${receiptMoney(d.cashNet)} (${d.salesCount} vente${d.salesCount > 1 ? 's' : ''})')
       ..writeln('Ventes : ${receiptMoney(d.revenue)} · bénéfice ${receiptMoney(d.grossProfit)}');
@@ -92,7 +93,7 @@ class DayScreen extends ConsumerWidget {
                   child: Text(
                     day == today
                         ? 'Aujourd’hui'
-                        : toBeginningOfSentenceCase(DateFormat('EEEE d MMMM', 'fr').format(dt)),
+                        : toBeginningOfSentenceCase(DateFormat('EEEE d MMMM', appLocale).format(dt)),
                     textAlign: TextAlign.center,
                     style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16),
                   ),

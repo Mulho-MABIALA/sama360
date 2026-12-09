@@ -8,6 +8,7 @@ import '../../core/glass.dart';
 import '../../core/models.dart';
 import '../../core/providers.dart';
 import '../../core/theme.dart';
+import '../../core/i18n.dart';
 import '../../core/widgets.dart';
 import '../purchasing/purchase_editor.dart' show ProductPicker;
 
@@ -196,7 +197,7 @@ class SellingAtBanner extends ConsumerWidget {
             child: Text.rich(
               key: const Key('selling_at'),
               TextSpan(
-                text: prefix,
+                text: tr(prefix),
                 children: [
                   TextSpan(
                     text: s.nameOf(s.writeTo),

@@ -18,6 +18,8 @@ import '../team/team_screen.dart' show openUrlProvider;
 import '../auth/auth_controller.dart';
 import '../catalog/product_photo.dart';
 import '../offline/offline_ui.dart';
+import '../../core/i18n.dart';
+import '../../core/language_picker.dart';
 
 /// Version affichée dans « À propos » (même valeur que pubspec.yaml).
 const appVersion = '1.0.0';
@@ -61,24 +63,24 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const Padding(
+            Padding(
               padding: EdgeInsets.fromLTRB(20, 0, 20, 8),
-              child: Text('Photo de profil', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+              child: Text(tr('Photo de profil'), style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
             ),
             ListTile(
               leading: Icon(Icons.photo_camera_rounded, color: AppColors.green),
-              title: const Text('Prendre une photo'),
+              title: Text(tr('Prendre une photo')),
               onTap: () => Navigator.pop(ctx, _PhotoAction.camera),
             ),
             ListTile(
               leading: Icon(Icons.photo_library_rounded, color: AppColors.green),
-              title: const Text('Choisir dans la galerie'),
+              title: Text(tr('Choisir dans la galerie')),
               onTap: () => Navigator.pop(ctx, _PhotoAction.gallery),
             ),
             if (me.avatarFileId != null)
               ListTile(
                 leading: Icon(Icons.delete_rounded, color: AppColors.danger),
-                title: Text('Retirer la photo', style: TextStyle(color: AppColors.danger)),
+                title: Text(tr('Retirer la photo'), style: TextStyle(color: AppColors.danger)),
                 onTap: () => Navigator.pop(ctx, _PhotoAction.remove),
               ),
             const SizedBox(height: 8),
@@ -92,7 +94,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
       if (action == _PhotoAction.remove) {
         setState(() => _photoBusy = true);
         await auth.removeAvatar();
-        if (mounted) showInfo(context, 'Photo retirée');
+        if (mounted) showInfo(context, tr('Photo retirée'));
         return;
       }
       final photo = await ref.read(photoPickerProvider)(
@@ -101,7 +103,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
       if (photo == null || !mounted) return;
       setState(() => _photoBusy = true);
       await auth.setAvatar(photo.bytes, photo.filename);
-      if (mounted) showInfo(context, 'Photo de profil mise à jour');
+      if (mounted) showInfo(context, tr('Photo de profil mise à jour'));
     } catch (e) {
       if (mounted) showError(context, e);
     } finally {
@@ -122,9 +124,19 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
           mainAxisSize: MainAxisSize.min,
           children: [
             for (final (icon, color, label, path) in [
-              (Icons.description_rounded, const Color(0xFF2563EB), 'Conditions d’utilisation', '/cgu'),
-              (Icons.privacy_tip_rounded, const Color(0xFF0A8453), 'Politique de confidentialité', '/confidentialite'),
-              (Icons.person_remove_rounded, AppColors.danger, 'Supprimer mon compte (page web)', '/suppression-compte'),
+              (Icons.description_rounded, const Color(0xFF2563EB), tr('Conditions d’utilisation'), '/cgu'),
+              (
+                Icons.privacy_tip_rounded,
+                const Color(0xFF0A8453),
+                tr('Politique de confidentialité'),
+                '/confidentialite',
+              ),
+              (
+                Icons.person_remove_rounded,
+                AppColors.danger,
+                tr('Supprimer mon compte (page web)'),
+                '/suppression-compte',
+              ),
             ])
               ListTile(
                 leading: Container(
@@ -158,35 +170,39 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
       showDragHandle: true,
       builder: (_) => _EditProfileSheet(me: me),
     );
-    if (saved == true && mounted) showInfo(context, 'Profil enregistré');
+    if (saved == true && mounted) showInfo(context, tr('Profil enregistré'));
   }
 
   /// Activer : on vérifie d'abord l'empreinte / Face ID de la personne.
   Future<void> _toggleBiometric(BiometricKind kind, bool enable) async {
     if (enable) {
-      final ok = await ref.read(biometricsProvider).authenticate('Activer ${kind.label} pour XIM');
+      final ok = await ref.read(biometricsProvider).authenticate(tr('Activer {0} pour XIM', [kind.label]));
       if (!ok) {
-        if (mounted) showInfo(context, '${kind.label} non reconnu');
+        if (mounted) showInfo(context, tr('{0} non reconnu', [kind.label]));
         return;
       }
     }
     await ref.read(pinLockProvider.notifier).setBiometric(enable);
-    if (mounted) showInfo(context, enable ? '${kind.label} activé' : '${kind.label} désactivé');
+    if (mounted) showInfo(context, enable ? tr('{0} activé', [kind.label]) : tr('{0} désactivé', [kind.label]));
   }
 
   Future<void> _signOutEverywhere() async {
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Déconnecter tous les appareils ?'),
+        title: Text(tr('Déconnecter tous les appareils ?')),
         content: Text(
-          'Vous serez déconnecté de ce téléphone et de tous les autres. '
-          'Il faudra recevoir un nouveau code pour vous reconnecter.'
-          '${unsentSalesCount(ref) > 0 ? '\n\nLes ventes pas encore envoyées depuis ce téléphone seront perdues.' : ''}',
+          tr(
+                'Vous serez déconnecté de ce téléphone et de tous les autres. '
+                'Il faudra recevoir un nouveau code pour vous reconnecter.',
+              ) +
+              (unsentSalesCount(ref) > 0
+                  ? '\n\n${tr('Les ventes pas encore envoyées depuis ce téléphone seront perdues.')}'
+                  : ''),
         ),
         actions: dialogActions([
           CancelButton(onPressed: () => Navigator.pop(ctx, false)),
-          ConfirmButton(danger: true, label: 'Tout déconnecter', onPressed: () => Navigator.pop(ctx, true)),
+          ConfirmButton(danger: true, label: tr('Tout déconnecter'), onPressed: () => Navigator.pop(ctx, true)),
         ]),
       ),
     );
@@ -203,18 +219,21 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Se déconnecter ?'),
+        title: Text(tr('Se déconnecter ?')),
         content: unsent == 0
-            ? const Text('Pour revenir, il faudra votre numéro et le code reçu par SMS.')
+            ? Text(tr('Pour revenir, il faudra votre numéro et le code reçu par SMS.'))
             : Text(
                 unsent == 1
-                    ? 'Attention : 1 vente n’a pas encore été envoyée. Elle sera perdue si vous vous déconnectez.'
-                    : 'Attention : $unsent ventes n’ont pas encore été envoyées. Elles seront perdues si vous vous déconnectez.',
+                    ? tr('Attention : 1 vente n’a pas encore été envoyée. Elle sera perdue si vous vous déconnectez.')
+                    : tr(
+                        'Attention : {0} ventes n’ont pas encore été envoyées. Elles seront perdues si vous vous déconnectez.',
+                        [unsent],
+                      ),
                 style: TextStyle(color: AppColors.danger),
               ),
         actions: dialogActions([
           CancelButton(onPressed: () => Navigator.pop(ctx, false)),
-          ConfirmButton(danger: true, label: 'Déconnexion', onPressed: () => Navigator.pop(ctx, true)),
+          ConfirmButton(danger: true, label: tr('Déconnexion'), onPressed: () => Navigator.pop(ctx, true)),
         ]),
       ),
     );
@@ -248,31 +267,31 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   SettingsSection(
-                    title: 'Informations personnelles',
+                    title: tr('Informations personnelles'),
                     action: TextButton.icon(
                       onPressed: () => _editInfo(me),
                       icon: const Icon(Icons.edit_rounded, size: 18),
-                      label: const Text('Modifier'),
+                      label: Text(tr('Modifier')),
                     ),
                     children: [
                       SettingsRow(
                         icon: Icons.badge_rounded,
                         color: AppColors.green,
-                        label: 'Nom complet',
+                        label: tr('Nom complet'),
                         value: me.fullName ?? '—',
                       ),
                       SettingsRow(
                         icon: Icons.phone_iphone_rounded,
                         color: const Color(0xFF2F6FDB),
-                        label: 'Téléphone',
+                        label: tr('Téléphone'),
                         value: intlPhone(me.phone),
-                        hint: 'Sert à vous connecter',
+                        hint: tr('Sert à vous connecter'),
                       ),
                       SettingsRow(
                         icon: Icons.alternate_email_rounded,
                         color: const Color(0xFF7A5AF8),
-                        label: 'E-mail',
-                        value: me.email ?? 'Non renseigné',
+                        label: tr('E-mail'),
+                        value: me.email ?? tr('Non renseigné'),
                         muted: me.email == null,
                         onTap: () => _editInfo(me),
                       ),
@@ -280,47 +299,47 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                         SettingsRow(
                           icon: Icons.event_available_rounded,
                           color: const Color(0xFFD9822B),
-                          label: 'Membre depuis',
-                          value: DateFormat('MMMM yyyy', 'fr').format(me.createdAt!.toLocal()),
+                          label: tr('Membre depuis'),
+                          value: DateFormat('MMMM yyyy', appLocale).format(me.createdAt!.toLocal()),
                         ),
                     ],
                   ),
                   const SizedBox(height: 16),
                   SettingsSection(
-                    title: 'Ma boutique',
+                    title: tr('Ma boutique'),
                     children: [
                       SettingsRow(
                         key: const Key('business_settings_row'),
                         icon: Icons.storefront_rounded,
                         color: const Color(0xFF0E9384),
-                        label: link == null ? 'Boutique' : '${link.roleName} · ${link.name}',
-                        value: ref.can('business:update') ? 'Réglages de la boutique' : 'Ma boutique',
+                        label: link == null ? tr('Boutique') : '${link.roleName} · ${link.name}',
+                        value: ref.can('business:update') ? tr('Réglages de la boutique') : tr('Ma boutique'),
                         hint: ref.can('business:update')
-                            ? 'Logo, paiement mobile, équipe, boutique en ligne, abonnement…'
-                            : 'Équipe, abonnement',
+                            ? tr('Logo, paiement mobile, équipe, boutique en ligne, abonnement…')
+                            : tr('Équipe, abonnement'),
                         onTap: () => context.push('/business/settings'),
                       ),
                       if (me.businesses.length > 1)
                         SettingsRow(
                           icon: Icons.business_center_rounded,
                           color: AppColors.muted,
-                          label: 'Mes entreprises',
-                          value: '${me.businesses.length} entreprises',
-                          hint: 'Passer d’une boutique à l’autre',
+                          label: tr('Mes entreprises'),
+                          value: tr('{0} entreprises', [me.businesses.length]),
+                          hint: tr('Passer d’une boutique à l’autre'),
                           onTap: () => context.push('/business'),
                         ),
                     ],
                   ),
                   const SizedBox(height: 16),
                   SettingsSection(
-                    title: 'Sécurité',
+                    title: tr('Sécurité'),
                     children: [
                       SettingsRow(
                         icon: Icons.pin_rounded,
                         color: const Color(0xFF0A8453),
-                        label: 'Code secret',
-                        value: 'Changer mon code secret',
-                        hint: 'Demandé à chaque ouverture de l’app',
+                        label: tr('Code secret'),
+                        value: tr('Changer mon code secret'),
+                        hint: tr('Demandé à chaque ouverture de l’app'),
                         onTap: () => context.push('/pin/change'),
                       ),
                       if (bioKind != null && ref.watch(pinLockProvider).pin != null)
@@ -331,33 +350,33 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                               : Icons.fingerprint_rounded,
                           color: const Color(0xFF2F6FDB),
                           label: bioKind.label,
-                          value: bioOn ? 'Activé' : 'Désactivé',
+                          value: bioOn ? tr('Activé') : tr('Désactivé'),
                           hint: bioOn
-                              ? 'Ouvre l’app et confirme les actions sensibles'
-                              : 'À la place du code secret (le code reste en secours)',
+                              ? tr('Ouvre l’app et confirme les actions sensibles')
+                              : tr('À la place du code secret (le code reste en secours)'),
                           onTap: () => _toggleBiometric(bioKind, !bioOn),
                         ),
                       SettingsRow(
                         icon: Icons.devices_rounded,
                         color: const Color(0xFFE0533D),
-                        label: 'Sessions',
-                        value: 'Déconnecter tous les appareils',
-                        hint: 'Si vous avez perdu un téléphone',
+                        label: tr('Sessions'),
+                        value: tr('Déconnecter tous les appareils'),
+                        hint: tr('Si vous avez perdu un téléphone'),
                         onTap: _signOutEverywhere,
                       ),
                     ],
                   ),
                   const SizedBox(height: 16),
                   SettingsSection(
-                    title: 'Application',
+                    title: tr('Application'),
                     children: [
                       SettingsRow(
                         key: const Key('simple_mode_row'),
                         icon: Icons.touch_app_rounded,
                         color: const Color(0xFFFF7A00),
-                        label: 'Mode simple',
-                        value: ref.watch(displaySettingsProvider).simple ? 'Activé' : 'Désactivé',
-                        hint: 'Accueil avec l’essentiel : vendre, produits, qui me doit, ma journée',
+                        label: tr('Mode simple'),
+                        value: ref.watch(displaySettingsProvider).simple ? tr('Activé') : tr('Désactivé'),
+                        hint: tr('Accueil avec l’essentiel : vendre, produits, qui me doit, ma journée'),
                         trailing: Switch(
                           value: ref.watch(displaySettingsProvider).simple,
                           onChanged: (v) => ref.read(displaySettingsProvider.notifier).setSimple(v),
@@ -369,70 +388,72 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                       SettingsRow(
                         icon: Icons.palette_rounded,
                         color: const Color(0xFF7A5AF8),
-                        label: 'Affichage',
+                        label: tr('Affichage'),
                         value: switch (ref.watch(displaySettingsProvider).mode) {
-                          ThemeMode.system => 'Automatique',
-                          ThemeMode.light => 'Mode clair',
-                          ThemeMode.dark => 'Mode sombre',
+                          ThemeMode.system => tr('Automatique'),
+                          ThemeMode.light => tr('Mode clair'),
+                          ThemeMode.dark => tr('Mode sombre'),
                         },
                         hint: ref.can('business:update')
-                            ? 'Mode sombre, grands caractères, couleur de la boutique'
-                            : 'Mode sombre, grands caractères',
+                            ? tr('Mode sombre, grands caractères, couleur de la boutique')
+                            : tr('Mode sombre, grands caractères'),
                         onTap: () => context.push('/settings/display'),
                       ),
                       SettingsRow(
                         icon: Icons.translate_rounded,
                         color: Color(0xFF0A8453),
-                        label: 'Langue',
-                        value: 'Français',
-                        hint: 'Wolof et anglais bientôt',
+                        key: const Key('language_row'),
+                        label: tr('Langue'),
+                        value: appLanguages[ref.watch(languageProvider)] ?? tr('Français'),
+                        hint: tr('Français ou anglais'),
+                        onTap: () => showLanguagePicker(context, ref),
                       ),
                       SettingsRow(
                         key: const Key('feedback_row'),
                         icon: Icons.lightbulb_rounded,
                         color: const Color(0xFFFF7A00),
-                        label: 'Suggestions',
-                        value: 'Une idée, un problème ?',
-                        hint: 'Écrivez à l’équipe XIM',
+                        label: tr('Suggestions'),
+                        value: tr('Une idée, un problème ?'),
+                        hint: tr('Écrivez à l’équipe XIM'),
                         onTap: () => context.push('/feedback'),
                       ),
                       SettingsRow(
                         key: const Key('guide_row'),
                         icon: Icons.menu_book_rounded,
                         color: const Color(0xFF0A8453),
-                        label: 'Guide d’utilisation',
-                        value: 'Tutoriels pas à pas',
-                        hint: 'Chaque fonctionnalité expliquée, étape par étape',
+                        label: tr('Guide d’utilisation'),
+                        value: tr('Tutoriels pas à pas'),
+                        hint: tr('Chaque fonctionnalité expliquée, étape par étape'),
                         onTap: () => context.push('/guide'),
                       ),
                       SettingsRow(
                         key: const Key('legal_row'),
                         icon: Icons.gavel_rounded,
                         color: const Color(0xFF475467),
-                        label: 'Conditions et confidentialité',
-                        value: 'Vos droits et vos données',
-                        hint: 'Conditions d’utilisation, politique de confidentialité',
+                        label: tr('Conditions et confidentialité'),
+                        value: tr('Vos droits et vos données'),
+                        hint: tr('Conditions d’utilisation, politique de confidentialité'),
                         onTap: () => _openLegal(context),
                       ),
                       SettingsRow(
                         icon: Icons.info_outline_rounded,
                         color: AppColors.muted,
-                        label: 'Version',
-                        value: 'XIM $appVersion',
+                        label: tr('Version'),
+                        value: tr('XIM {0}', [appVersion]),
                       ),
                     ],
                   ),
                   const SizedBox(height: 16),
                   SettingsSection(
-                    title: 'Supprimer mon compte',
+                    title: tr('Supprimer mon compte'),
                     children: [
                       SettingsRow(
                         key: const Key('delete_account_row'),
                         icon: Icons.person_remove_alt_1_rounded,
                         color: AppColors.danger,
-                        label: 'Compte',
-                        value: 'Supprimer mon compte',
-                        hint: 'Et les boutiques dont vous êtes propriétaire',
+                        label: tr('Compte'),
+                        value: tr('Supprimer mon compte'),
+                        hint: tr('Et les boutiques dont vous êtes propriétaire'),
                         trailing: Icon(Icons.chevron_right_rounded, color: AppColors.danger),
                         onTap: () => context.push('/account/delete'),
                       ),
@@ -446,7 +467,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                     ),
                     onPressed: _signOut,
                     icon: const Icon(Icons.logout_rounded),
-                    label: const Text('Se déconnecter'),
+                    label: Text(tr('Se déconnecter')),
                   ),
                 ],
               ),
@@ -499,15 +520,15 @@ class _Header extends ConsumerWidget {
                     children: [
                       if (canPop)
                         IconButton(
-                          tooltip: 'Retour',
+                          tooltip: tr('Retour'),
                           onPressed: () => context.pop(),
                           icon: const Icon(Icons.arrow_back_rounded, color: Colors.white),
                         )
                       else
                         const SizedBox(width: 48),
-                      const Expanded(
+                      Expanded(
                         child: Text(
-                          'Mon compte',
+                          tr('Mon compte'),
                           textAlign: TextAlign.center,
                           style: TextStyle(
                             color: Colors.white,
@@ -523,7 +544,9 @@ class _Header extends ConsumerWidget {
                   const SizedBox(height: 14),
                   Semantics(
                     button: true,
-                    label: me.avatarFileId == null ? 'Ajouter une photo de profil' : 'Changer la photo de profil',
+                    label: me.avatarFileId == null
+                        ? tr('Ajouter une photo de profil')
+                        : tr('Changer la photo de profil'),
                     excludeSemantics: true,
                     child: GestureDetector(
                       key: const Key('profilePhoto'),
@@ -746,9 +769,9 @@ class _EditProfileSheetState extends ConsumerState<_EditProfileSheet> {
     final name = _name.text.trim();
     final email = _email.text.trim();
     setState(() {
-      _nameError = name.length < 2 ? 'Entrez votre prénom et votre nom' : null;
+      _nameError = name.length < 2 ? tr('Entrez votre prénom et votre nom') : null;
       _emailError = email.isNotEmpty && !RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(email)
-          ? 'Adresse e-mail invalide'
+          ? tr('Adresse e-mail invalide')
           : null;
     });
     if (_nameError != null || _emailError != null) return;
@@ -771,24 +794,24 @@ class _EditProfileSheetState extends ConsumerState<_EditProfileSheet> {
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const Text('Mes informations', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+        Text(tr('Mes informations'), style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
         const SizedBox(height: 14),
         TextField(
           key: const Key('profileName'),
           controller: _name,
           textCapitalization: TextCapitalization.words,
-          decoration: InputDecoration(labelText: 'Prénom et nom', errorText: _nameError),
+          decoration: InputDecoration(labelText: tr('Prénom et nom'), errorText: _nameError),
         ),
         const SizedBox(height: 12),
         TextField(
           key: const Key('profileEmail'),
           controller: _email,
           keyboardType: TextInputType.emailAddress,
-          decoration: InputDecoration(labelText: 'E-mail (facultatif)', errorText: _emailError),
+          decoration: InputDecoration(labelText: tr('E-mail (facultatif)'), errorText: _emailError),
           onSubmitted: (_) => _save(),
         ),
         const SizedBox(height: 16),
-        BusyButton(label: 'Enregistrer', busy: _busy, onPressed: _save),
+        BusyButton(label: tr('Enregistrer'), busy: _busy, onPressed: _save),
       ],
     ),
   );

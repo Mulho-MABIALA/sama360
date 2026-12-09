@@ -11,6 +11,7 @@ import '../../core/providers.dart';
 import '../../core/theme.dart';
 import '../../core/widgets.dart';
 import '../sales/receipt_screen.dart' show receiptActionsProvider, whatsAppUri;
+import '../../core/i18n.dart';
 
 enum ReminderStyle {
   gentle('Aimable'),
@@ -47,7 +48,7 @@ String reminderMessage(ReminderItem i, String business, {ReminderStyle style = R
   // Factures : souvent des entreprises, on garde le nom complet
   final name = i.isInvoice ? i.name : firstName(i.name);
   final due = moneyShort(i.amount);
-  final day = i.since == null ? null : DateFormat('d MMMM', 'fr').format(i.since!.toLocal());
+  final day = i.since == null ? null : DateFormat('d MMMM', appLocale).format(i.since!.toLocal());
   if (i.isInvoice) {
     final n = i.invoiceNumber ?? 'votre facture';
     return switch (style) {

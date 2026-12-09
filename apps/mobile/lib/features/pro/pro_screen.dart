@@ -18,8 +18,9 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../auth/auth_controller.dart' show authProvider;
 import '../sales/receipt_screen.dart' show receiptActionsProvider, whatsAppUri;
+import '../../core/i18n.dart';
 
-final _day = DateFormat('d MMMM yyyy', 'fr');
+DateFormat get _day => DateFormat('d MMMM yyyy', appLocale);
 
 /// Dégradé de l'en-tête Pro : ambre foncé, pour un texte blanc lisible (contraste ≥ 4,5:1).
 const proGold = [Color(0xFFB45309), Color(0xFF9A3412)];

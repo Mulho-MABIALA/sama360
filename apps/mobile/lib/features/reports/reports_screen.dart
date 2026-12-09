@@ -14,6 +14,7 @@ import '../../core/theme.dart';
 import '../../core/widgets.dart';
 import '../sales/receipt_screen.dart' show receiptActionsProvider;
 import 'report_pdf.dart';
+import '../../core/i18n.dart';
 
 /// Périodes proposées.
 enum ReportRange {
@@ -44,8 +45,8 @@ enum ReportRange {
 }
 
 String periodLabel(DateTime from, DateTime to) {
-  final f = DateFormat('d MMM yyyy', 'fr');
-  if (from == to) return DateFormat('EEEE d MMMM yyyy', 'fr').format(from);
+  final f = DateFormat('d MMM yyyy', appLocale);
+  if (from == to) return DateFormat('EEEE d MMMM yyyy', appLocale).format(from);
   return '${f.format(from)} – ${f.format(to)}';
 }
 
@@ -755,10 +756,10 @@ class _RevenueChartState extends State<RevenueChart> {
   String _label(String period, {bool long = false}) {
     if (widget.byMonth) {
       final d = DateTime.parse(period.length == 7 ? '$period-01' : period);
-      return DateFormat(long ? 'MMMM yyyy' : 'MMM', 'fr').format(d);
+      return DateFormat(long ? 'MMMM yyyy' : 'MMM', appLocale).format(d);
     }
     final d = DateTime.parse(period);
-    return DateFormat(long ? 'EEEE d MMMM' : (widget.points.length <= 7 ? 'EEE' : 'd/M'), 'fr').format(d);
+    return DateFormat(long ? 'EEEE d MMMM' : (widget.points.length <= 7 ? 'EEE' : 'd/M'), appLocale).format(d);
   }
 
   @override

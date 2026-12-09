@@ -33,6 +33,7 @@ import 'discount_sheet.dart';
 import 'price_sheet.dart';
 import 'pay_qr_sheet.dart';
 import 'printer_sheet.dart';
+import '../../core/i18n.dart';
 
 /// Caisse : produits à gauche/en haut, panier et encaissement en bas (maquette « Nouvelle vente »).
 class PosScreen extends ConsumerStatefulWidget {
@@ -156,14 +157,14 @@ class _PosScreenState extends ConsumerState<PosScreen> {
       }
       if (product == null) {
         if (!unknown.contains(code)) unknown.add(code);
-        return ScanFeedback('Code inconnu : $code', ok: false);
+        return ScanFeedback(tr('Code inconnu : {0}', [code]), ok: false);
       }
       final left = leftToSell(ref, product);
       if (left != null && left < 1) {
         return ScanFeedback(
           left <= 0 && ref.read(cartProvider).quantityOf(product.id) == 0
-              ? '« ${product.name} » n’est plus en stock'
-              : 'Tout le stock de « ${product.name} » est au panier',
+              ? tr('« {0} » n’est plus en stock', [product.name])
+              : tr('Tout le stock de « {0} » est au panier', [product.name]),
           ok: false,
         );
       }
@@ -177,14 +178,14 @@ class _PosScreenState extends ConsumerState<PosScreen> {
       context: context,
       builder: (ctx) => AlertDialog(
         icon: const Icon(Icons.qr_code_2_rounded, size: 40),
-        title: const Text('Produit inconnu'),
+        title: Text(tr('Produit inconnu')),
         content: Text(
           'Aucun produit n’a le code $code.${ref.can('catalog:write') ? ' Voulez-vous créer sa fiche ?' : ''}',
         ),
         actions: dialogActions([
-          CancelButton(label: 'Fermer', onPressed: () => Navigator.pop(ctx, false)),
+          CancelButton(label: tr('Fermer'), onPressed: () => Navigator.pop(ctx, false)),
           if (ref.can('catalog:write'))
-            ConfirmButton(label: 'Créer la fiche', onPressed: () => Navigator.pop(ctx, true)),
+            ConfirmButton(label: tr('Créer la fiche'), onPressed: () => Navigator.pop(ctx, true)),
         ]),
       ),
     );
@@ -198,22 +199,24 @@ class _PosScreenState extends ConsumerState<PosScreen> {
     context: context,
     builder: (ctx) => AlertDialog(
       icon: Icon(Icons.cloud_off_rounded, color: AppColors.warn, size: 46),
-      title: const Text('Vente gardée sur le téléphone'),
+      title: Text(tr('Vente gardée sur le téléphone')),
       content: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
           Text(money(p.total), style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w800)),
           const SizedBox(height: 10),
           Text(
-            'Pas de connexion pour l’instant. La vente est bien enregistrée sur ce téléphone '
-            'et sera envoyée automatiquement dès le retour du réseau.',
+            tr(
+              'Pas de connexion pour l’instant. La vente est bien enregistrée sur ce téléphone '
+              'et sera envoyée automatiquement dès le retour du réseau.',
+            ),
             textAlign: TextAlign.center,
             style: TextStyle(color: AppColors.muted),
           ),
         ],
       ),
       actionsAlignment: MainAxisAlignment.center,
-      actions: dialogActions([FilledButton(onPressed: () => Navigator.pop(ctx), child: const Text('Nouvelle vente'))]),
+      actions: dialogActions([FilledButton(onPressed: () => Navigator.pop(ctx), child: Text(tr('Nouvelle vente')))]),
     ),
   );
 
@@ -256,10 +259,10 @@ class _PosScreenState extends ConsumerState<PosScreen> {
                     const SizedBox(height: 14),
                     Text(
                       !credit
-                          ? 'Vente encaissée'
+                          ? tr('Vente encaissée')
                           : sale.paid > 0
-                          ? 'Vente à crédit, avec avance'
-                          : 'Vente à crédit',
+                          ? tr('Vente à crédit, avec avance')
+                          : tr('Vente à crédit'),
                       key: const Key('sale_success_title'),
                       textAlign: TextAlign.center,
                       style: const TextStyle(fontSize: 21, fontWeight: FontWeight.w800),
@@ -329,8 +332,8 @@ class _PosScreenState extends ConsumerState<PosScreen> {
                         child: Column(
                           children: [
                             _SplitRow(
-                              label: 'Encaissé maintenant',
-                              value: sale.paid > 0 ? money(sale.paid) : '0 F',
+                              label: tr('Encaissé maintenant'),
+                              value: sale.paid > 0 ? money(sale.paid) : tr('0 F'),
                               color: AppColors.ink,
                             ),
                             const SizedBox(height: 6),
@@ -352,7 +355,7 @@ class _PosScreenState extends ConsumerState<PosScreen> {
                         context.push('/sales/${sale.id}');
                       },
                       icon: const Icon(Icons.receipt_long_rounded),
-                      label: const Text('Voir le reçu'),
+                      label: Text(tr('Voir le reçu')),
                     ),
                     // Android : le ticket part sur l'imprimante Bluetooth sans ouvrir le reçu
                     if (ref.read(thermalPrinterProvider).supported) ...[
@@ -370,14 +373,14 @@ class _PosScreenState extends ConsumerState<PosScreen> {
                               Navigator.pop(ctx);
                               if (mounted) context.push('/sales/${sale.id}');
                             } else if (r == PrintOutcome.printed && ctx.mounted) {
-                              showInfo(ctx, 'Reçu imprimé');
+                              showInfo(ctx, tr('Reçu imprimé'));
                             }
                           } catch (e) {
                             if (ctx.mounted) showError(ctx, e);
                           }
                         },
                         icon: const Icon(Icons.print_rounded),
-                        label: const Text('Imprimer le reçu'),
+                        label: Text(tr('Imprimer le reçu')),
                       ),
                     ],
                     const SizedBox(height: 8),
@@ -385,7 +388,7 @@ class _PosScreenState extends ConsumerState<PosScreen> {
                       style: TextButton.styleFrom(minimumSize: const Size.fromHeight(46)),
                       onPressed: () => Navigator.pop(ctx),
                       icon: const Icon(Icons.add_shopping_cart_rounded, size: 19),
-                      label: const Text('Nouvelle vente'),
+                      label: Text(tr('Nouvelle vente')),
                     ),
                   ],
                 ),
@@ -412,24 +415,24 @@ class _PosScreenState extends ConsumerState<PosScreen> {
         title: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text('Nouvelle vente', style: TextStyle(fontWeight: FontWeight.w800)),
+            Text(tr('Nouvelle vente'), style: TextStyle(fontWeight: FontWeight.w800)),
             Text(
-              toBeginningOfSentenceCase(DateFormat('EEEE d MMMM', 'fr').format(DateTime.now())),
+              toBeginningOfSentenceCase(DateFormat('EEEE d MMMM', appLocale).format(DateTime.now())),
               style: TextStyle(fontSize: 12.5, color: AppColors.muted, fontWeight: FontWeight.w600),
             ),
           ],
         ),
         actions: [
           _HeaderAction(
-            label: 'Caisse',
-            tooltip: 'Ma caisse',
+            label: tr('Caisse'),
+            tooltip: tr('Ma caisse'),
             icon: Icons.point_of_sale_rounded,
             onTap: () => context.push('/cash'),
           ),
           const SizedBox(width: 8),
           _HeaderAction(
-            label: 'Reçus',
-            tooltip: "Ventes d'aujourd'hui",
+            label: tr('Reçus'),
+            tooltip: tr("Ventes d'aujourd'hui"),
             icon: Icons.receipt_long_rounded,
             onTap: () => context.push('/sales'),
           ),
@@ -454,8 +457,8 @@ class _PosScreenState extends ConsumerState<PosScreen> {
                       child: TextField(
                         decoration: InputDecoration(
                           hintText: count == null || count == 0
-                              ? 'Rechercher un produit'
-                              : 'Rechercher parmi $count produits',
+                              ? tr('Rechercher un produit')
+                              : tr('Rechercher parmi {0} produits', [count]),
                           prefixIcon: const Icon(Icons.search_rounded),
                           filled: false,
                           border: InputBorder.none,
@@ -467,7 +470,7 @@ class _PosScreenState extends ConsumerState<PosScreen> {
                       ),
                     ),
                     Tooltip(
-                      message: 'Scanner un code-barres',
+                      message: tr('Scanner un code-barres'),
                       child: Material(
                         color: AppColors.green,
                         borderRadius: BorderRadius.circular(13),
@@ -493,7 +496,11 @@ class _PosScreenState extends ConsumerState<PosScreen> {
                   scrollDirection: Axis.horizontal,
                   padding: const EdgeInsets.symmetric(horizontal: 16),
                   children: [
-                    Pill(label: 'Tout', selected: _categoryId == null, onTap: () => setState(() => _categoryId = null)),
+                    Pill(
+                      label: tr('Tout'),
+                      selected: _categoryId == null,
+                      onTap: () => setState(() => _categoryId = null),
+                    ),
                     for (final c in categories) ...[
                       const SizedBox(width: 8),
                       Pill(
@@ -527,7 +534,7 @@ class _PosScreenState extends ConsumerState<PosScreen> {
                   }
                   if (shown.isEmpty) {
                     return Center(
-                      child: Text('Aucun produit ne correspond', style: TextStyle(color: AppColors.muted)),
+                      child: Text(tr('Aucun produit ne correspond'), style: TextStyle(color: AppColors.muted)),
                     );
                   }
                   return GridView.builder(
@@ -658,7 +665,7 @@ class _CartLines extends ConsumerWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            const Text('Panier', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 17)),
+            Text(tr('Panier'), style: TextStyle(fontWeight: FontWeight.w800, fontSize: 17)),
             const SizedBox(height: 6),
             Expanded(
               child: lines.isEmpty
@@ -669,7 +676,7 @@ class _CartLines extends ConsumerWidget {
                           Icon(Icons.shopping_basket_outlined, size: 40, color: AppColors.muted),
                           const SizedBox(height: 8),
                           Text(
-                            'Touchez un produit pour l’ajouter',
+                            tr('Touchez un produit pour l’ajouter'),
                             textAlign: TextAlign.center,
                             style: TextStyle(color: AppColors.muted),
                           ),
@@ -735,7 +742,7 @@ class _CartLines extends ConsumerWidget {
                                       ),
                                       if (l.priceChanged)
                                         Text(
-                                          'Prix changé (normal : ${moneyShort(l.catalogPrice)})',
+                                          tr('Prix changé (normal : {0})', [moneyShort(l.catalogPrice)]),
                                           key: Key('cart_price_label_${l.key}'),
                                           style: TextStyle(
                                             color: AppColors.strongOf(_discountTone.$1, _discountTone.$2),
@@ -745,7 +752,10 @@ class _CartLines extends ConsumerWidget {
                                         ),
                                       if (l.discountAmount > 0)
                                         Text(
-                                          'Remise ${discountLabel(l.discount)} : −${moneyShort(l.discountAmount)}',
+                                          tr('Remise {0} : −{1}', [
+                                            discountLabel(l.discount),
+                                            moneyShort(l.discountAmount),
+                                          ]),
                                           key: Key('cart_disc_label_${l.key}'),
                                           style: TextStyle(
                                             color: AppColors.strongOf(_discountTone.$1, _discountTone.$2),
@@ -760,7 +770,7 @@ class _CartLines extends ConsumerWidget {
                               // Prix de vente de cet article pour ce client (ou une remise en %, gérant)
                               IconButton(
                                 key: Key('cart_price_${l.key}'),
-                                tooltip: 'Changer le prix',
+                                tooltip: tr('Changer le prix'),
                                 visualDensity: VisualDensity.compact,
                                 onPressed: () async {
                                   final r = await pickLinePrice(context, l, manager: discounts);
@@ -768,7 +778,7 @@ class _CartLines extends ConsumerWidget {
                                   if (r.percent) {
                                     final d = await pickDiscount(
                                       context,
-                                      title: 'Remise sur ${l.name}',
+                                      title: tr('Remise sur {0}', [l.name]),
                                       base: l.gross,
                                       current: l.discount,
                                     );
@@ -783,12 +793,12 @@ class _CartLines extends ConsumerWidget {
                                 ),
                               ),
                               IconButton(
-                                tooltip: 'Retirer un',
+                                tooltip: tr('Retirer un'),
                                 onPressed: () => ctrl.remove(l.key),
                                 icon: const Icon(Icons.remove_circle_outline_rounded),
                               ),
                               IconButton(
-                                tooltip: 'Ajouter un',
+                                tooltip: tr('Ajouter un'),
                                 onPressed: () async {
                                   if (l.product.trackSerial) {
                                     final serials = await pickSerials(context, l.product, current: l.serials);
@@ -889,14 +899,14 @@ class _EmptyCatalog extends ConsumerWidget {
         children: [
           const GlossyOrb(icon: Icons.storefront_rounded, color: Color(0xFF19B56F), size: 72),
           const SizedBox(height: 16),
-          const Text(
-            'Votre caisse est prête',
+          Text(
+            tr('Votre caisse est prête'),
             textAlign: TextAlign.center,
             style: TextStyle(fontSize: 19, fontWeight: FontWeight.w800),
           ),
           const SizedBox(height: 6),
           Text(
-            'Ajoutez vos produits une fois : ensuite, une touche suffit pour vendre.',
+            tr('Ajoutez vos produits une fois : ensuite, une touche suffit pour vendre.'),
             textAlign: TextAlign.center,
             style: TextStyle(color: AppColors.muted, height: 1.35),
           ),
@@ -906,14 +916,14 @@ class _EmptyCatalog extends ConsumerWidget {
               style: FilledButton.styleFrom(minimumSize: const Size(220, 50)),
               onPressed: () => context.push('/products/new'),
               icon: const Icon(Icons.add_rounded),
-              label: const Text('Ajouter un produit'),
+              label: Text(tr('Ajouter un produit')),
             ),
           const SizedBox(height: 10),
           OutlinedButton.icon(
             style: OutlinedButton.styleFrom(minimumSize: const Size(220, 46)),
             onPressed: onScan,
             icon: const Icon(Icons.qr_code_scanner_rounded),
-            label: const Text('Scanner un article'),
+            label: Text(tr('Scanner un article')),
           ),
         ],
       ),
@@ -978,7 +988,7 @@ class _ProductCard extends StatelessWidget {
     final card = _card(inCart, low, out, wholesale);
     if (!out || inCart) return card;
     return Semantics(
-      label: '${product.name}, en rupture de stock',
+      label: tr('{0}, en rupture de stock', [product.name]),
       child: Opacity(
         opacity: 0.55,
         child: ColorFiltered(
@@ -1029,7 +1039,7 @@ class _ProductCard extends StatelessWidget {
                         top: 6,
                         right: 6,
                         child: Semantics(
-                          label: 'Retirer un ${product.name}',
+                          label: tr('Retirer un {0}', [product.name]),
                           button: true,
                           child: InkWell(
                             onTap: onRemove,
@@ -1056,8 +1066,8 @@ class _ProductCard extends StatelessWidget {
                         child: Container(
                           padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
                           decoration: BoxDecoration(color: AppColors.danger, borderRadius: BorderRadius.circular(10)),
-                          child: const Text(
-                            'Rupture',
+                          child: Text(
+                            tr('Rupture'),
                             style: TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w800),
                           ),
                         ),
@@ -1090,12 +1100,12 @@ class _ProductCard extends StatelessWidget {
                                 children: [
                                   TextSpan(
                                     text: fromPrice != null
-                                        ? 'dès ${moneyShort(fromPrice!)}'
+                                        ? tr('dès {0}', [moneyShort(fromPrice!)])
                                         : moneyShort(product.unitPriceFor(quantity)),
                                   ),
                                   if (options > 0)
                                     TextSpan(
-                                      text: '  $options choix',
+                                      text: tr('  {0} choix', [options]),
                                       style: TextStyle(
                                         fontSize: 11,
                                         color: AppColors.muted,
@@ -1133,7 +1143,9 @@ class _ProductCard extends StatelessWidget {
                                   const SizedBox(width: 5),
                                   Flexible(
                                     child: Text(
-                                      low ? 'Stock bas : ${qty(stock!.onHand)}' : 'En stock : ${qty(stock!.onHand)}',
+                                      low
+                                          ? tr('Stock bas : {0}', [qty(stock!.onHand)])
+                                          : tr('En stock : {0}', [qty(stock!.onHand)]),
                                       overflow: TextOverflow.ellipsis,
                                       style: TextStyle(
                                         fontSize: 11,
@@ -1216,7 +1228,7 @@ class _CheckoutPanel extends ConsumerWidget {
               const SizedBox(width: 8),
               Expanded(
                 child: Text(
-                  'Touchez un produit',
+                  tr('Touchez un produit'),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(color: AppColors.muted, fontWeight: FontWeight.w600),
@@ -1266,10 +1278,12 @@ class _CheckoutPanel extends ConsumerWidget {
                             Flexible(
                               child: Text(
                                 n == 0
-                                    ? 'Panier vide'
+                                    ? tr('Panier vide')
                                     : cart.discountTotal > 0
-                                    ? '${qty(n)} article${n > 1 ? 's' : ''} · au lieu de ${moneyShort(cart.grossTotal)}'
-                                    : '${qty(n)} article${n > 1 ? 's' : ''}',
+                                    ? (n > 1
+                                          ? tr('{0} articles · au lieu de {1}', [qty(n), moneyShort(cart.grossTotal)])
+                                          : tr('{0} article · au lieu de {1}', [qty(n), moneyShort(cart.grossTotal)]))
+                                    : (n > 1 ? tr('{0} articles', [qty(n)]) : tr('{0} article', [qty(n)])),
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                                 style: TextStyle(
@@ -1281,7 +1295,7 @@ class _CheckoutPanel extends ConsumerWidget {
                             ),
                             if (compact && n > 0) ...[
                               Text(
-                                ' · voir',
+                                tr(' · voir'),
                                 style: TextStyle(fontSize: 12, color: AppColors.green, fontWeight: FontWeight.w700),
                               ),
                               Icon(Icons.expand_less_rounded, size: 16, color: AppColors.green),
@@ -1319,7 +1333,7 @@ class _CheckoutPanel extends ConsumerWidget {
                     onClear: () => ctrl.setCustomer(null),
                   ),
                 ),
-                if (!cart.isEmpty) TrashButton(tooltip: 'Vider le panier', onPressed: ctrl.clear),
+                if (!cart.isEmpty) TrashButton(tooltip: tr('Vider le panier'), onPressed: ctrl.clear),
               ],
             ),
             if (!cart.isEmpty && canDiscount(ref)) const _SaleDiscountChip(),
@@ -1353,7 +1367,7 @@ class _CheckoutPanel extends ConsumerWidget {
             if (credit) ...[
               const SizedBox(height: 12),
               // Obligatoire : aucune avance, ou l'avance et son moyen de paiement
-              const Text('Avance du client *', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 13.5)),
+              Text(tr('Avance du client *'), style: TextStyle(fontWeight: FontWeight.w800, fontSize: 13.5)),
               const SizedBox(height: 6),
               Wrap(
                 spacing: 6,
@@ -1361,7 +1375,7 @@ class _CheckoutPanel extends ConsumerWidget {
                 children: [
                   Pill(
                     key: const Key('advance_none'),
-                    label: 'Aucune avance',
+                    label: tr('Aucune avance'),
                     icon: Icons.do_not_disturb_alt_rounded,
                     selected: cart.noAdvance,
                     onTap: () => ctrl.setAdvance(null),
@@ -1384,7 +1398,7 @@ class _CheckoutPanel extends ConsumerWidget {
                   keyboardType: TextInputType.number,
                   inputFormatters: [FilteringTextInputFormatter.digitsOnly],
                   decoration: InputDecoration(
-                    labelText: 'Montant reçu en ${cart.depositMethod!.label} *',
+                    labelText: tr('Montant reçu en {0} *', [cart.depositMethod!.label]),
                     suffixText: 'F',
                     isDense: true,
                   ),
@@ -1395,7 +1409,7 @@ class _CheckoutPanel extends ConsumerWidget {
                 Padding(
                   padding: const EdgeInsets.only(top: 6),
                   child: Text(
-                    'Reste à crédit : ${money((cart.total - cart.deposit).clamp(0, cart.total))}',
+                    tr('Reste à crédit : {0}', [money((cart.total - cart.deposit).clamp(0, cart.total))]),
                     style: TextStyle(color: AppColors.warnText, fontWeight: FontWeight.w700, fontSize: 13),
                   ),
                 ),
@@ -1411,7 +1425,7 @@ class _CheckoutPanel extends ConsumerWidget {
                   ? BusyButton(
                       key: const Key('open_cash_to_sell'),
                       icon: Icons.lock_open_rounded,
-                      label: 'Ouvrez la caisse pour vendre',
+                      label: tr('Ouvrez la caisse pour vendre'),
                       busy: false,
                       onPressed: () => context.push('/cash'),
                     )
@@ -1419,8 +1433,8 @@ class _CheckoutPanel extends ConsumerWidget {
                       accent: true,
                       icon: cart.isEmpty ? null : (credit ? Icons.menu_book_rounded : Icons.check_circle_rounded),
                       label: cart.isEmpty
-                          ? 'Encaisser'
-                          : (credit ? 'Valider à crédit' : 'Encaisser ${money(cart.total)}'),
+                          ? tr('Encaisser')
+                          : (credit ? tr('Valider à crédit') : tr('Encaisser {0}', [money(cart.total)])),
                       busy: busy,
                       onPressed: cart.isEmpty ? null : onCheckout,
                     ),
@@ -1461,7 +1475,9 @@ class _PayQrButton extends ConsumerWidget {
             if (paid) onCheckout();
           },
           icon: const Icon(Icons.qr_code_2_rounded),
-          label: Text((account.link ?? '').isNotEmpty ? 'Montrer le QR au client' : 'Montrer mon numéro au client'),
+          label: Text(
+            (account.link ?? '').isNotEmpty ? tr('Montrer le QR au client') : tr('Montrer mon numéro au client'),
+          ),
         ),
       );
     }
@@ -1473,7 +1489,7 @@ class _PayQrButton extends ConsumerWidget {
           style: TextButton.styleFrom(minimumSize: const Size(0, 40)),
           onPressed: () => context.push(payAccountsRoute),
           icon: const Icon(Icons.qr_code_2_rounded, size: 18),
-          label: Text('Ajoutez votre numéro ${m!.label} : le client verra où payer'),
+          label: Text(tr('Ajoutez votre numéro {0} : le client verra où payer', [m!.label])),
         ),
       );
     }
@@ -1518,7 +1534,7 @@ class _CustomerChip extends StatelessWidget {
                 const SizedBox(width: 8),
                 Flexible(
                   child: Text(
-                    c?.name ?? 'Client',
+                    c?.name ?? tr('Client'),
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
                       fontWeight: FontWeight.w700,
@@ -1529,7 +1545,7 @@ class _CustomerChip extends StatelessWidget {
                 ),
                 if (c != null)
                   IconButton(
-                    tooltip: 'Retirer le client',
+                    tooltip: tr('Retirer le client'),
                     visualDensity: VisualDensity.compact,
                     constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
                     padding: EdgeInsets.zero,
@@ -1559,8 +1575,8 @@ class _CreditLimitHint extends StatelessWidget {
       padding: const EdgeInsets.only(top: 4),
       child: Text(
         over
-            ? 'Dépasse son crédit maximum : ${money(available)} au plus'
-            : 'Crédit encore possible : ${money(available)}',
+            ? tr('Dépasse son crédit maximum : {0} au plus', [money(available)])
+            : tr('Crédit encore possible : {0}', [money(available)]),
         style: TextStyle(
           color: over ? AppColors.danger : AppColors.muted,
           fontWeight: over ? FontWeight.w700 : FontWeight.w500,
@@ -1604,8 +1620,8 @@ class _CashClosedBanner extends ConsumerWidget {
                 Expanded(
                   child: Text(
                     ref.watch(mustOpenCashProvider)
-                        ? 'Caisse fermée : ouvrez-la pour pouvoir vendre'
-                        : 'Caisse non ouverte : ouvrez-la pour suivre vos espèces',
+                        ? tr('Caisse fermée : ouvrez-la pour pouvoir vendre')
+                        : tr('Caisse non ouverte : ouvrez-la pour suivre vos espèces'),
                     style: TextStyle(color: AppColors.warnText, fontWeight: FontWeight.w700, fontSize: 13),
                   ),
                 ),
@@ -1618,7 +1634,7 @@ class _CashClosedBanner extends ConsumerWidget {
                     foregroundColor: Colors.white,
                   ),
                   onPressed: () => context.push('/cash'),
-                  child: const Text('Ouvrir'),
+                  child: Text(tr('Ouvrir')),
                 ),
               ],
             ),
@@ -1754,25 +1770,27 @@ class LoyaltyRewardChip extends ConsumerWidget {
                 children: [
                   Text(
                     used > 0
-                        ? 'Réduction fidélité : −${moneyShort(cart.loyaltyDiscount)}'
+                        ? tr('Réduction fidélité : −{0}', [moneyShort(cart.loyaltyDiscount)])
                         : '${card.balance} points${max > 0 ? ' · récompense disponible' : ''}',
                     style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 13),
                   ),
                   Text(
-                    earn > 0 ? '+$earn points avec cet achat' : 'Points gagnés dès ${moneyShort(settings.earnPer)}',
+                    earn > 0
+                        ? tr('+{0} points avec cet achat', [earn])
+                        : tr('Points gagnés dès {0}', [moneyShort(settings.earnPer)]),
                     style: TextStyle(color: AppColors.muted, fontSize: 12),
                   ),
                 ],
               ),
             ),
             if (used > 0)
-              TextButton(onPressed: () => ctrl.setRewards(0, settings.rewardValue), child: const Text('Retirer'))
+              TextButton(onPressed: () => ctrl.setRewards(0, settings.rewardValue), child: Text(tr('Retirer')))
             else if (max > 0)
               TextButton(
                 onPressed: online
                     ? () => ctrl.setRewards(1, settings.rewardValue)
-                    : () => showInfo(context, 'Connexion nécessaire pour utiliser des points'),
-                child: Text('Utiliser −${moneyShort(settings.rewardValue)}'),
+                    : () => showInfo(context, tr('Connexion nécessaire pour utiliser des points')),
+                child: Text(tr('Utiliser −{0}', [moneyShort(settings.rewardValue)])),
               ),
           ],
         ),
@@ -1794,7 +1812,7 @@ class _SaleDiscountChip extends ConsumerWidget {
     Future<void> pick() async {
       final d = await pickDiscount(
         context,
-        title: 'Remise sur toute la vente',
+        title: tr('Remise sur toute la vente'),
         base: cart.subtotal,
         current: cart.saleDiscount,
       );
@@ -1811,7 +1829,7 @@ class _SaleDiscountChip extends ConsumerWidget {
             onPressed: pick,
             style: TextButton.styleFrom(foregroundColor: strong, visualDensity: VisualDensity.compact),
             icon: const Icon(Icons.local_offer_outlined, size: 18),
-            label: const Text('Faire une remise', style: TextStyle(fontWeight: FontWeight.w800)),
+            label: Text(tr('Faire une remise'), style: TextStyle(fontWeight: FontWeight.w800)),
           ),
         ),
       );
@@ -1833,7 +1851,7 @@ class _SaleDiscountChip extends ConsumerWidget {
               child: InkWell(
                 onTap: pick,
                 child: Text(
-                  'Remise ${discountLabel(cart.saleDiscount)} : −${moneyShort(cart.saleDiscountAmount)}',
+                  tr('Remise {0} : −{1}', [discountLabel(cart.saleDiscount), moneyShort(cart.saleDiscountAmount)]),
                   style: TextStyle(fontWeight: FontWeight.w800, fontSize: 13, color: strong),
                 ),
               ),
@@ -1841,7 +1859,7 @@ class _SaleDiscountChip extends ConsumerWidget {
             TextButton(
               key: const Key('sale_discount_remove'),
               onPressed: () => ctrl.setSaleDiscount(Discount.none),
-              child: const Text('Retirer'),
+              child: Text(tr('Retirer')),
             ),
           ],
         ),

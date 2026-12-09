@@ -5,6 +5,7 @@ import '../../core/format.dart';
 import '../../core/theme.dart';
 import '../../core/widgets.dart';
 import 'cart.dart';
+import '../../core/i18n.dart';
 
 /// Choix fait dans la feuille du prix : un nouveau prix (null = prix normal), ou passer à une remise en %.
 typedef LinePriceChoice = ({int? price, bool percent});
@@ -56,10 +57,13 @@ class _PriceSheetState extends State<_PriceSheet> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Text('Prix de « ${l.product.name} »', style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
             Text(
-              'Pour cette vente seulement. Prix normal : ${moneyShort(l.catalogPrice)}'
-              '${extras > 0 ? ' (suppléments en plus)' : ''}',
+              tr('Prix de « {0} »', [l.product.name]),
+              style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800),
+            ),
+            Text(
+              tr('Pour cette vente seulement. Prix normal : {0}', [moneyShort(l.catalogPrice)]) +
+                  (extras > 0 ? tr(' (suppléments en plus)') : ''),
               style: TextStyle(color: AppColors.muted, fontWeight: FontWeight.w600),
             ),
             const SizedBox(height: 14),
@@ -73,20 +77,20 @@ class _PriceSheetState extends State<_PriceSheet> {
               textAlign: TextAlign.center,
               onChanged: (_) => setState(() {}),
               decoration: InputDecoration(
-                labelText: 'Prix de vente (l’unité)',
+                labelText: tr('Prix de vente (l’unité)'),
                 suffixText: 'F',
-                errorText: _ctrl.text.isNotEmpty && !ok ? 'Indiquez un prix' : null,
+                errorText: _ctrl.text.isNotEmpty && !ok ? tr('Indiquez un prix') : null,
               ),
             ),
             const SizedBox(height: 10),
             if (ok)
               Text(
-                '${qty(l.quantity)} × ${moneyShort(p + extras)} = ${moneyShort(total)}'
-                '${diff < 0
-                    ? '  ·  ${moneyShort(-diff)} de moins l’unité'
-                    : diff > 0
-                    ? '  ·  ${moneyShort(diff)} de plus l’unité'
-                    : ''}',
+                tr('{0} × {1} = {2}', [qty(l.quantity), moneyShort(p + extras), moneyShort(total)]) +
+                    (diff < 0
+                        ? tr('  ·  {0} de moins l’unité', [moneyShort(-diff)])
+                        : diff > 0
+                        ? tr('  ·  {0} de plus l’unité', [moneyShort(diff)])
+                        : ''),
                 key: const Key('line_price_preview'),
                 textAlign: TextAlign.center,
                 style: TextStyle(fontWeight: FontWeight.w800, color: AppColors.green),
@@ -102,8 +106,11 @@ class _PriceSheetState extends State<_PriceSheet> {
                   borderRadius: BorderRadius.circular(12),
                 ),
                 child: Text(
-                  'Attention : en dessous du prix d’achat (${moneyShort(l.product.cost)}). '
-                  'Vous perdez ${moneyShort(l.product.cost - p)} par unité.',
+                  tr(
+                    'Attention : en dessous du prix d’achat ({0}). '
+                    'Vous perdez {1} par unité.',
+                    [moneyShort(l.product.cost), moneyShort(l.product.cost - p)],
+                  ),
                   textAlign: TextAlign.center,
                   style: TextStyle(color: AppColors.danger, fontWeight: FontWeight.w700, fontSize: 12.5),
                 ),
@@ -119,7 +126,7 @@ class _PriceSheetState extends State<_PriceSheet> {
                   const SizedBox(width: 6),
                   Flexible(
                     child: Text(
-                      'Le propriétaire sera prévenu de ce changement de prix.',
+                      tr('Le propriétaire sera prévenu de ce changement de prix.'),
                       style: TextStyle(color: AppColors.warnText, fontSize: 12.5, fontWeight: FontWeight.w600),
                     ),
                   ),
@@ -133,7 +140,7 @@ class _PriceSheetState extends State<_PriceSheet> {
                 key: const Key('line_price_apply'),
                 style: accentButtonStyle(),
                 onPressed: ok ? () => Navigator.pop<LinePriceChoice>(context, (price: p, percent: false)) : null,
-                child: Text(ok ? 'Vendre à ${moneyShort(p)} l’unité' : 'Indiquez le prix'),
+                child: Text(ok ? tr('Vendre à {0} l’unité', [moneyShort(p)]) : tr('Indiquez le prix')),
               ),
             ),
             const SizedBox(height: 6),
@@ -144,7 +151,7 @@ class _PriceSheetState extends State<_PriceSheet> {
                     child: TextButton(
                       key: const Key('line_price_reset'),
                       onPressed: () => Navigator.pop<LinePriceChoice>(context, (price: null, percent: false)),
-                      child: const Text('Prix normal'),
+                      child: Text(tr('Prix normal')),
                     ),
                   ),
                 if (widget.manager)
@@ -153,7 +160,7 @@ class _PriceSheetState extends State<_PriceSheet> {
                       key: const Key('line_price_percent'),
                       onPressed: () => Navigator.pop<LinePriceChoice>(context, (price: null, percent: true)),
                       icon: const Icon(Icons.percent_rounded, size: 18),
-                      label: const Text('Remise en %'),
+                      label: Text(tr('Remise en %')),
                     ),
                   ),
               ],

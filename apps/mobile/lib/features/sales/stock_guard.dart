@@ -7,6 +7,7 @@ import '../../core/models.dart';
 import '../../core/providers.dart';
 import '../../core/widgets.dart';
 import 'cart.dart';
+import '../../core/i18n.dart';
 
 /// Ce qui reste à vendre d'un article : son stock moins ce qui est déjà au panier.
 /// `null` quand on ne sait pas (article sans stock suivi, stock pas encore chargé ou non visible) :
@@ -28,8 +29,10 @@ bool canSell(BuildContext context, WidgetRef ref, Product p, double add) {
   showInfo(
     context,
     left <= 0
-        ? (inCart ? 'Tout le stock de « ${p.name} » est déjà au panier' : '« ${p.name} » n’est plus en stock')
-        : 'Plus que ${qty(left)} « ${p.name} » en stock',
+        ? (inCart
+              ? tr('Tout le stock de « {0} » est déjà au panier', [p.name])
+              : tr('« {0} » n’est plus en stock', [p.name]))
+        : tr('Plus que {0} « {1} » en stock', [qty(left), p.name]),
   );
   return false;
 }

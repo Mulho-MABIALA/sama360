@@ -1,19 +1,20 @@
 import 'package:intl/intl.dart';
 
 import 'countries.dart';
+import 'i18n.dart';
 
-final _group = NumberFormat('#,##0', 'fr');
+NumberFormat get _group => NumberFormat('#,##0', appLocale);
 
 /// 86500 → « 86 500 F » : la même écriture partout dans l'app (« FCFA » reste sur les factures imprimées).
-String money(num amount) => '${_group.format(amount.round())} F';
+String money(num amount) => tr('{0} F', [_group.format(amount.round())]);
 
 /// 86500 → « 86 500 F » (version courte pour les cartes)
-String moneyShort(num amount) => '${_group.format(amount.round())} F';
+String moneyShort(num amount) => tr('{0} F', [_group.format(amount.round())]);
 
 /// 3 → « 3 », 2.5 → « 2,5 »
 String qty(num q) {
   if (q == q.roundToDouble()) return q.round().toString();
-  return NumberFormat('0.###', 'fr').format(q);
+  return NumberFormat('0.###', appLocale).format(q);
 }
 
 /// « Awa Diallo » → « AD »
@@ -39,23 +40,23 @@ String productInitials(String name) {
 /// Prénom pour les salutations.
 String firstName(String? name) => (name ?? '').trim().split(RegExp(r'\s+')).first;
 
-final _day = DateFormat('d MMM', 'fr');
-final _dayTime = DateFormat("d MMM, HH:mm", 'fr');
-final _longDay = DateFormat('EEEE d MMMM', 'fr');
+DateFormat get _day => DateFormat('d MMM', appLocale);
+DateFormat get _dayTime => DateFormat("d MMM, HH:mm", appLocale);
+DateFormat get _longDay => DateFormat('EEEE d MMMM', appLocale);
 
 String shortDate(DateTime d) => _day.format(d.toLocal());
 String dateTime(DateTime d) => _dayTime.format(d.toLocal());
 String longDate(DateTime d) => _longDay.format(d.toLocal());
 
-final _fullDay = DateFormat('d MMMM y', 'fr');
+DateFormat get _fullDay => DateFormat('d MMMM y', appLocale);
 
 /// Fin d'un abonnement, lisible : « 3 jours restants », « jusqu’au 12 mars 2027 », « à vie ».
 String proEndLabel(DateTime until) {
   final days = (until.difference(DateTime.now()).inHours / 24).ceil();
-  if (days > 3650) return 'à vie';
-  if (days <= 1) return 'dernier jour';
-  if (days <= 31) return '$days jours restants';
-  return 'jusqu’au ${_fullDay.format(until.toLocal())}';
+  if (days > 3650) return tr('à vie');
+  if (days <= 1) return tr('dernier jour');
+  if (days <= 31) return tr('{0} jours restants', [days]);
+  return tr('jusqu’au {0}', [_fullDay.format(until.toLocal())]);
 }
 
 /// Numéro saisi → E.164, d'après le pays de la boutique. Accepte aussi un numéro
@@ -81,7 +82,8 @@ String? localPhone(String input, Country country) {
 }
 
 /// « Numéro invalide : 10 chiffres, ex. 07 07 12 34 56 »
-String invalidPhone(Country c) => 'Numéro invalide : ${c.groups.fold(0, (a, b) => a + b)} chiffres, ex. ${c.example}';
+String invalidPhone(Country c) =>
+    tr('Numéro invalide : {0} chiffres, ex. {1}', [c.groups.fold<int>(0, (a, b) => a + b), c.example]);
 
 /// Numéro sénégalais saisi sans indicatif → E.164 (raccourci de [localPhone]).
 String? senegalPhone(String input) => localPhone(input, Country.sn);

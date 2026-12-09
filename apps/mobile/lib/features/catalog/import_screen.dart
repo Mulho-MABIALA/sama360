@@ -13,14 +13,12 @@ import '../../core/providers.dart';
 import '../../core/theme.dart';
 import '../../core/widgets.dart';
 import 'product_photo.dart' show PickedPhoto;
+import '../../core/i18n.dart';
 
 /// Choix du fichier Excel ou CSV (remplacé dans les tests).
 final importFilePickerProvider = Provider<Future<PickedPhoto?> Function()>(
   (ref) => () async {
-    final files = await FilePicker.pickFiles(
-      type: FileType.custom,
-      allowedExtensions: const ['xlsx', 'csv'],
-    );
+    final files = await FilePicker.pickFiles(type: FileType.custom, allowedExtensions: const ['xlsx', 'csv']);
     if (files.isEmpty) return null;
     return PickedPhoto(await files.first.readAsBytes(), files.first.name);
   },
@@ -90,7 +88,9 @@ class _ImportProductsScreenState extends ConsumerState<ImportProductsScreen> {
     if (!mounted) return;
     showInfo(
       context,
-      '${done.created} article${done.created > 1 ? 's' : ''} ajouté${done.created > 1 ? 's' : ''} au stock',
+      (done.created > 1
+          ? tr('{0} articles ajoutés au stock', [done.created])
+          : tr('{0} article ajouté au stock', [done.created])),
     );
     context.canPop() ? context.pop() : context.go('/stock');
   });
@@ -100,44 +100,46 @@ class _ImportProductsScreenState extends ConsumerState<ImportProductsScreen> {
     final p = _preview;
     return AuroraScaffold(
       appBar: AppBar(
-        title: const Text('Importer des articles', style: TextStyle(fontWeight: FontWeight.w800)),
+        title: Text(tr('Importer des articles'), style: TextStyle(fontWeight: FontWeight.w800)),
       ),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
         children: [
           Text(
-            'Pour ajouter beaucoup d’articles d’un coup : remplissez la liste dans Excel, puis donnez-la à XIM.',
+            tr('Pour ajouter beaucoup d’articles d’un coup : remplissez la liste dans Excel, puis donnez-la à XIM.'),
             style: TextStyle(color: AppColors.muted, fontWeight: FontWeight.w600),
           ),
           const SizedBox(height: 14),
           _Step(
             n: 1,
-            title: 'Téléchargez le modèle',
-            text:
-                'Un fichier Excel avec les bonnes colonnes : Nom, Prix de vente, Prix d’achat, Stock, Catégorie, Code-barres.',
+            title: tr('Téléchargez le modèle'),
+            text: tr(
+              'Un fichier Excel avec les bonnes colonnes : Nom, Prix de vente, Prix d’achat, Stock, Catégorie, Code-barres.',
+            ),
             action: OutlinedButton.icon(
               key: const Key('import_template'),
               onPressed: _busy == null ? _template : null,
               icon: _busy == 'template' ? const _Spin() : const Icon(Icons.file_download_rounded),
-              label: const Text('Télécharger le modèle Excel'),
+              label: Text(tr('Télécharger le modèle Excel')),
             ),
           ),
-          const _Step(
+          _Step(
             n: 2,
-            title: 'Remplissez-le',
-            text:
-                'Une ligne par article. Vous pouvez copier-coller votre liste existante (ancien logiciel, cahier recopié…). '
-                'Les catégories qui n’existent pas encore seront créées.',
+            title: tr('Remplissez-le'),
+            text: tr(
+              'Une ligne par article. Vous pouvez copier-coller votre liste existante (ancien logiciel, cahier recopié…). '
+              'Les catégories qui n’existent pas encore seront créées.',
+            ),
           ),
           _Step(
             n: 3,
-            title: 'Choisissez le fichier',
-            text: 'Excel (.xlsx) ou CSV. XIM vous montre d’abord ce qui va être ajouté.',
+            title: tr('Choisissez le fichier'),
+            text: tr('Excel (.xlsx) ou CSV. XIM vous montre d’abord ce qui va être ajouté.'),
             action: FilledButton.icon(
               key: const Key('import_pick'),
               onPressed: _busy == null ? _pick : null,
               icon: _busy == 'pick' ? const _Spin(light: true) : const Icon(Icons.upload_file_rounded),
-              label: Text(_file == null ? 'Choisir le fichier' : 'Choisir un autre fichier'),
+              label: Text(_file == null ? tr('Choisir le fichier') : tr('Choisir un autre fichier')),
             ),
           ),
           if (p != null) ...[
@@ -152,15 +154,19 @@ class _ImportProductsScreenState extends ConsumerState<ImportProductsScreen> {
                   Text(_file!.filename, style: TextStyle(color: AppColors.muted, fontSize: 12.5)),
                   const SizedBox(height: 6),
                   Text(
-                    '${p.ready} article${p.ready > 1 ? 's' : ''} prêt${p.ready > 1 ? 's' : ''}'
-                    '${p.errors.isEmpty ? '' : ' · ${p.errors.length} ligne${p.errors.length > 1 ? 's' : ''} à corriger'}',
+                    plural(p.ready, '{0} article prêt', '{0} articles prêts') +
+                        (p.errors.isEmpty
+                            ? ''
+                            : plural(p.errors.length, ' · {0} ligne à corriger', ' · {0} lignes à corriger')),
                     key: const Key('import_counts'),
                     style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
                   ),
                   if (p.ready > 0)
                     Text(
-                      '${qty(p.stockUnits)} unités en stock de départ'
-                      '${p.newCategories.isEmpty ? '' : ' · nouvelles catégories : ${p.newCategories.join(', ')}'}',
+                      tr('{0} unités en stock de départ', [qty(p.stockUnits)]) +
+                          (p.newCategories.isEmpty
+                              ? ''
+                              : tr(' · nouvelles catégories : {0}', [p.newCategories.join(', ')])),
                       style: TextStyle(color: AppColors.muted),
                     ),
                   if (p.errors.isNotEmpty) ...[
@@ -177,7 +183,9 @@ class _ImportProductsScreenState extends ConsumerState<ImportProductsScreen> {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            'Ces lignes ne seront pas importées (corrigez-les dans Excel puis rechoisissez le fichier) :',
+                            tr(
+                              'Ces lignes ne seront pas importées (corrigez-les dans Excel puis rechoisissez le fichier) :',
+                            ),
                             style: TextStyle(color: AppColors.warnText, fontWeight: FontWeight.w700),
                           ),
                           const SizedBox(height: 6),
@@ -191,7 +199,7 @@ class _ImportProductsScreenState extends ConsumerState<ImportProductsScreen> {
                             ),
                           if (p.errors.length > 30)
                             Text(
-                              '… et ${p.errors.length - 30} autres',
+                              tr('… et {0} autres', [p.errors.length - 30]),
                               style: TextStyle(color: AppColors.warnText, fontSize: 13),
                             ),
                         ],
@@ -214,19 +222,26 @@ class _ImportProductsScreenState extends ConsumerState<ImportProductsScreen> {
                               ),
                             ),
                             Text(
-                              '${moneyShort(a.price)} · ${qty(a.stock)} en stock',
+                              tr('{0} · {1} en stock', [moneyShort(a.price), qty(a.stock)]),
                               style: TextStyle(color: AppColors.muted, fontSize: 13),
                             ),
                           ],
                         ),
                       ),
                     if (p.ready > 8)
-                      Text('… et ${p.ready - 8} autres', style: TextStyle(color: AppColors.muted, fontSize: 13)),
+                      Text(
+                        tr('… et {0} autres', [p.ready - 8]),
+                        style: TextStyle(color: AppColors.muted, fontSize: 13),
+                      ),
                   ],
                   const SizedBox(height: 14),
                   BusyButton(
                     key: const Key('import_confirm'),
-                    label: p.ready == 0 ? 'Rien à importer' : 'Importer ${p.ready} article${p.ready > 1 ? 's' : ''}',
+                    label: p.ready == 0
+                        ? tr('Rien à importer')
+                        : (p.ready > 1
+                              ? tr('Importer {0} articles', [p.ready])
+                              : tr('Importer {0} article', [p.ready])),
                     busy: _busy == 'import',
                     onPressed: p.ready == 0 || _busy != null ? null : _import,
                   ),

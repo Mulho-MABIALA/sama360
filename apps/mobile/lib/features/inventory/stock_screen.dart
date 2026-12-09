@@ -12,6 +12,7 @@ import '../../core/theme.dart';
 import '../../core/widgets.dart';
 import '../catalog/product_photo.dart';
 import '../catalog/scan_lookup.dart';
+import '../../core/i18n.dart';
 
 /// Stock (maquette « Stock ») : valeur, stock bas, liste des produits, entrées et nouveaux produits.
 class StockScreen extends ConsumerStatefulWidget {
@@ -53,12 +54,12 @@ class _StockScreenState extends ConsumerState<StockScreen> {
 
     return AuroraScaffold(
       appBar: AppBar(
-        title: const Text('Stock', style: TextStyle(fontWeight: FontWeight.w800)),
+        title: Text(tr('Stock'), style: TextStyle(fontWeight: FontWeight.w800)),
         actions: [
           if (canWrite && (ref.watch(locationsProvider).value?.several ?? false))
             IconButton(
               key: const Key('stock_transfer'),
-              tooltip: 'Transférer entre points de vente',
+              tooltip: tr('Transférer entre points de vente'),
               onPressed: () => context.push('/stock/transfer'),
               icon: const Icon(Icons.swap_horiz_rounded),
             ),
@@ -66,7 +67,7 @@ class _StockScreenState extends ConsumerState<StockScreen> {
             ToolAction(
               key: const Key('stock_purchases'),
               icon: Icons.local_shipping_rounded,
-              label: 'Achats',
+              label: tr('Achats'),
               color: const Color(0xFFE07A10),
               onPressed: () => context.push('/purchases'),
             ),
@@ -76,21 +77,21 @@ class _StockScreenState extends ConsumerState<StockScreen> {
                 // Téléphone : l'icône seule, le titre garde sa place
                 ? IconButton(
                     key: const Key('stock_import'),
-                    tooltip: 'Importer depuis Excel',
+                    tooltip: tr('Importer depuis Excel'),
                     onPressed: () => context.push('/products/import'),
                     icon: const Icon(Icons.upload_file_rounded, color: Color(0xFF0E7490)),
                   )
                 : ToolAction(
                     key: const Key('stock_import'),
                     icon: Icons.upload_file_rounded,
-                    label: 'Importer',
+                    label: tr('Importer'),
                     color: const Color(0xFF0E7490),
                     onPressed: () => context.push('/products/import'),
                   ),
           ToolAction(
             key: const Key('stock_categories'),
             icon: Icons.sell_rounded,
-            label: 'Catégories',
+            label: tr('Catégories'),
             color: const Color(0xFF7C3AED),
             onPressed: () => context.push('/categories'),
           ),
@@ -103,7 +104,7 @@ class _StockScreenState extends ConsumerState<StockScreen> {
               backgroundColor: AppColors.green,
               foregroundColor: Colors.white,
               icon: const Icon(Icons.add),
-              label: const Text('Nouveau produit', style: TextStyle(fontWeight: FontWeight.w800)),
+              label: Text(tr('Nouveau produit'), style: TextStyle(fontWeight: FontWeight.w800)),
             )
           : null,
       body: AsyncView<StockOverview>(
@@ -131,14 +132,14 @@ class _StockScreenState extends ConsumerState<StockScreen> {
                       ActionChip(
                         key: const Key('stock_reorder'),
                         avatar: Icon(Icons.shopping_cart_checkout_rounded, size: 18, color: AppColors.green),
-                        label: const Text('À commander'),
+                        label: Text(tr('À commander')),
                         onPressed: () => context.push('/reorder'),
                       ),
                       if (ref.can('inventory:write'))
                         ActionChip(
                           key: const Key('stock_count'),
                           avatar: Icon(Icons.fact_check_rounded, size: 18, color: AppColors.green),
-                          label: const Text('Faire l’inventaire'),
+                          label: Text(tr('Faire l’inventaire')),
                           onPressed: () => context.push('/inventory/count'),
                         ),
                     ],
@@ -152,16 +153,16 @@ class _StockScreenState extends ConsumerState<StockScreen> {
                       // Valeur du stock (prix d'achat) : pas pour le vendeur
                       if (costs) ...[
                         Expanded(
-                          child: StatTile(label: 'Valeur du stock', value: moneyShort(s.stockValue), money: true),
+                          child: StatTile(label: tr('Valeur du stock'), value: moneyShort(s.stockValue), money: true),
                         ),
                         const SizedBox(width: 8),
                       ],
                       Expanded(
-                        child: StatTile(label: 'Produits', value: '${s.items.length}'),
+                        child: StatTile(label: tr('Produits'), value: '${s.items.length}'),
                       ),
                       const SizedBox(width: 8),
                       Expanded(
-                        child: StatTile(label: 'Stock bas', value: '${s.lowStock}', alert: s.lowStock > 0),
+                        child: StatTile(label: tr('Stock bas'), value: '${s.lowStock}', alert: s.lowStock > 0),
                       ),
                     ],
                   ),
@@ -193,8 +194,11 @@ class _StockScreenState extends ConsumerState<StockScreen> {
                               Expanded(
                                 child: Text(() {
                                   final n = s.items.where((i) => i.cost <= 0).length;
-                                  return '$n produit${n > 1 ? 's' : ''} sans prix d’achat : vos bénéfices sont faux. '
-                                      'Touchez pour les compléter.';
+                                  return plural(
+                                    n,
+                                    '{0} produit sans prix d’achat : vos bénéfices sont faux. Touchez pour le compléter.',
+                                    '{0} produits sans prix d’achat : vos bénéfices sont faux. Touchez pour les compléter.',
+                                  );
                                 }(), style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13)),
                               ),
                               Icon(Icons.chevron_right_rounded, color: AppColors.orange),
@@ -208,11 +212,11 @@ class _StockScreenState extends ConsumerState<StockScreen> {
                 TextField(
                   controller: _searchCtrl,
                   decoration: InputDecoration(
-                    hintText: 'Rechercher',
+                    hintText: tr('Rechercher'),
                     prefixIcon: const Icon(Icons.search),
                     isDense: true,
                     suffixIcon: IconButton(
-                      tooltip: 'Scanner un article',
+                      tooltip: tr('Scanner un article'),
                       onPressed: () => _scan(context, s),
                       icon: const Icon(Icons.qr_code_scanner_rounded),
                     ),
@@ -225,13 +229,13 @@ class _StockScreenState extends ConsumerState<StockScreen> {
                   child: Row(
                     children: [
                       Pill(
-                        label: 'Tous',
+                        label: tr('Tous'),
                         selected: !_lowOnly && !_expiringOnly && !_noCostOnly,
                         onTap: () => setState(() => _lowOnly = _expiringOnly = _noCostOnly = false),
                       ),
                       const SizedBox(width: 8),
                       Pill(
-                        label: 'Stock bas',
+                        label: tr('Stock bas'),
                         selected: _lowOnly,
                         onTap: () => setState(() {
                           _lowOnly = true;
@@ -242,7 +246,7 @@ class _StockScreenState extends ConsumerState<StockScreen> {
                         const SizedBox(width: 8),
                         Pill(
                           key: const Key('filter_no_cost'),
-                          label: 'Sans prix d’achat',
+                          label: tr('Sans prix d’achat'),
                           selected: true,
                           onTap: () => setState(() => _noCostOnly = false),
                         ),
@@ -251,7 +255,7 @@ class _StockScreenState extends ConsumerState<StockScreen> {
                         const SizedBox(width: 8),
                         Pill(
                           key: const Key('filter_expiring'),
-                          label: 'Bientôt périmés (${s.items.where((i) => i.expiresWithin(30)).length})',
+                          label: tr('Bientôt périmés ({0})', [s.items.where((i) => i.expiresWithin(30)).length]),
                           selected: _expiringOnly,
                           onTap: () => setState(() {
                             _expiringOnly = true;
@@ -268,7 +272,7 @@ class _StockScreenState extends ConsumerState<StockScreen> {
                     style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(44)),
                     onPressed: () => context.push('/purchases/new?low=1'),
                     icon: const Icon(Icons.add_shopping_cart_rounded, size: 18),
-                    label: const Text('Commander les produits en stock bas'),
+                    label: Text(tr('Commander les produits en stock bas')),
                   ),
                 ],
                 const SizedBox(height: 12),
@@ -276,21 +280,22 @@ class _StockScreenState extends ConsumerState<StockScreen> {
                   EmptyHint(
                     key: const Key('stock_empty'),
                     icon: Icons.inventory_2_rounded,
-                    title: 'Votre stock est vide',
-                    text:
-                        'Ajoutez les articles que vous vendez : leur prix, leur quantité. '
-                        'XIM vous prévient avant la rupture et calcule vos bénéfices.',
+                    title: tr('Votre stock est vide'),
+                    text: tr(
+                      'Ajoutez les articles que vous vendez : leur prix, leur quantité. '
+                      'XIM vous prévient avant la rupture et calcule vos bénéfices.',
+                    ),
                     actions: [
                       if (canCatalog) ...[
                         FilledButton.icon(
                           onPressed: () => _openNewProduct(context),
                           icon: const Icon(Icons.add),
-                          label: const Text('Ajouter un article'),
+                          label: Text(tr('Ajouter un article')),
                         ),
                         OutlinedButton.icon(
                           onPressed: () => context.push('/products/import'),
                           icon: const Icon(Icons.upload_file_rounded),
-                          label: const Text('Importer depuis Excel'),
+                          label: Text(tr('Importer depuis Excel')),
                         ),
                       ],
                     ],
@@ -299,7 +304,7 @@ class _StockScreenState extends ConsumerState<StockScreen> {
                   Padding(
                     padding: const EdgeInsets.all(32),
                     child: Text(
-                      'Aucun produit ne correspond.',
+                      tr('Aucun produit ne correspond.'),
                       textAlign: TextAlign.center,
                       style: TextStyle(color: AppColors.muted),
                     ),
@@ -331,7 +336,7 @@ class _StockScreenState extends ConsumerState<StockScreen> {
     );
     if (done == true && context.mounted) {
       refreshBusinessData(ref);
-      showInfo(context, 'Stock mis à jour');
+      showInfo(context, tr('Stock mis à jour'));
     }
   }
 
@@ -352,7 +357,7 @@ class _StockScreenState extends ConsumerState<StockScreen> {
       _search = product.name.toLowerCase();
       _lowOnly = false;
     });
-    if (item == null) showInfo(context, '${product.name} n’est pas suivi en stock');
+    if (item == null) showInfo(context, tr('{0} n’est pas suivi en stock', [product.name]));
   }
 }
 
@@ -410,7 +415,7 @@ class _StockRow extends ConsumerWidget {
                           text: moneyShort(item.price),
                           style: TextStyle(color: AppColors.green, fontWeight: FontWeight.w800, fontSize: 13),
                         ),
-                        if (costs) TextSpan(text: ' · marge ${item.margin} %'),
+                        if (costs) TextSpan(text: tr(' · marge {0} %', [item.margin])),
                       ],
                     ),
                     style: TextStyle(fontSize: 12, color: AppColors.muted),
@@ -449,7 +454,7 @@ class _StockRow extends ConsumerWidget {
                       borderRadius: BorderRadius.circular(6),
                     ),
                     child: Text(
-                      item.expiresWithin(0) ? 'Périmé' : 'Périme le ${shortDate(item.expiresOn!)}',
+                      item.expiresWithin(0) ? tr('Périmé') : tr('Périme le {0}', [shortDate(item.expiresOn!)]),
                       style: TextStyle(
                         fontSize: 11,
                         fontWeight: FontWeight.w700,
@@ -472,7 +477,7 @@ class _StockRow extends ConsumerWidget {
                         const Icon(Icons.warning_rounded, size: 12, color: Colors.white),
                         const SizedBox(width: 3),
                         Text(
-                          'Alerte à ${item.threshold}',
+                          tr('Alerte à {0}', [item.threshold]),
                           style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: Colors.white),
                         ),
                       ],
@@ -549,9 +554,9 @@ class _StockEntrySheetState extends ConsumerState<_StockEntrySheet> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Text('Entrée de stock', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+                  Text(tr('Entrée de stock'), style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
                   Text(
-                    '${widget.item.name} · actuellement ${qty(widget.item.onHand)}',
+                    tr('{0} · actuellement {1}', [widget.item.name, qty(widget.item.onHand)]),
                     style: TextStyle(color: AppColors.muted),
                   ),
                 ],
@@ -566,7 +571,7 @@ class _StockEntrySheetState extends ConsumerState<_StockEntrySheet> {
               TextButton.icon(
                 onPressed: _busy ? null : _changePhoto,
                 icon: const Icon(Icons.add_a_photo_outlined, size: 18),
-                label: Text(widget.item.imageFileId == null ? 'Ajouter une photo' : 'Changer la photo'),
+                label: Text(widget.item.imageFileId == null ? tr('Ajouter une photo') : tr('Changer la photo')),
               ),
               TextButton.icon(
                 onPressed: _busy
@@ -576,7 +581,7 @@ class _StockEntrySheetState extends ConsumerState<_StockEntrySheet> {
                         GoRouter.of(context).push('/products/${widget.item.productId}');
                       },
                 icon: const Icon(Icons.edit_note_rounded, size: 20),
-                label: const Text('Modifier la fiche'),
+                label: Text(tr('Modifier la fiche')),
               ),
             ],
           ),
@@ -585,17 +590,17 @@ class _StockEntrySheetState extends ConsumerState<_StockEntrySheet> {
           controller: _qty,
           autofocus: true,
           keyboardType: const TextInputType.numberWithOptions(decimal: true),
-          decoration: const InputDecoration(labelText: 'Quantité reçue'),
+          decoration: InputDecoration(labelText: tr('Quantité reçue')),
         ),
         const SizedBox(height: 12),
         TextField(
           controller: _cost,
           keyboardType: TextInputType.number,
           inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-          decoration: const InputDecoration(labelText: "Coût d'achat unitaire", suffixText: 'F'),
+          decoration: InputDecoration(labelText: tr("Coût d'achat unitaire"), suffixText: 'F'),
         ),
         const SizedBox(height: 16),
-        BusyButton(label: 'Ajouter au stock', busy: _busy, onPressed: _save),
+        BusyButton(label: tr('Ajouter au stock'), busy: _busy, onPressed: _save),
       ],
     ),
   );
@@ -629,7 +634,9 @@ class FreeProductsBanner extends ConsumerWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    full ? 'Limite gratuite atteinte : $count produits' : '$count produits sur $kFreeProducts gratuits',
+                    full
+                        ? tr('Limite gratuite atteinte : {0} produits', [count])
+                        : tr('{0} produits sur {1} gratuits', [count, kFreeProducts]),
                     style: const TextStyle(fontWeight: FontWeight.w800),
                   ),
                   const SizedBox(height: 6),
@@ -643,7 +650,7 @@ class FreeProductsBanner extends ConsumerWidget {
                     ),
                   ),
                   const SizedBox(height: 6),
-                  Text('Produits illimités avec Pro', style: TextStyle(color: AppColors.muted, fontSize: 12.5)),
+                  Text(tr('Produits illimités avec Pro'), style: TextStyle(color: AppColors.muted, fontSize: 12.5)),
                 ],
               ),
             ),
@@ -748,11 +755,11 @@ class _StockTableState extends State<_StockTable> {
             padding: const EdgeInsets.symmetric(horizontal: 16),
             child: Row(
               children: [
-                head('Article', 'name', flex: 6, end: false),
-                head('Prix', 'price'),
-                if (costs) ...[head('Prix d’achat', 'cost'), head('Marge', 'margin')],
-                head('En stock', 'stock'),
-                if (costs) head('Valeur', 'value'),
+                head(tr('Article'), 'name', flex: 6, end: false),
+                head(tr('Prix'), 'price'),
+                if (costs) ...[head(tr('Prix d’achat'), 'cost'), head(tr('Marge'), 'margin')],
+                head(tr('En stock'), 'stock'),
+                if (costs) head(tr('Valeur'), 'value'),
               ],
             ),
           ),
@@ -791,8 +798,8 @@ class _StockTableState extends State<_StockTable> {
                                 color: AppColors.danger,
                                 borderRadius: BorderRadius.circular(6),
                               ),
-                              child: const Text(
-                                'Stock bas',
+                              child: Text(
+                                tr('Stock bas'),
                                 style: TextStyle(color: Colors.white, fontSize: 10.5, fontWeight: FontWeight.w800),
                               ),
                             ),

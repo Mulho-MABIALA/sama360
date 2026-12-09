@@ -8,8 +8,9 @@ import '../../core/pdf_brand.dart';
 import '../../core/format.dart';
 import '../../core/models.dart';
 import '../sales/receipt.dart' show ReceiptFonts, receiptMoney;
+import '../../core/i18n.dart';
 
-final _date = DateFormat('d MMMM yyyy', 'fr');
+DateFormat get _date => DateFormat('d MMMM yyyy', appLocale);
 String docDate(DateTime d) => _date.format(d);
 
 /// Titre du document : « FACTURE », « DEVIS », « FACTURE ANNULÉE ».

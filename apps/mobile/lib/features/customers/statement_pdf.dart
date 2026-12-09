@@ -8,6 +8,7 @@ import '../../core/pdf_brand.dart';
 import '../../core/format.dart';
 import '../../core/models.dart';
 import '../sales/receipt.dart' show ReceiptFonts, receiptMoney;
+import '../../core/i18n.dart';
 
 String statementFileName(CustomerOverview o, [DateTime? now]) {
   final slug = o.customer.name.trim().replaceAll(RegExp(r'[^A-Za-z0-9À-ÿ]+'), '-').replaceAll(RegExp(r'^-|-$'), '');
@@ -32,7 +33,7 @@ Future<List<int>> buildStatementPdf(
   final base = pw.TextStyle(font: f.regular, fontSize: 9.5, color: ink);
   final bold = pw.TextStyle(font: f.bold, fontSize: 9.5, color: ink);
   final small = base.copyWith(fontSize: 8.5, color: muted);
-  final day = DateFormat('d MMM yyyy', 'fr');
+  final day = DateFormat('d MMM yyyy', appLocale);
   final today = now ?? DateTime.now();
 
   pw.ImageProvider? logoImage;
@@ -50,15 +51,15 @@ Future<List<int>> buildStatementPdf(
   final debit = entries.where((e) => e.amount > 0).fold(0, (s, e) => s + e.amount);
   final credit = entries.where((e) => e.amount < 0).fold(0, (s, e) => s - e.amount);
 
-  final doc = pw.Document(title: 'Relevé de compte ${c.name}', author: b.name, creator: 'XIM');
+  final doc = pw.Document(title: tr('Relevé de compte {0}', [c.name]), author: b.name, creator: 'XIM');
   doc.addPage(
     pw.MultiPage(
       pageFormat: PdfPageFormat.a4.copyWith(marginLeft: 40, marginRight: 40, marginTop: 40, marginBottom: 40),
       theme: pw.ThemeData.withFont(base: f.regular, bold: f.bold),
       footer: (ctx) => pw.Row(
         children: [
-          pw.Expanded(child: pw.Text('${b.name} · Relevé de ${c.name}', style: small)),
-          pw.Text('Page ${ctx.pageNumber}/${ctx.pagesCount} · XIM', style: small),
+          pw.Expanded(child: pw.Text(tr('{0} · Relevé de {1}', [b.name, c.name]), style: small)),
+          pw.Text(tr('Page {0}/{1} · XIM', [ctx.pageNumber, ctx.pagesCount]), style: small),
         ],
       ),
       build: (ctx) => [
@@ -85,8 +86,8 @@ Future<List<int>> buildStatementPdf(
             pw.Column(
               crossAxisAlignment: pw.CrossAxisAlignment.end,
               children: [
-                pw.Text('RELEVÉ DE COMPTE', style: bold.copyWith(fontSize: 13)),
-                pw.Text('Au ${day.format(today)}', style: small),
+                pw.Text(tr('RELEVÉ DE COMPTE'), style: bold.copyWith(fontSize: 13)),
+                pw.Text(tr('Au {0}', [day.format(today)]), style: small),
               ],
             ),
           ],
@@ -105,7 +106,7 @@ Future<List<int>> buildStatementPdf(
                 child: pw.Column(
                   crossAxisAlignment: pw.CrossAxisAlignment.start,
                   children: [
-                    pw.Text('Client', style: small),
+                    pw.Text(tr('Client'), style: small),
                     pw.Text(c.name, style: bold.copyWith(fontSize: 11)),
                     if (c.phone != null) pw.Text(displayPhone(c.phone!), style: base),
                     if (c.address != null) pw.Text(c.address!, style: base),
@@ -121,14 +122,18 @@ Future<List<int>> buildStatementPdf(
               child: pw.Column(
                 crossAxisAlignment: pw.CrossAxisAlignment.start,
                 children: [
-                  pw.Text(o.balance >= 0 ? 'Reste à payer' : 'Avoir du client', style: small),
+                  pw.Text(o.balance >= 0 ? tr('Reste à payer') : tr('Avoir du client'), style: small),
                   pw.Text(
                     receiptMoney(o.balance.abs()),
                     style: bold.copyWith(fontSize: 16, color: o.balance > 0 ? warn : green),
                   ),
                   if (o.oldestUnpaidAt != null)
-                    pw.Text('Dette la plus ancienne : ${day.format(o.oldestUnpaidAt!.toLocal())}', style: small),
-                  if (c.creditLimit != null) pw.Text('Crédit maximum : ${receiptMoney(c.creditLimit!)}', style: small),
+                    pw.Text(
+                      tr('Dette la plus ancienne : {0}', [day.format(o.oldestUnpaidAt!.toLocal())]),
+                      style: small,
+                    ),
+                  if (c.creditLimit != null)
+                    pw.Text(tr('Crédit maximum : {0}', [receiptMoney(c.creditLimit!)]), style: small),
                 ],
               ),
             ),
@@ -136,11 +141,11 @@ Future<List<int>> buildStatementPdf(
         ),
         pw.SizedBox(height: 16),
         if (entries.isEmpty)
-          pw.Text('Aucun mouvement au carnet de crédit.', style: small)
+          pw.Text(tr('Aucun mouvement au carnet de crédit.'), style: small)
         else
           pw.TableHelper.fromTextArray(
             border: null,
-            headers: ['Date', 'Libellé', 'Dette', 'Paiement', 'Solde'],
+            headers: [tr('Date'), tr('Libellé'), tr('Dette'), tr('Paiement'), tr('Solde')],
             data: [
               for (final e in entries)
                 [
@@ -173,15 +178,21 @@ Future<List<int>> buildStatementPdf(
           pw.Row(
             mainAxisAlignment: pw.MainAxisAlignment.end,
             children: [
-              pw.Text('Total dettes ${receiptMoney(debit)}   ·   Total payé ${receiptMoney(credit)}', style: small),
+              pw.Text(
+                tr('Total dettes {0}   ·   Total payé {1}', [receiptMoney(debit), receiptMoney(credit)]),
+                style: small,
+              ),
             ],
           ),
         ],
         pw.SizedBox(height: 18),
         pw.Text(
           o.balance > 0
-              ? 'Merci de régler le solde de ${receiptMoney(o.balance)} dès que possible. Pour toute question, contactez ${b.name}.'
-              : 'Votre compte est à jour. Merci de votre confiance !',
+              ? tr('Merci de régler le solde de {0} dès que possible. Pour toute question, contactez {1}.', [
+                  receiptMoney(o.balance),
+                  b.name,
+                ])
+              : tr('Votre compte est à jour. Merci de votre confiance !'),
           style: base,
         ),
       ],

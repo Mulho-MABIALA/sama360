@@ -8,35 +8,41 @@ import '../../core/glass.dart';
 
 import '../../core/theme.dart';
 import '../../core/widgets.dart';
+import '../../core/i18n.dart';
 
 /// Une bannière du carrousel. Aujourd'hui définies dans l'app ;
 /// demain servies par l'API (campagnes gérées depuis le back-office).
 class PromoSlide {
   const PromoSlide({
     required this.id,
-    required this.tag,
-    required this.title,
-    required this.body,
-    required this.cta,
+    required this._tag,
+    required this._title,
+    required this._body,
+    required this._cta,
     required this.colors,
     required this.ink,
     required this.icon,
     required this.iconColor,
     this.route,
-    this.comingSoon,
+    this._comingSoon,
   });
 
   final String id;
-  final String tag; // petite étiquette au-dessus du titre
-  final String title;
-  final String body;
-  final String cta;
+  final String _tag;
+  String get tag => tr(_tag);
+  final String _title;
+  String get title => tr(_title);
+  final String _body;
+  String get body => tr(_body);
+  final String _cta;
+  String get cta => tr(_cta);
   final List<Color> colors; // dégradé de fond (clair)
   final Color ink; // couleur du texte (contraste ≥ 4,5:1 sur le fond)
   final IconData icon;
   final Color iconColor;
   final String? route; // action : ouvrir un écran de l'app
-  final String? comingSoon; // ou : message « bientôt »
+  final String? _comingSoon;
+  String? get comingSoon => _comingSoon == null ? null : tr(_comingSoon);
 }
 
 final defaultPromos = [
@@ -178,7 +184,7 @@ class _PromoCarouselState extends ConsumerState<PromoCarousel> {
               Semantics(
                 button: true,
                 selected: i == _index,
-                label: 'Bannière ${i + 1} sur ${slides.length}',
+                label: tr('Bannière {0} sur {1}', [i + 1, slides.length]),
                 child: GestureDetector(
                   onTap: () =>
                       _controller.animateToPage(i, duration: const Duration(milliseconds: 350), curve: Curves.easeOut),

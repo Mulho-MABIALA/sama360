@@ -29,6 +29,7 @@ import '../cash/cash_screen.dart' show hourOf;
 import '../catalog/scan_lookup.dart';
 import 'monument.dart';
 import 'promo_carousel.dart';
+import '../../core/i18n.dart';
 
 class _Service {
   const _Service(
@@ -40,12 +41,18 @@ class _Service {
     this.pro,
     this.perm,
     this.svc,
-    this.desc = '',
+    this._desc = '',
   });
+
+  /// Nom français : sert aussi d'identifiant (raccourcis gardés, clés de test).
   final String name;
 
+  /// Nom affiché, dans la langue choisie.
+  String get label => tr(name);
+
   /// À quoi sert le service, en une phrase (liste « Tous les services »).
-  final String desc;
+  final String _desc;
+  String get desc => tr(_desc);
   final IconData icon;
   final Color color;
 
@@ -355,7 +362,7 @@ class HomeScreen extends ConsumerWidget {
       if (s.pro != null && !ref.read(isProProvider)) {
         context.push('/pro?feature=${s.pro!.key}');
       } else if (s.route == '/documents' && !ref.can('documents:read')) {
-        showInfo(context, 'Documents : réservé au propriétaire, au gérant et au comptable');
+        showInfo(context, tr('Documents : réservé au propriétaire, au gérant et au comptable'));
       } else if (s.route == 'expense') {
         _addExpense(context, ref);
       } else if (tabRoutes.contains(s.route)) {
@@ -403,13 +410,13 @@ class HomeScreen extends ConsumerWidget {
                       ] else ...[
                         Row(
                           children: [
-                            const Expanded(child: _SectionTitle('Vos raccourcis')),
+                            Expanded(child: _SectionTitle(tr('Vos raccourcis'))),
                             TextButton.icon(
                               key: const Key('edit_pins'),
                               style: TextButton.styleFrom(visualDensity: VisualDensity.compact),
                               onPressed: () => _editPins(context, ref, shown, visible),
                               icon: const Icon(Icons.edit_rounded, size: 17),
-                              label: const Text('Modifier'),
+                              label: Text(tr('Modifier')),
                             ),
                           ],
                         ),
@@ -430,7 +437,7 @@ class HomeScreen extends ConsumerWidget {
                             children: [
                               for (final s in shown) _ServiceTile(service: s, onTap: () => open(s)),
                               _ServiceTile(
-                                service: const _Service('Plus', Icons.apps_rounded, Color(0xFF5E6E66)),
+                                service: _Service(tr('Plus'), Icons.apps_rounded, Color(0xFF5E6E66)),
                                 onTap: () => _showMore(context, ref, open),
                               ),
                             ],
@@ -439,7 +446,7 @@ class HomeScreen extends ConsumerWidget {
                         if (canReports) const LocationsOfDay(),
                         if (canReports) const _SellersOfDay(),
                         const SizedBox(height: 22),
-                        const _SectionTitle('À la une'),
+                        _SectionTitle(tr('À la une')),
                         const SizedBox(height: 10),
                         const PromoCarousel(),
                         const SizedBox(height: 10),
@@ -448,7 +455,7 @@ class HomeScreen extends ConsumerWidget {
                             key: const Key('simple_mode_on'),
                             onPressed: () => ref.read(displaySettingsProvider.notifier).setSimple(true),
                             icon: const Icon(Icons.touch_app_rounded, size: 18),
-                            label: const Text('Trop de choses ? Passer en mode simple'),
+                            label: Text(tr('Trop de choses ? Passer en mode simple')),
                           ),
                         ),
                       ],
@@ -495,10 +502,10 @@ class HomeScreen extends ConsumerWidget {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text('Tous les services', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
+            Text(tr('Tous les services'), style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
             const SizedBox(height: 4),
             Text(
-              'Que voulez-vous faire ? Touchez un service pour l’ouvrir.',
+              tr('Que voulez-vous faire ? Touchez un service pour l’ouvrir.'),
               style: TextStyle(color: AppColors.muted, fontWeight: FontWeight.w600),
             ),
             Align(
@@ -511,14 +518,14 @@ class HomeScreen extends ConsumerWidget {
                   context.push('/guide');
                 },
                 icon: const Icon(Icons.menu_book_rounded, size: 18),
-                label: const Text('Comment ça marche ? Voir les tutoriels'),
+                label: Text(tr('Comment ça marche ? Voir les tutoriels')),
               ),
             ),
             for (final (title, list) in _groups)
               if (list.any(visible)) ...[
                 const SizedBox(height: 18),
-                Text(title, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
-                Text(_groupHints[title] ?? '', style: TextStyle(color: AppColors.muted, fontSize: 13)),
+                Text(tr(title), style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
+                Text(tr(_groupHints[title] ?? ''), style: TextStyle(color: AppColors.muted, fontSize: 13)),
                 const SizedBox(height: 8),
                 // Tablette, ordinateur : deux colonnes ; téléphone : une ligne par service
                 LayoutBuilder(
@@ -570,13 +577,13 @@ class HomeScreen extends ConsumerWidget {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          const Text(
-                            'Ajouter ou retirer des services',
+                          Text(
+                            tr('Ajouter ou retirer des services'),
                             style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15),
                           ),
                           const SizedBox(height: 2),
                           Text(
-                            'Réservation, livraison, factures… selon votre métier',
+                            tr('Réservation, livraison, factures… selon votre métier'),
                             style: TextStyle(color: AppColors.muted, fontSize: 12.5),
                           ),
                         ],
@@ -609,8 +616,8 @@ class _SimpleHome extends ConsumerWidget {
           key: 'simple_sell',
           icon: Icons.point_of_sale_rounded,
           color: const Color(0xFF0A8453),
-          label: 'Vendre',
-          hint: 'Encaisser un client',
+          label: tr('Vendre'),
+          hint: tr('Encaisser un client'),
           route: '/pos',
           tab: true,
         ),
@@ -619,8 +626,8 @@ class _SimpleHome extends ConsumerWidget {
           key: 'simple_product',
           icon: Icons.add_box_rounded,
           color: const Color(0xFF7A5AF8),
-          label: 'Ajouter un produit',
-          hint: 'Nom, prix, quantité',
+          label: tr('Ajouter un produit'),
+          hint: tr('Nom, prix, quantité'),
           route: '/products/new',
           tab: false,
         ),
@@ -629,8 +636,8 @@ class _SimpleHome extends ConsumerWidget {
           key: 'simple_owed',
           icon: Icons.menu_book_rounded,
           color: const Color(0xFFD9822B),
-          label: 'Qui me doit ?',
-          hint: 'Clients à crédit',
+          label: tr('Qui me doit ?'),
+          hint: tr('Clients à crédit'),
           route: '/customers',
           tab: true,
         ),
@@ -639,8 +646,8 @@ class _SimpleHome extends ConsumerWidget {
           key: 'simple_day',
           icon: Icons.today_rounded,
           color: const Color(0xFF2563EB),
-          label: 'Ma journée',
-          hint: 'Vendu et gagné',
+          label: tr('Ma journée'),
+          hint: tr('Vendu et gagné'),
           route: '/reports',
           tab: false,
         ),
@@ -648,7 +655,7 @@ class _SimpleHome extends ConsumerWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const _SectionTitle('Que voulez-vous faire ?'),
+        _SectionTitle(tr('Que voulez-vous faire ?')),
         const SizedBox(height: 10),
         LayoutBuilder(
           builder: (context, c) {
@@ -705,14 +712,14 @@ class _SimpleHome extends ConsumerWidget {
           style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(52)),
           onPressed: onMore,
           icon: const Icon(Icons.apps_rounded),
-          label: const Text('Plus d’outils'),
+          label: Text(tr('Plus d’outils')),
         ),
         const SizedBox(height: 6),
         Center(
           child: TextButton(
             key: const Key('simple_mode_off'),
             onPressed: () => ref.read(displaySettingsProvider.notifier).setSimple(false),
-            child: const Text('Afficher tout l’accueil'),
+            child: Text(tr('Afficher tout l’accueil')),
           ),
         ),
       ],
@@ -770,7 +777,7 @@ class _Hero extends StatelessWidget {
                             onTap: () => context.push('/account'),
                             child: Semantics(
                               button: true,
-                              label: 'Mon compte',
+                              label: tr('Mon compte'),
                               child: InkWell(
                                 customBorder: const CircleBorder(),
                                 onTap: () => context.push('/account'),
@@ -792,7 +799,7 @@ class _Hero extends StatelessWidget {
                         children: [
                           Expanded(
                             child: Text(
-                              name == null ? 'Bonjour' : 'Bonjour, ${firstName(name!)}',
+                              name == null ? tr('Bonjour') : tr('Bonjour, {0}', [firstName(name!)]),
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: const TextStyle(
@@ -877,7 +884,7 @@ class _Hero extends StatelessWidget {
                     const SizedBox(width: 10),
                     Expanded(
                       child: Text(
-                        'Rechercher un produit, un client…',
+                        tr('Rechercher un produit, un client…'),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(color: AppColors.muted, fontSize: 14),
@@ -901,7 +908,7 @@ class _ScanButton extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) => Tooltip(
-    message: 'Scanner un article',
+    message: tr('Scanner un article'),
     child: InkResponse(
       radius: 24,
       onTap: () => scanAndShowProduct(context, ref),
@@ -924,7 +931,11 @@ class _Bell extends ConsumerWidget {
       clipBehavior: Clip.none,
       children: [
         _GlassIcon(
-          tooltip: unread == 0 ? 'Notifications' : 'Notifications : $unread non lue${unread > 1 ? 's' : ''}',
+          tooltip: unread == 0
+              ? tr('Notifications')
+              : (unread > 1
+                    ? tr('Notifications : {0} non lues', [unread])
+                    : tr('Notifications : {0} non lue', [unread])),
           icon: unread == 0 ? Icons.notifications_none_rounded : Icons.notifications_active_rounded,
           onTap: () async {
             await context.push('/notifications');
@@ -1002,7 +1013,7 @@ class _WeekCurve extends StatelessWidget {
         Column(
           crossAxisAlignment: CrossAxisAlignment.end,
           children: [
-            const Text('7 jours', style: TextStyle(fontSize: 11.5, color: _CashCard._muted)),
+            Text(tr('7 jours'), style: TextStyle(fontSize: 11.5, color: _CashCard._muted)),
             const SizedBox(height: 2),
             Container(
               key: const Key('week_trend'),
@@ -1024,7 +1035,7 @@ class _WeekCurve extends StatelessWidget {
                     ),
                   if (t != null) const SizedBox(width: 3),
                   Text(
-                    t == null ? 'Nouveau' : trendLabel(t),
+                    t == null ? tr('Nouveau') : trendLabel(t),
                     style: TextStyle(
                       fontSize: 12,
                       fontWeight: FontWeight.w800,
@@ -1055,11 +1066,11 @@ class _CashCard extends ConsumerWidget {
     final actions = Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        _RoundAction(icon: Icons.add_rounded, label: 'Vendre', filled: true, onTap: () => context.go('/pos')),
+        _RoundAction(icon: Icons.add_rounded, label: tr('Vendre'), filled: true, onTap: () => context.go('/pos')),
         const SizedBox(width: 6),
-        _RoundAction(icon: Icons.menu_book_rounded, label: 'Crédits', onTap: () => context.go('/customers?debt=1')),
+        _RoundAction(icon: Icons.menu_book_rounded, label: tr('Crédits'), onTap: () => context.go('/customers?debt=1')),
         const SizedBox(width: 6),
-        _RoundAction(icon: Icons.south_west_rounded, label: 'Dépense', onTap: onExpense),
+        _RoundAction(icon: Icons.south_west_rounded, label: tr('Dépense'), onTap: onExpense),
       ],
     );
 
@@ -1081,10 +1092,10 @@ class _CashCard extends ConsumerWidget {
                 ),
                 const SizedBox(width: 8),
                 // Le titre passe avant l'espace libre : il ne se coupe que si l'écran est vraiment étroit
-                const Flexible(
+                Flexible(
                   flex: 6,
                   child: Text(
-                    'En caisse aujourd’hui',
+                    tr('En caisse aujourd’hui'),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(fontWeight: FontWeight.w800, color: Colors.white),
@@ -1107,7 +1118,7 @@ class _CashCard extends ConsumerWidget {
                       AsyncData(:final value) => Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          const Text('Mes ventes', style: TextStyle(fontSize: 12.5, color: _muted)),
+                          Text(tr('Mes ventes'), style: TextStyle(fontSize: 12.5, color: _muted)),
                           FittedBox(
                             fit: BoxFit.scaleDown,
                             alignment: Alignment.centerLeft,
@@ -1122,14 +1133,16 @@ class _CashCard extends ConsumerWidget {
                             ),
                           ),
                           Text(
-                            '${value.salesCount} vente${value.salesCount > 1 ? 's' : ''} aujourd’hui',
+                            (value.salesCount > 1
+                                ? tr('{0} ventes aujourd’hui', [value.salesCount])
+                                : tr('{0} vente aujourd’hui', [value.salesCount])),
                             style: const TextStyle(fontSize: 12.5, color: _muted),
                           ),
                           const _PendingNote(),
                         ],
                       ),
-                      _ => const Text(
-                        'Prêt à encaisser ?',
+                      _ => Text(
+                        tr('Prêt à encaisser ?'),
                         style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800, color: Colors.white),
                       ),
                     },
@@ -1193,8 +1206,8 @@ class _CashCard extends ConsumerWidget {
                                 ),
                               ),
                               Text(
-                                '${s.salesCount} vente${s.salesCount > 1 ? 's' : ''} · '
-                                '${maskMoney(hidden, moneyShort(s.revenue))} vendus',
+                                plural(s.salesCount, '{0} vente', '{0} ventes') +
+                                    tr(' · {0} vendus', [maskMoney(hidden, moneyShort(s.revenue))]),
                                 key: const Key('home_sold'),
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
@@ -1202,7 +1215,9 @@ class _CashCard extends ConsumerWidget {
                               ),
                               if (s.cashRepayments > 0)
                                 Text(
-                                  'dont ${maskMoney(hidden, moneyShort(s.cashRepayments))} de dettes remboursées',
+                                  tr('dont {0} de dettes remboursées', [
+                                    maskMoney(hidden, moneyShort(s.cashRepayments)),
+                                  ]),
                                   key: const Key('home_repaid'),
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
@@ -1210,7 +1225,7 @@ class _CashCard extends ConsumerWidget {
                                 ),
                               if (s.cashExpenses > 0)
                                 Text(
-                                  '− ${maskMoney(hidden, moneyShort(s.cashExpenses))} de dépenses',
+                                  tr('− {0} de dépenses', [maskMoney(hidden, moneyShort(s.cashExpenses))]),
                                   key: const Key('home_spent'),
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
@@ -1218,7 +1233,7 @@ class _CashCard extends ConsumerWidget {
                                 ),
                               if (s.cashRefunds > 0)
                                 Text(
-                                  '− ${maskMoney(hidden, moneyShort(s.cashRefunds))} rendus (retours)',
+                                  tr('− {0} rendus (retours)', [maskMoney(hidden, moneyShort(s.cashRefunds))]),
                                   key: const Key('home_refunds'),
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
@@ -1244,7 +1259,7 @@ class _CashCard extends ConsumerWidget {
                           Expanded(
                             child: _Figure(
                               // Marge des ventes du jour : les dépenses sortent de la caisse, plus haut
-                              label: 'Bénéfice',
+                              label: tr('Bénéfice'),
                               value: maskMoney(hidden, moneyShort(s.grossProfit)),
                               color: AppColors.glow,
                             ),
@@ -1252,7 +1267,7 @@ class _CashCard extends ConsumerWidget {
                           Container(width: 1, height: 28, color: Colors.white.withValues(alpha: 0.18)),
                           Expanded(
                             child: _Figure(
-                              label: 'On vous doit',
+                              label: tr('On vous doit'),
                               value: maskMoney(hidden, moneyShort(s.receivables)),
                               color: const Color(0xFFFFC28F),
                             ),
@@ -1287,8 +1302,8 @@ class _SellersOfDay extends ConsumerWidget {
         children: [
           Row(
             children: [
-              const Expanded(child: _SectionTitle('Vendeurs du jour')),
-              TextButton(onPressed: () => context.push('/team'), child: const Text('Équipe')),
+              Expanded(child: _SectionTitle(tr('Vendeurs du jour'))),
+              TextButton(onPressed: () => context.push('/team'), child: Text(tr('Équipe'))),
             ],
           ),
           const SizedBox(height: 6),
@@ -1329,7 +1344,7 @@ class _SellersOfDay extends ConsumerWidget {
                                     child: Text(
                                       // Vendeur sans nom : on ne montre pas son numéro entier en gros
                                       v.name.startsWith('+')
-                                          ? 'Vendeur (…${v.name.substring(v.name.length - 4)})'
+                                          ? tr('Vendeur (…{0})', [v.name.substring(v.name.length - 4)])
                                           : v.name,
                                       maxLines: 1,
                                       overflow: TextOverflow.ellipsis,
@@ -1351,7 +1366,7 @@ class _SellersOfDay extends ConsumerWidget {
                               ),
                               const SizedBox(height: 3),
                               Text(
-                                '${v.salesCount} vente${v.salesCount > 1 ? 's' : ''}',
+                                (v.salesCount > 1 ? tr('{0} ventes', [v.salesCount]) : tr('{0} vente', [v.salesCount])),
                                 style: TextStyle(fontSize: 12, color: AppColors.muted),
                               ),
                             ],
@@ -1386,7 +1401,7 @@ class _PendingNote extends ConsumerWidget {
           const SizedBox(width: 4),
           Flexible(
             child: Text(
-              '+ ${moneyShort(total)} en attente d’envoi',
+              tr('+ {0} en attente d’envoi', [moneyShort(total)]),
               style: const TextStyle(fontSize: 12, color: Color(0xFFFFC28F), fontWeight: FontWeight.w700),
             ),
           ),
@@ -1522,21 +1537,23 @@ class CloseCashBanner extends ConsumerWidget {
                       children: [
                         Text(
                           evening
-                              ? 'Clôturez votre caisse avant minuit'
-                              : 'Caisse ouverte depuis ${hourOf(s.openedAt)}',
+                              ? tr('Clôturez votre caisse avant minuit')
+                              : tr('Caisse ouverte depuis {0}', [hourOf(s.openedAt)]),
                           style: TextStyle(color: fg, fontWeight: FontWeight.w800),
                         ),
                         Text(
                           evening
-                              ? 'Comptez l’argent et fermez-la. Sinon elle se fermera seule à minuit, sans comptage.'
-                              : 'Pensez à la clôturer ce soir : elle se ferme seule à minuit.',
+                              ? tr(
+                                  'Comptez l’argent et fermez-la. Sinon elle se fermera seule à minuit, sans comptage.',
+                                )
+                              : tr('Pensez à la clôturer ce soir : elle se ferme seule à minuit.'),
                           style: TextStyle(color: fg, fontSize: 12),
                         ),
                       ],
                     ),
                   ),
                   Text(
-                    'Clôturer',
+                    tr('Clôturer'),
                     style: TextStyle(color: fg, fontWeight: FontWeight.w800),
                   ),
                   Icon(Icons.chevron_right_rounded, color: fg),
@@ -1566,12 +1583,12 @@ class _ShopOrdersBanner extends StatelessWidget {
         const SizedBox(width: 12),
         Expanded(
           child: Text(
-            count == 1 ? '1 nouvelle commande en ligne' : '$count nouvelles commandes en ligne',
+            count == 1 ? tr('1 nouvelle commande en ligne') : tr('{0} nouvelles commandes en ligne', [count]),
             style: TextStyle(color: AppColors.greenDark, fontWeight: FontWeight.w800),
           ),
         ),
         Text(
-          'Voir',
+          tr('Voir'),
           style: TextStyle(color: AppColors.greenDark, fontWeight: FontWeight.w800),
         ),
         Icon(Icons.chevron_right_rounded, color: AppColors.greenDark),
@@ -1611,12 +1628,12 @@ class _LowStockBanner extends StatelessWidget {
               const SizedBox(width: 12),
               Expanded(
                 child: Text(
-                  count == 1 ? '1 produit en stock bas' : '$count produits en stock bas',
+                  count == 1 ? tr('1 produit en stock bas') : tr('{0} produits en stock bas', [count]),
                   style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800),
                 ),
               ),
-              const Text(
-                'Voir',
+              Text(
+                tr('Voir'),
                 style: TextStyle(color: Colors.white, fontWeight: FontWeight.w800),
               ),
               const Icon(Icons.chevron_right_rounded, color: Colors.white),
@@ -1644,7 +1661,7 @@ class _ServiceRow extends ConsumerWidget {
     );
     return Semantics(
       button: true,
-      label: '${service.name}${locked ? ', fonction Pro' : ''}. ${service.desc}',
+      label: '${service.label}${locked ? tr(', fonction Pro') : ''}. ${service.desc}',
       excludeSemantics: true,
       child: Glass(
         key: Key('service_${service.name}'),
@@ -1678,7 +1695,7 @@ class _ServiceRow extends ConsumerWidget {
                     children: [
                       Flexible(
                         child: Text(
-                          service.name,
+                          service.label,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800),
@@ -1732,7 +1749,7 @@ class _ServiceTile extends ConsumerWidget {
     );
     return Semantics(
       button: true,
-      label: locked ? '${service.name}, fonction Pro' : service.name,
+      label: locked ? tr('{0}, fonction Pro', [service.label]) : service.label,
       excludeSemantics: true,
       child: InkWell(
         onTap: onTap,
@@ -1782,7 +1799,7 @@ class _ServiceTile extends ConsumerWidget {
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 2),
               child: Text(
-                service.name,
+                service.label,
                 textAlign: TextAlign.center,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
@@ -1844,7 +1861,7 @@ class _ExpenseSheetState extends ConsumerState<_ExpenseSheet> {
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const Text('Nouvelle dépense', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+        Text(tr('Nouvelle dépense'), style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
         const SizedBox(height: 8),
         const SellingAtBanner(prefix: 'Dépense de '),
         const SizedBox(height: 6),
@@ -1853,7 +1870,7 @@ class _ExpenseSheetState extends ConsumerState<_ExpenseSheet> {
           runSpacing: 8,
           children: [
             for (final c in _expenseCategories)
-              Pill(label: c, selected: _category == c, onTap: () => setState(() => _category = c)),
+              Pill(label: tr(c), selected: _category == c, onTap: () => setState(() => _category = c)),
           ],
         ),
         const SizedBox(height: 14),
@@ -1862,11 +1879,11 @@ class _ExpenseSheetState extends ConsumerState<_ExpenseSheet> {
           autofocus: true,
           keyboardType: TextInputType.number,
           inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-          decoration: const InputDecoration(labelText: 'Montant', suffixText: 'F'),
+          decoration: InputDecoration(labelText: tr('Montant'), suffixText: 'F'),
         ),
         const SizedBox(height: 12),
         // D'où sort l'argent : la caisse (espèces) ou un compte mobile
-        const Text('Payée avec', style: TextStyle(fontWeight: FontWeight.w700)),
+        Text(tr('Payée avec'), style: TextStyle(fontWeight: FontWeight.w700)),
         const SizedBox(height: 6),
         Wrap(
           spacing: 8,
@@ -1875,14 +1892,14 @@ class _ExpenseSheetState extends ConsumerState<_ExpenseSheet> {
             for (final m in [PayMethod.cash, ...?ref.watch(currentBusinessProvider).value?.country.mobileMoney])
               Pill(
                 key: Key('expense_method_${m.api}'),
-                label: m == PayMethod.cash ? 'Espèces (caisse)' : m.label,
+                label: m == PayMethod.cash ? tr('Espèces (caisse)') : m.label,
                 selected: _method == m,
                 onTap: () => setState(() => _method = m),
               ),
           ],
         ),
         const SizedBox(height: 16),
-        BusyButton(label: 'Enregistrer', busy: _busy, onPressed: _save),
+        BusyButton(label: tr('Enregistrer'), busy: _busy, onPressed: _save),
       ],
     ),
   );
@@ -1900,7 +1917,7 @@ Future<void> addExpense(BuildContext context, WidgetRef ref) async {
   if (saved == true && context.mounted) {
     // Accueil, caisse et rapports : la dépense compte partout tout de suite
     refreshBusinessData(ref);
-    showInfo(context, 'Dépense enregistrée');
+    showInfo(context, tr('Dépense enregistrée'));
   }
 }
 
@@ -1926,10 +1943,10 @@ class _PinsSheetState extends State<_PinsSheet> {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          const Text('Vos raccourcis', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+          Text(tr('Vos raccourcis'), style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
           const SizedBox(height: 4),
           Text(
-            'Touchez les outils que vous utilisez le plus ($_max au plus). Les autres restent dans « Plus ».',
+            tr('Touchez les outils que vous utilisez le plus ({0} au plus). Les autres restent dans « Plus ».', [_max]),
             style: TextStyle(color: AppColors.muted),
           ),
           const SizedBox(height: 12),
@@ -1941,7 +1958,7 @@ class _PinsSheetState extends State<_PinsSheet> {
                 FilterChip(
                   key: Key('pin_${s.name}'),
                   avatar: Icon(s.icon, size: 18, color: s.color),
-                  label: Text(_picked.contains(s.name) ? '${_picked.indexOf(s.name) + 1}. ${s.name}' : s.name),
+                  label: Text(_picked.contains(s.name) ? '${_picked.indexOf(s.name) + 1}. ${s.label}' : s.label),
                   selected: _picked.contains(s.name),
                   showCheckmark: false,
                   onSelected: (on) => setState(() {
@@ -1950,7 +1967,7 @@ class _PinsSheetState extends State<_PinsSheet> {
                     } else if (_picked.length < _max) {
                       _picked.add(s.name);
                     } else {
-                      showInfo(context, '$_max raccourcis au plus : retirez-en un d’abord');
+                      showInfo(context, tr('{0} raccourcis au plus : retirez-en un d’abord', [_max]));
                     }
                   }),
                 ),
@@ -1962,14 +1979,14 @@ class _PinsSheetState extends State<_PinsSheet> {
               TextButton(
                 key: const Key('pins_reset'),
                 onPressed: () => Navigator.pop(context, const <String>[]),
-                child: const Text('Par défaut'),
+                child: Text(tr('Par défaut')),
               ),
               const SizedBox(width: 12),
               Expanded(
                 child: FilledButton(
                   key: const Key('pins_save'),
                   onPressed: _picked.isEmpty ? null : () => Navigator.pop(context, _picked),
-                  child: const Text('Enregistrer'),
+                  child: Text(tr('Enregistrer')),
                 ),
               ),
             ],

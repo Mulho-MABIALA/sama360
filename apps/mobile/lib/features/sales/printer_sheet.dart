@@ -8,6 +8,7 @@ import '../../core/thermal/printer.dart';
 import '../../core/widgets.dart';
 import 'receipt.dart';
 import 'receipt_escpos.dart';
+import '../../core/i18n.dart';
 
 /// Résultat de l'impression d'un reçu.
 enum PrintOutcome { printed, usePdf, cancelled }
@@ -55,13 +56,13 @@ Future<PrintOutcome> printReceiptThermal(
     context: context,
     builder: (ctx) => AlertDialog(
       key: const Key('printer_unreachable'),
-      title: const Text('Imprimante injoignable'),
+      title: Text(tr('Imprimante injoignable')),
       content: Text(
-        '« ${printer!.name} » ne répond pas. Vérifiez qu’elle est allumée, chargée et à côté du téléphone.',
+        tr('« {0} » ne répond pas. Vérifiez qu’elle est allumée, chargée et à côté du téléphone.', [printer!.name]),
       ),
       actions: dialogActions([
-        CancelButton(label: 'Changer', onPressed: () => Navigator.pop(ctx, 'change')),
-        ConfirmButton(label: 'Réessayer', onPressed: () => Navigator.pop(ctx, 'retry')),
+        CancelButton(label: tr('Changer'), onPressed: () => Navigator.pop(ctx, 'change')),
+        ConfirmButton(label: tr('Réessayer'), onPressed: () => Navigator.pop(ctx, 'retry')),
       ]),
     ),
   );
@@ -103,19 +104,21 @@ class _PrinterSheetState extends ConsumerState<_PrinterSheet> {
           future: _load,
           builder: (context, snap) {
             final children = <Widget>[
-              const Text('Imprimante Bluetooth', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+              Text(tr('Imprimante Bluetooth'), style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
               const SizedBox(height: 4),
               Text(
-                'Les petites imprimantes de reçus (58 ou 80 mm). Appairez-la d’abord dans les réglages '
-                'Bluetooth du téléphone (code souvent 0000 ou 1234).',
+                tr(
+                  'Les petites imprimantes de reçus (58 ou 80 mm). Appairez-la d’abord dans les réglages '
+                  'Bluetooth du téléphone (code souvent 0000 ou 1234).',
+                ),
                 style: TextStyle(color: AppColors.muted),
               ),
               const SizedBox(height: 12),
               SegmentedButton<int>(
                 key: const Key('printer_width'),
-                segments: const [
-                  ButtonSegment(value: 32, label: Text('Rouleau 58 mm')),
-                  ButtonSegment(value: 48, label: Text('Rouleau 80 mm')),
+                segments: [
+                  ButtonSegment(value: 32, label: Text(tr('Rouleau 58 mm'))),
+                  ButtonSegment(value: 48, label: Text(tr('Rouleau 80 mm'))),
                 ],
                 selected: {_width},
                 onSelectionChanged: (s) => setState(() => _width = s.first),
@@ -136,7 +139,7 @@ class _PrinterSheetState extends ConsumerState<_PrinterSheet> {
                   _Hint(
                     key: const Key('printer_bluetooth_off'),
                     icon: Icons.bluetooth_disabled_rounded,
-                    text: 'Activez le Bluetooth et autorisez XIM à l’utiliser, puis réessayez.',
+                    text: tr('Activez le Bluetooth et autorisez XIM à l’utiliser, puis réessayez.'),
                     onRetry: () => setState(() => _load = _scan()),
                   ),
                 );
@@ -145,8 +148,9 @@ class _PrinterSheetState extends ConsumerState<_PrinterSheet> {
                   _Hint(
                     key: const Key('printer_none'),
                     icon: Icons.print_disabled_rounded,
-                    text:
-                        'Aucune imprimante appairée. Allumez-la, appairez-la dans les réglages Bluetooth, puis réessayez.',
+                    text: tr(
+                      'Aucune imprimante appairée. Allumez-la, appairez-la dans les réglages Bluetooth, puis réessayez.',
+                    ),
                     onRetry: () => setState(() => _load = _scan()),
                   ),
                 );
@@ -179,7 +183,7 @@ class _PrinterSheetState extends ConsumerState<_PrinterSheet> {
                 key: const Key('printer_pdf'),
                 onPressed: () => Navigator.pop(context, PrintOutcome.usePdf),
                 icon: const Icon(Icons.picture_as_pdf_rounded),
-                label: const Text('Imprimer autrement (PDF)'),
+                label: Text(tr('Imprimer autrement (PDF)')),
               ),
             ]);
             return Column(
@@ -221,7 +225,7 @@ class _Hint extends StatelessWidget {
         ),
         Align(
           alignment: Alignment.centerRight,
-          child: TextButton(onPressed: onRetry, child: const Text('Réessayer')),
+          child: TextButton(onPressed: onRetry, child: Text(tr('Réessayer'))),
         ),
       ],
     ),

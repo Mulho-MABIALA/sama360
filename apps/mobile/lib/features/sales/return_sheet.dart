@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../core/format.dart';
 import '../../core/models.dart';
 import '../../core/theme.dart';
+import '../../core/i18n.dart';
 
 /// Ce que le gérant a choisi de reprendre : quantité par ligne de la vente, moyen de remboursement, motif.
 typedef ReturnChoice = ({Map<String, double> quantities, PayMethod method, String? reason});
@@ -76,10 +77,10 @@ class _ReturnSheetState extends State<ReturnSheet> {
           shrinkWrap: true,
           padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
           children: [
-            const Text('Le client rend des articles', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+            Text(tr('Le client rend des articles'), style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
             const SizedBox(height: 4),
             Text(
-              'Choisissez ce qu’il rapporte. Les articles reviennent en stock.',
+              tr('Choisissez ce qu’il rapporte. Les articles reviennent en stock.'),
               style: TextStyle(color: AppColors.muted, fontSize: 13),
             ),
             const SizedBox(height: 12),
@@ -94,13 +95,17 @@ class _ReturnSheetState extends State<ReturnSheet> {
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     if (debt > 0) _row('Dette de ${s.customer?.name ?? 'client'} réduite de', money(debt)),
-                    _row(refund > 0 ? 'À rendre au client' : 'Rien à rendre en argent', money(refund), strong: true),
+                    _row(
+                      refund > 0 ? tr('À rendre au client') : tr('Rien à rendre en argent'),
+                      money(refund),
+                      strong: true,
+                    ),
                   ],
                 ),
               ),
               if (refund > 0) ...[
                 const SizedBox(height: 12),
-                const Text('Rendu en', style: TextStyle(fontWeight: FontWeight.w700)),
+                Text(tr('Rendu en'), style: TextStyle(fontWeight: FontWeight.w700)),
                 const SizedBox(height: 6),
                 Wrap(
                   spacing: 8,
@@ -121,7 +126,7 @@ class _ReturnSheetState extends State<ReturnSheet> {
             TextField(
               key: const Key('return_reason'),
               controller: _reason,
-              decoration: const InputDecoration(labelText: 'Motif (facultatif)', hintText: 'Ex. taille, défaut'),
+              decoration: InputDecoration(labelText: tr('Motif (facultatif)'), hintText: tr('Ex. taille, défaut')),
             ),
             const SizedBox(height: 16),
             FilledButton.icon(
@@ -137,7 +142,7 @@ class _ReturnSheetState extends State<ReturnSheet> {
                       reason: _reason.text.trim().isEmpty ? null : _reason.text.trim(),
                     )),
               icon: const Icon(Icons.assignment_return_rounded),
-              label: Text(refund > 0 ? 'Valider et rendre ${money(refund)}' : 'Valider le retour'),
+              label: Text(refund > 0 ? tr('Valider et rendre {0}', [money(refund)]) : tr('Valider le retour')),
             ),
           ],
         ),
@@ -158,7 +163,7 @@ class _ReturnSheetState extends State<ReturnSheet> {
               children: [
                 Text(l.name, style: const TextStyle(fontWeight: FontWeight.w700)),
                 Text(
-                  '${qty(left)} peut être rendu · ${money(returnValue(s, l, 1))} l’unité',
+                  tr('{0} peut être rendu · {1} l’unité', [qty(left), money(returnValue(s, l, 1))]),
                   style: TextStyle(color: AppColors.muted, fontSize: 12),
                 ),
               ],
@@ -225,20 +230,25 @@ class SaleReturnsCard extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Text(
-            sale.returns.length == 1 ? 'Articles rendus' : 'Articles rendus (${sale.returns.length} retours)',
+            sale.returns.length == 1
+                ? tr('Articles rendus')
+                : tr('Articles rendus ({0} retours)', [sale.returns.length]),
             style: TextStyle(fontWeight: FontWeight.w800, color: AppColors.warnText),
           ),
           for (final r in sale.returns) ...[
             const SizedBox(height: 8),
             Text(
-              r.items.map((i) => '${qty(i.quantity)} × ${i.name}').join(', '),
+              r.items.map((i) => tr('{0} × {1}', [qty(i.quantity), i.name])).join(', '),
               style: const TextStyle(fontWeight: FontWeight.w700),
             ),
             Text(
               [
                 dateTime(r.createdAt),
-                if (r.debtReduction > 0) 'dette −${money(r.debtReduction)}',
-                if (r.refund > 0) '${money(r.refund)} rendus${r.method == null ? '' : ' (${r.method!.label})'}',
+                if (r.debtReduction > 0) tr('dette −{0}', [money(r.debtReduction)]),
+                if (r.refund > 0)
+                  r.method == null
+                      ? tr('{0} rendus', [money(r.refund)])
+                      : tr('{0} rendus ({1})', [money(r.refund), r.method!.label]),
                 if ((r.reason ?? '').isNotEmpty) r.reason!,
               ].join(' · '),
               style: TextStyle(color: AppColors.muted, fontSize: 12.5),

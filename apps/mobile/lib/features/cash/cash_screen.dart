@@ -13,8 +13,9 @@ import '../../core/providers.dart';
 import '../../core/theme.dart';
 import '../../core/widgets.dart';
 import '../../core/op_key.dart';
+import '../../core/i18n.dart';
 
-String hourOf(DateTime d) => DateFormat('HH:mm', 'fr').format(d.toLocal());
+String hourOf(DateTime d) => DateFormat('HH:mm', appLocale).format(d.toLocal());
 
 /// Ma caisse : ouverture avec fond de caisse, attendu en direct, entrées et sorties, clôture.
 class CashScreen extends ConsumerWidget {

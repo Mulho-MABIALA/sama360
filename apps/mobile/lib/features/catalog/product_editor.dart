@@ -19,6 +19,7 @@ import 'variants_screen.dart' show variantTitleFor;
 import 'barcode_scanner.dart';
 import 'categories_screen.dart' show pickOrCreateCategory;
 import 'product_photo.dart';
+import '../../core/i18n.dart';
 
 /// Fiche produit complète : création ([productId] null) ou modification.
 class ProductEditorScreen extends ConsumerStatefulWidget {
@@ -163,9 +164,9 @@ class _ProductEditorScreenState extends ConsumerState<ProductEditorScreen> {
   String? _promoHint() {
     final was = int.tryParse(_comparePrice.text) ?? 0;
     final now = int.tryParse(_price.text.replaceAll(' ', '')) ?? 0;
-    if (was == 0) return 'Vide : pas de promo';
-    if (now <= 0 || was <= now) return 'Doit être plus élevé que le prix de vente';
-    return 'Les clients verront -${((1 - now / was) * 100).round()} %';
+    if (was == 0) return tr('Vide : pas de promo');
+    if (now <= 0 || was <= now) return tr('Doit être plus élevé que le prix de vente');
+    return tr('Les clients verront -{0} %', [((1 - now / was) * 100).round()]);
   }
 
   @override
@@ -239,33 +240,33 @@ class _ProductEditorScreenState extends ConsumerState<ProductEditorScreen> {
     }
     setState(() {
       _errors.clear();
-      if (_category == null && !(_product?.isVariant ?? false)) _errors['category'] = 'Choisissez une catégorie';
+      if (_category == null && !(_product?.isVariant ?? false)) _errors['category'] = tr('Choisissez une catégorie');
       if (_seesCosts && !_isService && (_int(_cost) ?? 0) <= 0) {
-        _errors['cost'] = 'Indiquez le prix d’achat : il sert à calculer vos bénéfices';
+        _errors['cost'] = tr('Indiquez le prix d’achat : il sert à calculer vos bénéfices');
       }
-      if (_name.text.trim().isEmpty) _errors['name'] = 'Donnez un nom';
-      if (price == null) _errors['price'] = 'Indiquez le prix de vente';
+      if (_name.text.trim().isEmpty) _errors['name'] = tr('Donnez un nom');
+      if (price == null) _errors['price'] = tr('Indiquez le prix de vente');
       // Nouvel article suivi en stock : la quantité est obligatoire (0 si on n'en a pas encore)
       if (!_editing && !_isService && _trackStock) {
         final raw = _qty.text.replaceAll(',', '.').replaceAll(' ', '');
         final q = double.tryParse(raw);
         if (raw.isEmpty) {
-          _errors['qty'] = 'Obligatoire (0 si aucun)';
+          _errors['qty'] = tr('Obligatoire (0 si aucun)');
         } else if (q == null || q < 0) {
-          _errors['qty'] = 'Quantité invalide';
+          _errors['qty'] = tr('Quantité invalide');
         }
       }
       if (_pack && !_isService && (packSize == null || packSize <= 1)) {
-        _errors['packSize'] = 'Plus de 1';
+        _errors['packSize'] = tr('Plus de 1');
       }
       if (_pack && packSize != null && packPrice != null && price != null && packPrice >= price * packSize) {
-        _errors['packPrice'] = 'Moins cher que ${moneyShort((price * packSize).round())} (à la pièce)';
+        _errors['packPrice'] = tr('Moins cher que {0} (à la pièce)', [moneyShort((price * packSize).round())]);
       }
       if (wholesale && !(_pack && packPrice != null)) {
-        if (wPrice == null) _errors['wPrice'] = 'Prix de gros';
-        if (wQty == null || wQty <= 0) _errors['wQty'] = 'Quantité minimale';
+        if (wPrice == null) _errors['wPrice'] = tr('Prix de gros');
+        if (wQty == null || wQty <= 0) _errors['wQty'] = tr('Quantité minimale');
         if (wPrice != null && price != null && wPrice >= price) {
-          _errors['wPrice'] = 'Doit être inférieur au prix normal';
+          _errors['wPrice'] = tr('Doit être inférieur au prix normal');
         }
       }
     });
@@ -315,13 +316,13 @@ class _ProductEditorScreenState extends ConsumerState<ProductEditorScreen> {
         try {
           await repo.addStock(saved.id, initialQty, unitCost: cost > 0 ? cost : null);
         } catch (_) {
-          if (mounted) showInfo(context, 'Produit ajouté, mais le stock n’a pas pu être enregistré');
+          if (mounted) showInfo(context, tr('Produit ajouté, mais le stock n’a pas pu être enregistré'));
         }
       }
       try {
         await syncGallery(repo, saved.id, server: _serverPhotos, wanted: _photos);
       } catch (_) {
-        if (mounted) showInfo(context, 'Produit enregistré, mais les photos n’ont pas toutes été envoyées');
+        if (mounted) showInfo(context, tr('Produit enregistré, mais les photos n’ont pas toutes été envoyées'));
       }
       refreshBusinessData(ref);
       ref.invalidate(categoriesProvider);
@@ -334,14 +335,14 @@ class _ProductEditorScreenState extends ConsumerState<ProductEditorScreen> {
       }
       if (thenNext && _canChain) {
         _added++;
-        showInfo(context, '« ${saved.name} » ajouté. Au suivant !');
+        showInfo(context, tr('« {0} » ajouté. Au suivant !', [saved.name]));
         final scanAgain = _scanned;
         _resetForNext();
         // Scan en continu : on scanne l'article suivant tout de suite
         if (scanAgain) await _scan();
         return;
       }
-      showInfo(context, _editing ? 'Fiche enregistrée' : 'Produit ajouté');
+      showInfo(context, _editing ? tr('Fiche enregistrée') : tr('Produit ajouté'));
       _leave(saved);
     } on ApiException catch (e) {
       if (!mounted) return;
@@ -374,7 +375,7 @@ class _ProductEditorScreenState extends ConsumerState<ProductEditorScreen> {
       children: [
         const SizedBox(height: 12),
         Text(
-          'Catégorie *',
+          tr('Catégorie *'),
           style: TextStyle(fontWeight: FontWeight.w800, fontSize: 13.5, color: error != null ? AppColors.danger : null),
         ),
         const SizedBox(height: 6),
@@ -394,7 +395,7 @@ class _ProductEditorScreenState extends ConsumerState<ProductEditorScreen> {
               ),
             Pill(
               key: const Key('pCat_new'),
-              label: 'Nouvelle',
+              label: tr('Nouvelle'),
               icon: Icons.add_rounded,
               selected: false,
               onTap: () async {
@@ -436,7 +437,10 @@ class _ProductEditorScreenState extends ConsumerState<ProductEditorScreen> {
       children: [
         if (extras) ...[
           const SizedBox(height: 12),
-          Text(cat == 'restaurant' ? 'Suppléments et options' : 'Suppléments et options (restaurant…)', style: heading),
+          Text(
+            cat == 'restaurant' ? tr('Suppléments et options') : tr('Suppléments et options (restaurant…)'),
+            style: heading,
+          ),
           const SizedBox(height: 6),
           if (_extras.isNotEmpty)
             Wrap(
@@ -460,7 +464,7 @@ class _ProductEditorScreenState extends ConsumerState<ProductEditorScreen> {
                   controller: _extraName,
                   textCapitalization: TextCapitalization.sentences,
                   onSubmitted: (_) => _addExtra(),
-                  decoration: const InputDecoration(labelText: 'Ex. Œuf, Sauce, Grande portion', isDense: true),
+                  decoration: InputDecoration(labelText: tr('Ex. Œuf, Sauce, Grande portion'), isDense: true),
                 ),
               ),
               const SizedBox(width: 8),
@@ -471,12 +475,12 @@ class _ProductEditorScreenState extends ConsumerState<ProductEditorScreen> {
                   controller: _extraPrice,
                   keyboardType: TextInputType.number,
                   inputFormatters: digits,
-                  decoration: const InputDecoration(labelText: '+ Prix', suffixText: 'F', isDense: true),
+                  decoration: InputDecoration(labelText: tr('+ Prix'), suffixText: 'F', isDense: true),
                 ),
               ),
               IconButton(
                 key: const Key('pExtraAdd'),
-                tooltip: 'Ajouter le supplément',
+                tooltip: tr('Ajouter le supplément'),
                 onPressed: _addExtra,
                 icon: Icon(Icons.add_circle_rounded, color: AppColors.green),
               ),
@@ -495,7 +499,7 @@ class _ProductEditorScreenState extends ConsumerState<ProductEditorScreen> {
                 initialDate: _expires ?? now.add(const Duration(days: 30)),
                 firstDate: now.subtract(const Duration(days: 365)),
                 lastDate: now.add(const Duration(days: 365 * 10)),
-                helpText: 'Date de péremption',
+                helpText: tr('Date de péremption'),
               );
               if (d != null) {
                 setState(() {
@@ -506,12 +510,12 @@ class _ProductEditorScreenState extends ConsumerState<ProductEditorScreen> {
             },
             child: InputDecorator(
               decoration: InputDecoration(
-                labelText: 'Date de péremption (alimentation…)',
+                labelText: tr('Date de péremption (alimentation…)'),
                 prefixIcon: const Icon(Icons.event_busy_rounded),
                 suffixIcon: _expires == null
                     ? null
                     : IconButton(
-                        tooltip: 'Retirer la date',
+                        tooltip: tr('Retirer la date'),
                         icon: const Icon(Icons.close_rounded),
                         onPressed: () => setState(() {
                           _expires = null;
@@ -519,7 +523,7 @@ class _ProductEditorScreenState extends ConsumerState<ProductEditorScreen> {
                         }),
                       ),
               ),
-              child: Text(_expires == null ? 'Aucune' : longDate(_expires!)),
+              child: Text(_expires == null ? tr('Aucune') : longDate(_expires!)),
             ),
           ),
         ],
@@ -530,16 +534,16 @@ class _ProductEditorScreenState extends ConsumerState<ProductEditorScreen> {
             contentPadding: EdgeInsets.zero,
             value: _trackSerial,
             onChanged: (v) => setState(() => _trackSerial = v),
-            title: const Text('IMEI / numéro de série à la vente', style: TextStyle(fontWeight: FontWeight.w700)),
-            subtitle: const Text('Téléphones, appareils : le numéro est noté sur le reçu'),
+            title: Text(tr('IMEI / numéro de série à la vente'), style: TextStyle(fontWeight: FontWeight.w700)),
+            subtitle: Text(tr('Téléphones, appareils : le numéro est noté sur le reçu')),
           ),
           TextField(
             key: const Key('pWarranty'),
             controller: _warranty,
             keyboardType: TextInputType.number,
             inputFormatters: digits,
-            decoration: const InputDecoration(
-              labelText: 'Garantie (facultatif)',
+            decoration: InputDecoration(
+              labelText: tr('Garantie (facultatif)'),
               suffixText: 'mois',
               prefixIcon: Icon(Icons.verified_user_rounded),
             ),
@@ -556,18 +560,18 @@ class _ProductEditorScreenState extends ConsumerState<ProductEditorScreen> {
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: Text('Supprimer « ${_name.text} » ?'),
-        content: const Text(
-          'Il disparaît du catalogue et de la caisse. Les ventes et factures passées gardent son nom et son prix.',
+        title: Text(tr('Supprimer « {0} » ?', [_name.text])),
+        content: Text(
+          tr('Il disparaît du catalogue et de la caisse. Les ventes et factures passées gardent son nom et son prix.'),
         ),
         actions: dialogActions([
           CancelButton(onPressed: () => Navigator.pop(ctx, false)),
-          ConfirmButton(danger: true, label: 'Supprimer', onPressed: () => Navigator.pop(ctx, true)),
+          ConfirmButton(danger: true, label: tr('Supprimer'), onPressed: () => Navigator.pop(ctx, true)),
         ]),
       ),
     );
     if (ok != true || !mounted) return;
-    if (!await confirmSensitive(context, ref, action: 'Supprimer le produit')) return;
+    if (!await confirmSensitive(context, ref, action: tr('Supprimer le produit'))) return;
     if (!mounted) return;
     setState(() => _busy = true);
     try {
@@ -575,7 +579,7 @@ class _ProductEditorScreenState extends ConsumerState<ProductEditorScreen> {
       refreshBusinessData(ref);
       ref.invalidate(categoriesProvider);
       if (!mounted) return;
-      showInfo(context, 'Produit supprimé');
+      showInfo(context, tr('Produit supprimé'));
       _leave(null);
     } catch (e) {
       if (mounted) {
@@ -595,18 +599,18 @@ class _ProductEditorScreenState extends ConsumerState<ProductEditorScreen> {
       maxContentWidth: 760, // formulaire : largeur confortable sur grand écran
       appBar: AppBar(
         title: Text(
-          _editing ? 'Fiche produit' : 'Nouveau produit',
+          _editing ? tr('Fiche produit') : tr('Nouveau produit'),
           style: const TextStyle(fontWeight: FontWeight.w800),
         ),
         actions: [
           if (_editing)
             IconButton(
               key: const Key('product_status'),
-              tooltip: 'Statut WhatsApp',
+              tooltip: tr('Statut WhatsApp'),
               onPressed: () => context.push('/status?ids=${widget.productId}'),
               icon: const Icon(Icons.auto_awesome_rounded),
             ),
-          if (_editing) TrashButton(tooltip: 'Supprimer le produit', onPressed: _busy ? null : _delete),
+          if (_editing) TrashButton(tooltip: tr('Supprimer le produit'), onPressed: _busy ? null : _delete),
         ],
       ),
       body: !_loaded
@@ -618,7 +622,7 @@ class _ProductEditorScreenState extends ConsumerState<ProductEditorScreen> {
                     padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
                     children: [
                       _Section(
-                        title: _editing ? 'Produit' : 'L’essentiel',
+                        title: _editing ? tr('Produit') : tr('L’essentiel'),
                         children: [
                           PhotoGallery(
                             name: _name.text,
@@ -633,7 +637,9 @@ class _ProductEditorScreenState extends ConsumerState<ProductEditorScreen> {
                                 key: const Key('open_parent'),
                                 onPressed: () => context.push('/products/${_product!.parentId}/variants'),
                                 icon: const Icon(Icons.style_rounded),
-                                label: Text('Variante « ${_product!.variantLabel} » : voir toutes les variantes'),
+                                label: Text(
+                                  tr('Variante « {0} » : voir toutes les variantes', [_product!.variantLabel]),
+                                ),
                               ),
                             ),
                           // Beaucoup d'articles à créer : l'import Excel va plus vite
@@ -652,7 +658,7 @@ class _ProductEditorScreenState extends ConsumerState<ProductEditorScreen> {
                                       const SizedBox(width: 6),
                                       Expanded(
                                         child: Text(
-                                          'Beaucoup d’articles ? Importez-les depuis Excel',
+                                          tr('Beaucoup d’articles ? Importez-les depuis Excel'),
                                           style: TextStyle(color: AppColors.green, fontWeight: FontWeight.w700),
                                         ),
                                       ),
@@ -666,8 +672,8 @@ class _ProductEditorScreenState extends ConsumerState<ProductEditorScreen> {
                               padding: const EdgeInsets.only(bottom: 10),
                               child: Text(
                                 _added == 1
-                                    ? '1 article ajouté. Le suivant :'
-                                    : '$_added articles ajoutés. Le suivant :',
+                                    ? tr('1 article ajouté. Le suivant :')
+                                    : tr('{0} articles ajoutés. Le suivant :', [_added]),
                                 key: const Key('pAddedCount'),
                                 style: TextStyle(color: AppColors.green, fontWeight: FontWeight.w800),
                               ),
@@ -680,7 +686,7 @@ class _ProductEditorScreenState extends ConsumerState<ProductEditorScreen> {
                             // Le nom d'une variante suit celui de son modèle
                             enabled: !(_product?.isVariant ?? false),
                             textCapitalization: TextCapitalization.sentences,
-                            decoration: InputDecoration(labelText: 'Nom', errorText: _errors['name']),
+                            decoration: InputDecoration(labelText: tr('Nom'), errorText: _errors['name']),
                           ),
                           const SizedBox(height: 10),
                           Row(
@@ -694,7 +700,7 @@ class _ProductEditorScreenState extends ConsumerState<ProductEditorScreen> {
                                   inputFormatters: digits,
                                   onChanged: (_) => setState(() {}),
                                   decoration: InputDecoration(
-                                    labelText: 'Prix de vente',
+                                    labelText: tr('Prix de vente'),
                                     suffixText: 'F',
                                     errorText: _errors['price'],
                                   ),
@@ -713,9 +719,9 @@ class _ProductEditorScreenState extends ConsumerState<ProductEditorScreen> {
                                     onChanged: (_) =>
                                         _errors.containsKey('qty') ? setState(() => _errors.remove('qty')) : null,
                                     decoration: InputDecoration(
-                                      labelText: 'En stock *',
+                                      labelText: tr('En stock *'),
                                       suffixText: _unit,
-                                      hintText: 'Ex. 10',
+                                      hintText: tr('Ex. 10'),
                                       errorText: _errors['qty'],
                                       errorMaxLines: 2,
                                     ),
@@ -737,12 +743,12 @@ class _ProductEditorScreenState extends ConsumerState<ProductEditorScreen> {
                               onSubmitted: (_) => _save(thenNext: _canChain),
                               onChanged: (_) => setState(() => _errors.remove('cost')),
                               decoration: InputDecoration(
-                                labelText: _isService ? 'Coût (facultatif)' : 'Prix d’achat *',
+                                labelText: _isService ? tr('Coût (facultatif)') : tr('Prix d’achat *'),
                                 suffixText: 'F',
                                 prefixIcon: const Icon(Icons.shopping_cart_checkout_rounded),
                                 helperText: price > 0 && cost > 0
                                     ? null
-                                    : 'Ce que l’article vous coûte : XIM calcule vos bénéfices avec',
+                                    : tr('Ce que l’article vous coûte : XIM calcule vos bénéfices avec'),
                                 helperMaxLines: 2,
                                 errorText: _errors['cost'],
                               ),
@@ -753,7 +759,7 @@ class _ProductEditorScreenState extends ConsumerState<ProductEditorScreen> {
                                 child: Text(
                                   margin >= 0
                                       ? 'Bénéfice : ${moneyShort(margin)} par ${_unit == 'pièce' ? 'pièce' : _unit} (${(margin * 100 / price).round()} %)'
-                                      : 'Attention : vendu à perte (${moneyShort(-margin)})',
+                                      : tr('Attention : vendu à perte ({0})', [moneyShort(-margin)]),
                                   key: const Key('pMargin'),
                                   style: TextStyle(
                                     color: margin >= 0 ? AppColors.green : AppColors.danger,
@@ -767,7 +773,7 @@ class _ProductEditorScreenState extends ConsumerState<ProductEditorScreen> {
                           // Quincaillerie, alimentation : on choisit tout de suite au mètre, au kilo, au sac…
                           if (!_isService && _unitFirst) ...[
                             const SizedBox(height: 10),
-                            Text('Vendu', style: TextStyle(color: AppColors.muted, fontSize: 12.5)),
+                            Text(tr('Vendu'), style: TextStyle(color: AppColors.muted, fontSize: 12.5)),
                             const SizedBox(height: 6),
                             Wrap(
                               spacing: 6,
@@ -777,10 +783,10 @@ class _ProductEditorScreenState extends ConsumerState<ProductEditorScreen> {
                                   Pill(
                                     key: Key('pUnit_$u'),
                                     label: u == 'pièce'
-                                        ? 'à la pièce'
+                                        ? tr('à la pièce')
                                         : u == 'kg'
-                                        ? 'au kilo'
-                                        : 'au $u',
+                                        ? tr('au kilo')
+                                        : tr('au {0}', [u]),
                                     selected: _unit == u,
                                     onTap: () => setState(() => _unit = u),
                                   ),
@@ -822,13 +828,15 @@ class _ProductEditorScreenState extends ConsumerState<ProductEditorScreen> {
                                   child: Column(
                                     crossAxisAlignment: CrossAxisAlignment.start,
                                     children: [
-                                      const Text(
-                                        'Plus d’options',
+                                      Text(
+                                        tr('Plus d’options'),
                                         style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15),
                                       ),
                                       Text(
-                                        'Prix d’achat, unité, carton, prix de gros, catégorie, code-barres, '
-                                        'suppléments, péremption, IMEI…',
+                                        tr(
+                                          'Prix d’achat, unité, carton, prix de gros, catégorie, code-barres, '
+                                          'suppléments, péremption, IMEI…',
+                                        ),
                                         style: TextStyle(color: AppColors.muted, fontSize: 12.5),
                                       ),
                                     ],
@@ -847,10 +855,10 @@ class _ProductEditorScreenState extends ConsumerState<ProductEditorScreen> {
                       if (_more) ...[
                         const SizedBox(height: 12),
                         _Section(
-                          title: 'Vente et unité',
+                          title: tr('Vente et unité'),
                           children: [
                             InputDecorator(
-                              decoration: const InputDecoration(labelText: 'Vendu par'),
+                              decoration: InputDecoration(labelText: tr('Vendu par')),
                               child: DropdownButtonHideUnderline(
                                 child: DropdownButton<String>(
                                   isDense: true,
@@ -865,8 +873,8 @@ class _ProductEditorScreenState extends ConsumerState<ProductEditorScreen> {
                               contentPadding: EdgeInsets.zero,
                               value: _wholesale,
                               onChanged: (v) => setState(() => _wholesale = v),
-                              title: const Text('Prix de gros', style: TextStyle(fontWeight: FontWeight.w700)),
-                              subtitle: const Text('Un prix plus bas à partir d’une certaine quantité'),
+                              title: Text(tr('Prix de gros'), style: TextStyle(fontWeight: FontWeight.w700)),
+                              subtitle: Text(tr('Un prix plus bas à partir d’une certaine quantité')),
                             ),
                             if (_wholesale)
                               Row(
@@ -878,7 +886,7 @@ class _ProductEditorScreenState extends ConsumerState<ProductEditorScreen> {
                                       keyboardType: TextInputType.number,
                                       inputFormatters: digits,
                                       decoration: InputDecoration(
-                                        labelText: 'Prix de gros',
+                                        labelText: tr('Prix de gros'),
                                         suffixText: 'F',
                                         errorText: _errors['wPrice'],
                                         errorMaxLines: 2,
@@ -892,7 +900,7 @@ class _ProductEditorScreenState extends ConsumerState<ProductEditorScreen> {
                                       controller: _wQty,
                                       keyboardType: const TextInputType.numberWithOptions(decimal: true),
                                       decoration: InputDecoration(
-                                        labelText: 'À partir de',
+                                        labelText: tr('À partir de'),
                                         suffixText: _unit,
                                         errorText: _errors['wQty'],
                                       ),
@@ -906,20 +914,18 @@ class _ProductEditorScreenState extends ConsumerState<ProductEditorScreen> {
                                 contentPadding: EdgeInsets.zero,
                                 value: _pack,
                                 onChanged: (v) => setState(() => _pack = v),
-                                title: const Text(
-                                  'Vendu aussi au carton, au sac…',
+                                title: Text(
+                                  tr('Vendu aussi au carton, au sac…'),
                                   style: TextStyle(fontWeight: FontWeight.w700),
                                 ),
-                                subtitle: const Text(
-                                  'Le stock reste compté à l’unité ; la caisse propose « 1 carton »',
-                                ),
+                                subtitle: Text(tr('Le stock reste compté à l’unité ; la caisse propose « 1 carton »')),
                               ),
                               if (_pack) ...[
                                 Row(
                                   children: [
                                     Expanded(
                                       child: InputDecorator(
-                                        decoration: const InputDecoration(labelText: 'Conditionnement'),
+                                        decoration: InputDecoration(labelText: tr('Conditionnement')),
                                         child: DropdownButtonHideUnderline(
                                           child: DropdownButton<String>(
                                             key: const Key('pPackName'),
@@ -940,7 +946,7 @@ class _ProductEditorScreenState extends ConsumerState<ProductEditorScreen> {
                                         keyboardType: const TextInputType.numberWithOptions(decimal: true),
                                         onChanged: (_) => setState(() {}),
                                         decoration: InputDecoration(
-                                          labelText: 'Contient',
+                                          labelText: tr('Contient'),
                                           suffixText: _unit,
                                           errorText: _errors['packSize'],
                                         ),
@@ -956,7 +962,7 @@ class _ProductEditorScreenState extends ConsumerState<ProductEditorScreen> {
                                   inputFormatters: digits,
                                   onChanged: (_) => setState(() {}),
                                   decoration: InputDecoration(
-                                    labelText: 'Prix du ${_packName.toLowerCase()} (facultatif)',
+                                    labelText: tr('Prix du {0} (facultatif)', [_packName.toLowerCase()]),
                                     suffixText: 'F',
                                     errorText: _errors['packPrice'],
                                     errorMaxLines: 2,
@@ -966,7 +972,11 @@ class _ProductEditorScreenState extends ConsumerState<ProductEditorScreen> {
                                       if (size == null || size <= 1 || unitPrice == null) return null;
                                       final pp = _int(_packPrice);
                                       return pp == null
-                                          ? 'Sinon : ${qty(size)} × ${moneyShort(unitPrice)} = ${moneyShort((unitPrice * size).round())}'
+                                          ? tr('Sinon : {0} × {1} = {2}', [
+                                              qty(size),
+                                              moneyShort(unitPrice),
+                                              moneyShort((unitPrice * size).round()),
+                                            ])
                                           : 'Soit ${moneyShort((pp / size).round())} ${_unit == 'pièce' ? 'la pièce' : 'le $_unit'}';
                                     }(),
                                   ),
@@ -977,11 +987,11 @@ class _ProductEditorScreenState extends ConsumerState<ProductEditorScreen> {
                         ),
                         const SizedBox(height: 12),
                         _Section(
-                          title: 'Rangement',
+                          title: tr('Rangement'),
                           children: [
                             Row(
                               children: [
-                                for (final (service, label) in [(false, 'Article'), (true, 'Service')])
+                                for (final (service, label) in [(false, tr('Article')), (true, tr('Service'))])
                                   Expanded(
                                     child: Padding(
                                       padding: EdgeInsets.only(right: service ? 0 : 8),
@@ -997,7 +1007,7 @@ class _ProductEditorScreenState extends ConsumerState<ProductEditorScreen> {
                             if (_isService) ...[
                               const SizedBox(height: 12),
                               Text(
-                                'Durée d’un rendez-vous',
+                                tr('Durée d’un rendez-vous'),
                                 style: TextStyle(color: AppColors.muted, fontWeight: FontWeight.w700, fontSize: 13),
                               ),
                               const SizedBox(height: 6),
@@ -1008,7 +1018,9 @@ class _ProductEditorScreenState extends ConsumerState<ProductEditorScreen> {
                                   for (final m in const [15, 30, 45, 60, 90, 120, 180])
                                     Pill(
                                       key: Key('pDuration$m'),
-                                      label: m < 60 ? '$m min' : '${m ~/ 60} h${m % 60 == 0 ? '' : ' ${m % 60}'}',
+                                      label: m < 60
+                                          ? tr('{0} min', [m])
+                                          : '${m ~/ 60} h${m % 60 == 0 ? '' : ' ${m % 60}'}',
                                       selected: (_duration ?? 30) == m,
                                       onTap: () => setState(() => _duration = m),
                                     ),
@@ -1021,8 +1033,8 @@ class _ProductEditorScreenState extends ConsumerState<ProductEditorScreen> {
                               contentPadding: EdgeInsets.zero,
                               value: _published,
                               onChanged: (v) => setState(() => _published = v),
-                              title: const Text(
-                                'Visible dans la boutique en ligne',
+                              title: Text(
+                                tr('Visible dans la boutique en ligne'),
                                 style: TextStyle(fontWeight: FontWeight.w700),
                               ),
                             ),
@@ -1034,9 +1046,9 @@ class _ProductEditorScreenState extends ConsumerState<ProductEditorScreen> {
                                 maxLines: 6,
                                 maxLength: 2000,
                                 textCapitalization: TextCapitalization.sentences,
-                                decoration: const InputDecoration(
-                                  labelText: 'Description en ligne (facultatif)',
-                                  hintText: 'Matière, taille, conseils d’utilisation…',
+                                decoration: InputDecoration(
+                                  labelText: tr('Description en ligne (facultatif)'),
+                                  hintText: tr('Matière, taille, conseils d’utilisation…'),
                                 ),
                               ),
                               TextField(
@@ -1046,7 +1058,7 @@ class _ProductEditorScreenState extends ConsumerState<ProductEditorScreen> {
                                 inputFormatters: digits,
                                 onChanged: (_) => setState(() {}),
                                 decoration: InputDecoration(
-                                  labelText: 'Ancien prix barré (promo)',
+                                  labelText: tr('Ancien prix barré (promo)'),
                                   suffixText: 'F',
                                   helperText: _promoHint(),
                                 ),
@@ -1056,9 +1068,9 @@ class _ProductEditorScreenState extends ConsumerState<ProductEditorScreen> {
                                 contentPadding: EdgeInsets.zero,
                                 value: _featured,
                                 onChanged: (v) => setState(() => _featured = v),
-                                title: const Text('Coup de cœur', style: TextStyle(fontWeight: FontWeight.w700)),
-                                subtitle: const Text(
-                                  'Mis en avant en haut de la boutique',
+                                title: Text(tr('Coup de cœur'), style: TextStyle(fontWeight: FontWeight.w700)),
+                                subtitle: Text(
+                                  tr('Mis en avant en haut de la boutique'),
                                   style: TextStyle(fontSize: 12),
                                 ),
                               ),
@@ -1067,18 +1079,18 @@ class _ProductEditorScreenState extends ConsumerState<ProductEditorScreen> {
                         ),
                         const SizedBox(height: 12),
                         _Section(
-                          title: 'Codes',
+                          title: tr('Codes'),
                           children: [
                             TextField(
                               key: const Key('pBarcode'),
                               controller: _barcode,
                               keyboardType: TextInputType.number,
                               decoration: InputDecoration(
-                                labelText: 'Code-barres',
+                                labelText: tr('Code-barres'),
                                 errorText: _errors['barcode'],
                                 errorMaxLines: 2,
                                 suffixIcon: IconButton(
-                                  tooltip: 'Scanner le code-barres',
+                                  tooltip: tr('Scanner le code-barres'),
                                   onPressed: _scan,
                                   icon: const Icon(Icons.qr_code_scanner_rounded),
                                 ),
@@ -1090,8 +1102,8 @@ class _ProductEditorScreenState extends ConsumerState<ProductEditorScreen> {
                               controller: _sku,
                               textCapitalization: TextCapitalization.characters,
                               decoration: InputDecoration(
-                                labelText: 'Référence interne (facultatif)',
-                                hintText: 'Ex. RIZ-5',
+                                labelText: tr('Référence interne (facultatif)'),
+                                hintText: tr('Ex. RIZ-5'),
                                 errorText: _errors['sku'],
                                 errorMaxLines: 2,
                               ),
@@ -1101,14 +1113,14 @@ class _ProductEditorScreenState extends ConsumerState<ProductEditorScreen> {
                         if (!_isService) ...[
                           const SizedBox(height: 12),
                           _Section(
-                            title: 'Stock',
+                            title: tr('Stock'),
                             children: [
                               SwitchListTile(
                                 contentPadding: EdgeInsets.zero,
                                 value: _trackStock,
                                 onChanged: (v) => setState(() => _trackStock = v),
-                                title: const Text('Suivre le stock', style: TextStyle(fontWeight: FontWeight.w700)),
-                                subtitle: const Text('Les ventes diminuent la quantité en stock'),
+                                title: Text(tr('Suivre le stock'), style: TextStyle(fontWeight: FontWeight.w700)),
+                                subtitle: Text(tr('Les ventes diminuent la quantité en stock')),
                               ),
                               if (_trackStock)
                                 TextField(
@@ -1117,9 +1129,9 @@ class _ProductEditorScreenState extends ConsumerState<ProductEditorScreen> {
                                   keyboardType: TextInputType.number,
                                   inputFormatters: digits,
                                   decoration: InputDecoration(
-                                    labelText: 'Me prévenir quand il reste',
+                                    labelText: tr('Me prévenir quand il reste'),
                                     suffixText: _unit,
-                                    helperText: 'Alerte « stock bas » sur l’accueil',
+                                    helperText: tr('Alerte « stock bas » sur l’accueil'),
                                   ),
                                 ),
                             ],
@@ -1144,18 +1156,18 @@ class _ProductEditorScreenState extends ConsumerState<ProductEditorScreen> {
                                     key: const Key('product_save_next'),
                                     onPressed: _busy ? null : () => _save(thenNext: true),
                                     icon: const Icon(Icons.playlist_add_rounded),
-                                    label: const Text('Ajouter et suivant', maxLines: 1),
+                                    label: Text(tr('Ajouter et suivant'), maxLines: 1),
                                   ),
                                 ),
                               ),
                               const SizedBox(width: 10),
                               Expanded(
-                                child: BusyButton(label: 'Ajouter le produit', busy: _busy, onPressed: _save),
+                                child: BusyButton(label: tr('Ajouter le produit'), busy: _busy, onPressed: _save),
                               ),
                             ],
                           )
                         : BusyButton(
-                            label: _editing ? 'Enregistrer la fiche' : 'Ajouter le produit',
+                            label: _editing ? tr('Enregistrer la fiche') : tr('Ajouter le produit'),
                             busy: _busy,
                             onPressed: _save,
                           ),
@@ -1228,12 +1240,12 @@ class _VariantsCard extends ConsumerWidget {
                     Text(
                       axes.isEmpty
                           ? variantTitleFor(ref.watch(currentBusinessProvider).value?.category)
-                          : 'Variantes · $count',
+                          : tr('Variantes · {0}', [count]),
                       style: const TextStyle(fontWeight: FontWeight.w800),
                     ),
                     Text(
                       axes.isEmpty
-                          ? 'Le même article en plusieurs versions, chacune avec son stock'
+                          ? tr('Le même article en plusieurs versions, chacune avec son stock')
                           : axes.map((a) => '${a.name} : ${a.values.join(', ')}').join(' · '),
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,

@@ -10,6 +10,7 @@ import '../../core/widgets.dart';
 import '../sales/cart.dart';
 import '../sales/stock_guard.dart';
 import 'barcode_scanner.dart';
+import '../../core/i18n.dart';
 
 /// Scanne un code et renvoie le produit correspondant.
 /// Code inconnu : propose de créer la fiche (avec le code déjà rempli) et renvoie le produit créé.
@@ -29,11 +30,11 @@ Future<Product?> scanForProduct(BuildContext context, WidgetRef ref) async {
     context: context,
     builder: (ctx) => AlertDialog(
       icon: const Icon(Icons.qr_code_2_rounded, size: 40),
-      title: const Text('Produit inconnu'),
+      title: Text(tr('Produit inconnu')),
       content: Text('Aucun produit n’a le code $code.${canCreate ? ' Voulez-vous créer sa fiche ?' : ''}'),
       actions: dialogActions([
-        CancelButton(label: 'Fermer', onPressed: () => Navigator.pop(ctx, false)),
-        if (canCreate) ConfirmButton(label: 'Créer la fiche', onPressed: () => Navigator.pop(ctx, true)),
+        CancelButton(label: tr('Fermer'), onPressed: () => Navigator.pop(ctx, false)),
+        if (canCreate) ConfirmButton(label: tr('Créer la fiche'), onPressed: () => Navigator.pop(ctx, true)),
       ]),
     ),
   );
@@ -76,13 +77,13 @@ class ProductQuickSheet extends ConsumerWidget {
             Row(
               children: [
                 Expanded(
-                  child: StatTile(label: 'Prix', value: moneyShort(p.price)),
+                  child: StatTile(label: tr('Prix'), value: moneyShort(p.price)),
                 ),
                 const SizedBox(width: 10),
                 Expanded(
                   child: StatTile(
-                    label: 'En stock',
-                    value: !p.trackStock ? 'Non suivi' : (stock == null ? '…' : qty(stock.onHand)),
+                    label: tr('En stock'),
+                    value: !p.trackStock ? tr('Non suivi') : (stock == null ? '…' : qty(stock.onHand)),
                     warn: stock?.low ?? false,
                   ),
                 ),
@@ -103,7 +104,7 @@ class ProductQuickSheet extends ConsumerWidget {
                         context.push('/products/${p.id}');
                       },
                       icon: const Icon(Icons.edit_rounded, size: 18),
-                      label: const Text('Voir la fiche'),
+                      label: Text(tr('Voir la fiche')),
                     ),
                   ),
                   const SizedBox(width: 10),
@@ -111,7 +112,7 @@ class ProductQuickSheet extends ConsumerWidget {
                 if (ref.can('sales:create'))
                   Expanded(
                     child: ConfirmButton(
-                      label: 'Vendre',
+                      label: tr('Vendre'),
                       onPressed: () {
                         if (!canSell(context, ref, p, 1)) return;
                         ref.read(cartProvider.notifier).add(p);

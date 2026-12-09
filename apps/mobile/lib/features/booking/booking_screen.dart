@@ -13,6 +13,7 @@ import '../../core/widgets.dart';
 import '../customers/customer_picker.dart' show pickCustomer;
 import '../sales/cart.dart' show cartProvider;
 import '../sales/receipt_screen.dart' show receiptActionsProvider, whatsAppUri;
+import '../../core/i18n.dart';
 
 const _blue = Color(0xFF2F6FDB);
 const durations = [15, 30, 45, 60, 90, 120, 180];
@@ -37,7 +38,7 @@ String dayTitle(DateTime d, DateTime today) {
   if (diff == 0) return 'Aujourd’hui';
   if (diff == 1) return 'Demain';
   if (diff == -1) return 'Hier';
-  final s = DateFormat('EEEE d MMMM', 'fr').format(d);
+  final s = DateFormat('EEEE d MMMM', appLocale).format(d);
   return s[0].toUpperCase() + s.substring(1);
 }
 
@@ -47,10 +48,10 @@ String reminderMessage(Appointment a, String business, DateTime today) {
   final when = switch (dayOnly(a.startsAt).difference(dayOnly(today)).inDays) {
     0 => 'aujourd’hui',
     1 => 'demain',
-    _ => 'le ${DateFormat('EEEE d MMMM', 'fr').format(a.startsAt)}',
+    _ => 'le ${DateFormat('EEEE d MMMM', appLocale).format(a.startsAt)}',
   };
   return 'Bonjour $first, petit rappel : votre rendez-vous (${a.serviceName}) chez $business est prévu '
-      '$when à ${DateFormat("H 'h' mm", 'fr').format(a.startsAt).replaceAll(' h 00', ' h')}. À bientôt !';
+      '$when à ${DateFormat("H 'h' mm", appLocale).format(a.startsAt).replaceAll(' h 00', ' h')}. À bientôt !';
 }
 
 Color statusColor(AppointmentStatus s) => switch (s) {
@@ -324,7 +325,7 @@ class _WeekStrip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final month = DateFormat('MMMM y', 'fr').format(selected);
+    final month = DateFormat('MMMM y', appLocale).format(selected);
     return Glass(
       radius: 22,
       padding: const EdgeInsets.fromLTRB(4, 6, 4, 10),
@@ -376,7 +377,7 @@ class _WeekStrip extends StatelessWidget {
                           child: Column(
                             children: [
                               Text(
-                                DateFormat('E', 'fr').format(d).substring(0, 3),
+                                DateFormat('E', appLocale).format(d).substring(0, 3),
                                 style: TextStyle(
                                   fontSize: 11.5,
                                   color: isSel ? Colors.white70 : AppColors.muted,

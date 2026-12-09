@@ -10,6 +10,7 @@ import '../../core/models.dart';
 import '../../core/providers.dart';
 import '../../core/theme.dart';
 import '../../core/widgets.dart';
+import '../../core/i18n.dart';
 
 /// Listes toutes prêtes, selon ce que vend le commerçant.
 const variantPresets = <(String, String, List<String>)>[
@@ -22,31 +23,31 @@ const variantPresets = <(String, String, List<String>)>[
 
 /// Listes proposées d'abord selon le métier : une parfumerie voit les contenances, pas les pointures.
 List<(String, String, List<String>)> variantPresetsFor(String? trade) => switch (trade) {
-  'cosmetique' => const [
-    ('Contenance', 'Parfums 30 à 100 ml', ['30 ml', '50 ml', '75 ml', '100 ml']),
-    ('Contenance', 'Crèmes 50 à 500 ml', ['50 ml', '100 ml', '250 ml', '500 ml']),
-    ('Teinte', 'Teintes (maquillage)', ['Clair', 'Moyen', 'Foncé']),
-    ('Parfum', 'Senteurs', ['Vanille', 'Coco', 'Rose', 'Musc']),
+  'cosmetique' => [
+    (tr('Contenance'), tr('Parfums 30 à 100 ml'), ['30 ml', tr('50 ml'), tr('75 ml'), tr('100 ml')]),
+    (tr('Contenance'), tr('Crèmes 50 à 500 ml'), ['50 ml', tr('100 ml'), tr('250 ml'), tr('500 ml')]),
+    (tr('Teinte'), tr('Teintes (maquillage)'), ['Clair', tr('Moyen'), tr('Foncé')]),
+    (tr('Parfum'), tr('Senteurs'), ['Vanille', tr('Coco'), tr('Rose'), tr('Musc')]),
   ],
   'mode' => [variantPresets[0], variantPresets[1], variantPresets[2], variantPresets[4]],
-  'alimentation' || 'restaurant' => const [
-    ('Taille', 'Petit, moyen, grand', ['Petit', 'Moyen', 'Grand']),
-    ('Contenance', 'Contenances', ['33 cl', '50 cl', '1 L', '1,5 L']),
-    ('Poids', 'Poids', ['250 g', '500 g', '1 kg', '5 kg']),
+  'alimentation' || 'restaurant' => [
+    (tr('Taille'), tr('Petit, moyen, grand'), ['Petit', tr('Moyen'), tr('Grand')]),
+    (tr('Contenance'), tr('Contenances'), ['33 cl', tr('50 cl'), tr('1 L'), tr('1,5 L')]),
+    (tr('Poids'), tr('Poids'), ['250 g', tr('500 g'), tr('1 kg'), tr('5 kg')]),
   ],
-  'telephonie' => const [
-    ('Mémoire', 'Mémoire', ['64 Go', '128 Go', '256 Go']),
-    ('Couleur', 'Couleurs', ['Noir', 'Blanc', 'Bleu', 'Or']),
+  'telephonie' => [
+    (tr('Mémoire'), tr('Mémoire'), ['64 Go', tr('128 Go'), tr('256 Go')]),
+    (tr('Couleur'), tr('Couleurs'), ['Noir', tr('Blanc'), tr('Bleu'), tr('Or')]),
   ],
   _ => variantPresets,
 };
 
 /// Titre des variantes selon le métier.
 String variantTitleFor(String? trade) => switch (trade) {
-  'cosmetique' => 'Contenances, teintes…',
-  'alimentation' || 'restaurant' => 'Tailles, contenances…',
-  'telephonie' => 'Mémoire, couleurs…',
-  _ => 'Tailles, couleurs…',
+  'cosmetique' => tr('Contenances, teintes…'),
+  'alimentation' || 'restaurant' => tr('Tailles, contenances…'),
+  'telephonie' => tr('Mémoire, couleurs…'),
+  _ => tr('Tailles, couleurs…'),
 };
 
 const _axisSuggestions = ['Taille', 'Couleur', 'Pointure', 'Contenance', 'Modèle', 'Longueur', 'Diamètre'];
@@ -121,7 +122,7 @@ class _VariantsScreenState extends ConsumerState<VariantsScreen> {
           if (p.hasVariants) {
             _axes.addAll([for (final a in p.variantAxes) _Axis(a.name, a.values)]);
           } else {
-            _axes.add(_Axis(p.isService ? 'Durée' : 'Taille'));
+            _axes.add(_Axis(p.isService ? tr('Durée') : tr('Taille')));
           }
           _sync();
         });
@@ -203,8 +204,8 @@ class _VariantsScreenState extends ConsumerState<VariantsScreen> {
     final axes = _ready;
     final rows = _rows.values.where((r) => r.included).toList();
     final names = axes.map((a) => a.name.text.trim().toLowerCase()).toList();
-    if (names.toSet().length != names.length) return showInfo(context, 'Deux options portent le même nom');
-    if (axes.isNotEmpty && rows.isEmpty) return showInfo(context, 'Gardez au moins une variante');
+    if (names.toSet().length != names.length) return showInfo(context, tr('Deux options portent le même nom'));
+    if (axes.isNotEmpty && rows.isEmpty) return showInfo(context, tr('Gardez au moins une variante'));
     for (final r in rows) {
       if (int.tryParse(r.price.text.replaceAll(' ', '')) == null) {
         return showInfo(context, 'Indiquez le prix de « ${r.options.values.join(' · ')} »');
@@ -214,11 +215,11 @@ class _VariantsScreenState extends ConsumerState<VariantsScreen> {
       final ok = await showDialog<bool>(
         context: context,
         builder: (ctx) => AlertDialog(
-          title: const Text('Retirer toutes les variantes ?'),
-          content: Text('« ${_product!.name} » redeviendra un produit simple.'),
+          title: Text(tr('Retirer toutes les variantes ?')),
+          content: Text(tr('« {0} » redeviendra un produit simple.', [_product!.name])),
           actions: dialogActions([
             CancelButton(onPressed: () => Navigator.pop(ctx, false)),
-            FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Retirer')),
+            FilledButton(onPressed: () => Navigator.pop(ctx, true), child: Text(tr('Retirer'))),
           ]),
         ),
       );
@@ -258,10 +259,12 @@ class _VariantsScreenState extends ConsumerState<VariantsScreen> {
       showInfo(
         context,
         stockFailed
-            ? 'Variantes enregistrées, mais une partie du stock n’a pas pu l’être'
+            ? tr('Variantes enregistrées, mais une partie du stock n’a pas pu l’être')
             : axes.isEmpty
-            ? 'Variantes retirées'
-            : '${saved.length} variante${saved.length > 1 ? 's' : ''} enregistrée${saved.length > 1 ? 's' : ''}',
+            ? tr('Variantes retirées')
+            : (saved.length > 1
+                  ? tr('{0} variantes enregistrées', [saved.length])
+                  : tr('{0} variante enregistrée', [saved.length])),
       );
       context.canPop() ? context.pop(true) : context.go('/products/${widget.productId}');
     } on ApiException catch (e) {
@@ -303,12 +306,14 @@ class _VariantsScreenState extends ConsumerState<VariantsScreen> {
                     padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
                     children: [
                       Text(
-                        'Un même article en plusieurs versions : chaque combinaison a son stock, son prix et son code-barres. '
-                        'À la caisse, on touche le produit puis on choisit.',
+                        tr(
+                          'Un même article en plusieurs versions : chaque combinaison a son stock, son prix et son code-barres. '
+                          'À la caisse, on touche le produit puis on choisit.',
+                        ),
                         style: TextStyle(color: AppColors.muted, fontSize: 13, height: 1.4),
                       ),
                       const SizedBox(height: 12),
-                      Text('Listes toutes prêtes', style: TextStyle(color: AppColors.muted, fontSize: 12.5)),
+                      Text(tr('Listes toutes prêtes'), style: TextStyle(color: AppColors.muted, fontSize: 12.5)),
                       const SizedBox(height: 6),
                       Wrap(
                         spacing: 8,
@@ -341,14 +346,14 @@ class _VariantsScreenState extends ConsumerState<VariantsScreen> {
                                       textCapitalization: TextCapitalization.sentences,
                                       onChanged: (_) => setState(_sync),
                                       decoration: InputDecoration(
-                                        labelText: 'Option ${i + 1}',
-                                        hintText: 'Ex. Taille, Couleur',
+                                        labelText: tr('Option {0}', [i + 1]),
+                                        hintText: tr('Ex. Taille, Couleur'),
                                         isDense: true,
                                       ),
                                     ),
                                   ),
                                   IconButton(
-                                    tooltip: 'Retirer cette option',
+                                    tooltip: tr('Retirer cette option'),
                                     onPressed: () => setState(() {
                                       _axes.removeAt(i).dispose();
                                       _sync();
@@ -400,11 +405,11 @@ class _VariantsScreenState extends ConsumerState<VariantsScreen> {
                                   textCapitalization: TextCapitalization.sentences,
                                   onSubmitted: (t) => _addValues(a, t),
                                   decoration: InputDecoration(
-                                    hintText: a.values.isEmpty ? 'Ex. S, M, L, XL' : 'Ajouter une valeur',
+                                    hintText: a.values.isEmpty ? tr('Ex. S, M, L, XL') : tr('Ajouter une valeur'),
                                     isDense: true,
                                     suffixIcon: IconButton(
                                       key: Key('axis_add_$i'),
-                                      tooltip: 'Ajouter',
+                                      tooltip: tr('Ajouter'),
                                       icon: Icon(Icons.add_circle_rounded, color: AppColors.green),
                                       onPressed: () => _addValues(a, a.input.text),
                                     ),
@@ -422,7 +427,7 @@ class _VariantsScreenState extends ConsumerState<VariantsScreen> {
                             key: const Key('axis_new'),
                             onPressed: () => setState(() => _axes.add(_Axis(''))),
                             icon: const Icon(Icons.add_rounded),
-                            label: Text(_axes.isEmpty ? 'Ajouter une option' : 'Ajouter une autre option'),
+                            label: Text(_axes.isEmpty ? tr('Ajouter une option') : tr('Ajouter une autre option')),
                           ),
                         ),
                       if (rows.isNotEmpty) ...[
@@ -430,11 +435,11 @@ class _VariantsScreenState extends ConsumerState<VariantsScreen> {
                         Row(
                           children: [
                             Text(
-                              '$count variante${count > 1 ? 's' : ''}',
+                              (count > 1 ? tr('{0} variantes', [count]) : tr('{0} variante', [count])),
                               style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16),
                             ),
                             const Spacer(),
-                            Text('prix · stock', style: TextStyle(color: AppColors.muted, fontSize: 12.5)),
+                            Text(tr('prix · stock'), style: TextStyle(color: AppColors.muted, fontSize: 12.5)),
                           ],
                         ),
                         const SizedBox(height: 8),
@@ -463,8 +468,10 @@ class _VariantsScreenState extends ConsumerState<VariantsScreen> {
                       key: const Key('variants_save'),
                       accent: true,
                       label: _ready.isEmpty
-                          ? (_existing.isEmpty ? 'Enregistrer' : 'Retirer les variantes')
-                          : 'Enregistrer $count variante${count > 1 ? 's' : ''}',
+                          ? (_existing.isEmpty ? tr('Enregistrer') : tr('Retirer les variantes'))
+                          : (count > 1
+                                ? tr('Enregistrer {0} variantes', [count])
+                                : tr('Enregistrer {0} variante', [count])),
                       busy: _busy,
                       onPressed: _save,
                     ),
@@ -511,7 +518,7 @@ class _VariantRow extends StatelessWidget {
                 ),
                 if (row.existing != null && onHand != null)
                   Text(
-                    'En stock : ${qty(onHand!)}',
+                    tr('En stock : {0}', [qty(onHand!)]),
                     style: TextStyle(
                       fontSize: 12,
                       fontWeight: FontWeight.w700,
@@ -532,7 +539,7 @@ class _VariantRow extends StatelessWidget {
                         controller: row.price,
                         keyboardType: TextInputType.number,
                         inputFormatters: digits,
-                        decoration: const InputDecoration(labelText: 'Prix', suffixText: 'F', isDense: true),
+                        decoration: InputDecoration(labelText: tr('Prix'), suffixText: 'F', isDense: true),
                       ),
                     ),
                     if (tracked && row.existing == null) ...[
@@ -544,7 +551,7 @@ class _VariantRow extends StatelessWidget {
                           controller: row.qty,
                           keyboardType: const TextInputType.numberWithOptions(decimal: true),
                           decoration: InputDecoration(
-                            labelText: 'Stock',
+                            labelText: tr('Stock'),
                             hintText: '0',
                             suffixText: unit == 'pièce' ? null : unit,
                             isDense: true,

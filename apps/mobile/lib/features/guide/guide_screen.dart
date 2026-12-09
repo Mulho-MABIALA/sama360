@@ -8,6 +8,7 @@ import '../../core/widgets.dart';
 import '../notifications/notifications_screen.dart' show tabRoutes;
 import 'guide_content.dart';
 import 'welcome_sheet.dart';
+import '../../core/i18n.dart';
 
 /// Tutoriels visibles par cet utilisateur (un vendeur ne voit pas celui de l'équipe).
 List<Guide> visibleGuides(WidgetRef ref) => [
@@ -57,7 +58,7 @@ class _GuideScreenState extends ConsumerState<GuideScreen> {
     final all = visibleGuides(ref).where((g) => _match(g, q)).toList();
     return AuroraScaffold(
       appBar: AppBar(
-        title: const Text('Guide d’utilisation', style: TextStyle(fontWeight: FontWeight.w800)),
+        title: Text(tr('Guide d’utilisation'), style: TextStyle(fontWeight: FontWeight.w800)),
       ),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 4, 16, 32),
@@ -80,9 +81,9 @@ class _GuideScreenState extends ConsumerState<GuideScreen> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const Text('Revoir la présentation de XIM', style: TextStyle(fontWeight: FontWeight.w800)),
+                      Text(tr('Revoir la présentation de XIM'), style: TextStyle(fontWeight: FontWeight.w800)),
                       Text(
-                        'Ce que fait l’application, en 1 minute',
+                        tr('Ce que fait l’application, en 1 minute'),
                         style: TextStyle(color: AppColors.muted, fontSize: 12.5),
                       ),
                     ],
@@ -97,25 +98,25 @@ class _GuideScreenState extends ConsumerState<GuideScreen> {
             key: const Key('guide_search'),
             controller: _q,
             onChanged: (_) => setState(() {}),
-            decoration: const InputDecoration(
+            decoration: InputDecoration(
               prefixIcon: Icon(Icons.search_rounded),
-              hintText: 'Chercher : crédit, facture, imprimer…',
+              hintText: tr('Chercher : crédit, facture, imprimer…'),
             ),
           ),
           if (all.isEmpty)
-            const Padding(
+            Padding(
               padding: EdgeInsets.only(top: 24),
               child: EmptyHint(
                 icon: Icons.menu_book_rounded,
-                title: 'Aucun tutoriel ne correspond',
-                text: 'Essayez un autre mot, ou écrivez-nous depuis Profil → Suggestions.',
+                title: tr('Aucun tutoriel ne correspond'),
+                text: tr('Essayez un autre mot, ou écrivez-nous depuis Profil → Suggestions.'),
               ),
             ),
           for (final (family, hint) in guideFamilies)
             if (all.any((g) => g.family == family)) ...[
               const SizedBox(height: 20),
-              Text(family, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w900)),
-              Text(hint, style: TextStyle(color: AppColors.muted, fontSize: 12.5)),
+              Text(tr(family), style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w900)),
+              Text(tr(hint), style: TextStyle(color: AppColors.muted, fontSize: 12.5)),
               const SizedBox(height: 8),
               for (final g in all.where((g) => g.family == family)) _GuideTile(g),
             ],
@@ -153,7 +154,7 @@ class _GuideTile extends StatelessWidget {
                 Text(g.title, style: const TextStyle(fontWeight: FontWeight.w800)),
                 Text(g.summary, style: TextStyle(color: AppColors.muted, fontSize: 12.5)),
                 Text(
-                  '${g.steps.length} étapes',
+                  tr('{0} étapes', [g.steps.length]),
                   style: TextStyle(color: g.color, fontSize: 11.5, fontWeight: FontWeight.w700),
                 ),
               ],
@@ -177,14 +178,14 @@ class GuideDetailScreen extends ConsumerWidget {
     if (g == null) {
       return AuroraScaffold(
         appBar: AppBar(),
-        body: const EmptyHint(icon: Icons.menu_book_rounded, title: 'Tutoriel introuvable', text: ''),
+        body: EmptyHint(icon: Icons.menu_book_rounded, title: tr('Tutoriel introuvable'), text: ''),
       );
     }
     final allowed = g.perm == null || ref.can(g.perm!);
     final others = visibleGuides(ref).where((o) => o.family == g.family && o.id != g.id).take(3).toList();
     return AuroraScaffold(
       appBar: AppBar(
-        title: Text(g.family, style: const TextStyle(fontWeight: FontWeight.w800)),
+        title: Text(tr(g.family), style: const TextStyle(fontWeight: FontWeight.w800)),
       ),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 4, 16, 32),
@@ -242,12 +243,12 @@ class GuideDetailScreen extends ConsumerWidget {
               key: const Key('guide_try'),
               onPressed: () => openGuideRoute(context, g.route!),
               icon: const Icon(Icons.arrow_forward_rounded),
-              label: const Text('Essayer maintenant'),
+              label: Text(tr('Essayer maintenant')),
             ),
           ],
           if (others.isNotEmpty) ...[
             const SizedBox(height: 26),
-            Text('Dans « ${g.family} »', style: const TextStyle(fontWeight: FontWeight.w900)),
+            Text(tr('Dans « {0} »', [tr(g.family)]), style: const TextStyle(fontWeight: FontWeight.w900)),
             const SizedBox(height: 8),
             for (final o in others) _GuideTile(o),
           ],

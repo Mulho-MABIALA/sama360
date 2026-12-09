@@ -6,6 +6,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../../core/theme.dart';
 import '../../core/widgets.dart';
 import '../auth/auth_controller.dart';
+import '../../core/i18n.dart';
 
 /// Une page de la présentation : ce que XIM fait, en trois points.
 class WelcomePage {
@@ -33,82 +34,82 @@ List<WelcomePage> welcomePages(WidgetRef ref) {
   final auth = ref.read(authProvider).value;
   final owner = auth?.business?.role == 'owner';
   final first = (auth?.me?.fullName ?? '').split(' ').first;
-  final shop = auth?.business?.name ?? 'votre boutique';
+  final shop = auth?.business?.name ?? tr('votre boutique');
   return [
     WelcomePage(
-      first.isEmpty ? 'Bienvenue sur XIM' : 'Bienvenue sur XIM, $first',
+      first.isEmpty ? tr('Bienvenue sur XIM') : tr('Bienvenue sur XIM, {0}', [first]),
       owner
-          ? 'L’application pour gérer tout votre commerce depuis votre téléphone. Voici ce qu’elle fait pour vous.'
-          : 'Vous avez rejoint $shop. Voici ce que XIM vous permet de faire.',
+          ? tr('L’application pour gérer tout votre commerce depuis votre téléphone. Voici ce qu’elle fait pour vous.')
+          : tr('Vous avez rejoint {0}. Voici ce que XIM vous permet de faire.', [shop]),
       Icons.waving_hand_rounded,
       const Color(0xFF0A8453),
-      const [
-        (Icons.phone_android_rounded, 'Tout dans votre téléphone, même sans internet'),
-        (Icons.lock_rounded, 'Vos données sont protégées et sauvegardées'),
-        (Icons.storefront_rounded, 'Pensé pour les commerçants d’Afrique de l’Ouest'),
+      [
+        (Icons.phone_android_rounded, tr('Tout dans votre téléphone, même sans internet')),
+        (Icons.lock_rounded, tr('Vos données sont protégées et sauvegardées')),
+        (Icons.storefront_rounded, tr('Pensé pour les commerçants d’Afrique de l’Ouest')),
       ],
     ),
     if (ref.can('sales:create'))
-      const WelcomePage(
-        'Vendre et encaisser',
-        'Une vente en quelques secondes, et l’argent du jour toujours juste.',
+      WelcomePage(
+        tr('Vendre et encaisser'),
+        tr('Une vente en quelques secondes, et l’argent du jour toujours juste.'),
         Icons.point_of_sale_rounded,
         Color(0xFF0A8453),
         [
-          (Icons.qr_code_scanner_rounded, 'Touchez ou scannez les articles, encaissez'),
-          (Icons.receipt_long_rounded, 'Reçu sur WhatsApp ou imprimé'),
-          (Icons.handshake_rounded, 'Ventes à crédit et caisse du jour sans écart'),
+          (Icons.qr_code_scanner_rounded, tr('Touchez ou scannez les articles, encaissez')),
+          (Icons.receipt_long_rounded, tr('Reçu sur WhatsApp ou imprimé')),
+          (Icons.handshake_rounded, tr('Ventes à crédit et caisse du jour sans écart')),
         ],
       ),
     if (ref.can('inventory:read'))
-      const WelcomePage(
-        'Votre stock, toujours à jour',
-        'Chaque vente retire du stock. XIM vous prévient avant la rupture.',
+      WelcomePage(
+        tr('Votre stock, toujours à jour'),
+        tr('Chaque vente retire du stock. XIM vous prévient avant la rupture.'),
         Icons.inventory_2_rounded,
         Color(0xFFD9822B),
         [
-          (Icons.upload_file_rounded, 'Ajoutez vos produits un par un ou avec Excel'),
-          (Icons.warning_amber_rounded, 'Alerte stock bas et liste « À commander »'),
-          (Icons.local_shipping_rounded, 'Commandes fournisseurs et inventaire'),
+          (Icons.upload_file_rounded, tr('Ajoutez vos produits un par un ou avec Excel')),
+          (Icons.warning_amber_rounded, tr('Alerte stock bas et liste « À commander »')),
+          (Icons.local_shipping_rounded, tr('Commandes fournisseurs et inventaire')),
         ],
       ),
     if (ref.can('invoicing:read') || ref.can('contacts:read'))
-      const WelcomePage(
-        'Factures, clients et crédits',
-        'Des documents propres et un carnet qui n’oublie personne.',
+      WelcomePage(
+        tr('Factures, clients et crédits'),
+        tr('Des documents propres et un carnet qui n’oublie personne.'),
         Icons.receipt_long_rounded,
         Color(0xFF7A5AF8),
         [
-          (Icons.description_rounded, 'Devis et factures en PDF, envoyés sur WhatsApp'),
-          (Icons.people_alt_rounded, 'Qui achète quoi, et qui vous doit combien'),
-          (Icons.campaign_rounded, 'Relances polies pour récupérer votre argent'),
+          (Icons.description_rounded, tr('Devis et factures en PDF, envoyés sur WhatsApp')),
+          (Icons.people_alt_rounded, tr('Qui achète quoi, et qui vous doit combien')),
+          (Icons.campaign_rounded, tr('Relances polies pour récupérer votre argent')),
         ],
       ),
     if (ref.can('business:update'))
-      const WelcomePage(
-        'Votre boutique en ligne',
-        'Vos clients commandent depuis leur téléphone, vous recevez la commande.',
+      WelcomePage(
+        tr('Votre boutique en ligne'),
+        tr('Vos clients commandent depuis leur téléphone, vous recevez la commande.'),
         Icons.shopping_bag_rounded,
         Color(0xFFDB2777),
         [
-          (Icons.link_rounded, 'Une page avec votre lien, à partager en statut'),
-          (Icons.delivery_dining_rounded, 'Livraison par zone, paiement Wave ou Orange Money'),
-          (Icons.event_available_rounded, 'Rendez-vous en ligne pour les prestations'),
+          (Icons.link_rounded, tr('Une page avec votre lien, à partager en statut')),
+          (Icons.delivery_dining_rounded, tr('Livraison par zone, paiement Wave ou Orange Money')),
+          (Icons.event_available_rounded, tr('Rendez-vous en ligne pour les prestations')),
         ],
       ),
     if (ref.can('reports:read'))
       WelcomePage(
-        'Suivre votre activité',
-        'Savoir chaque soir ce que vous avez vraiment gagné.',
+        tr('Suivre votre activité'),
+        tr('Savoir chaque soir ce que vous avez vraiment gagné.'),
         Icons.insights_rounded,
         const Color(0xFF2F6FDB),
         [
-          (Icons.today_rounded, '« Ma journée » : le résumé à 20 h'),
-          (Icons.bar_chart_rounded, 'Bénéfice, dépenses, meilleurs articles'),
+          (Icons.today_rounded, tr('« Ma journée » : le résumé à 20 h')),
+          (Icons.bar_chart_rounded, tr('Bénéfice, dépenses, meilleurs articles')),
           if (owner)
-            (Icons.groups_rounded, 'Votre équipe, chacun avec son accès')
+            (Icons.groups_rounded, tr('Votre équipe, chacun avec son accès'))
           else
-            (Icons.auto_awesome_rounded, 'L’assistant répond à vos questions'),
+            (Icons.auto_awesome_rounded, tr('L’assistant répond à vos questions')),
         ],
       ),
   ];
@@ -181,7 +182,7 @@ class _WelcomeDialogState extends State<WelcomeDialog> {
                   : TextButton(
                       key: const Key('welcome_skip'),
                       onPressed: () => Navigator.pop(context),
-                      child: const Text('Passer'),
+                      child: Text(tr('Passer')),
                     ),
             ),
             Expanded(
@@ -216,7 +217,7 @@ class _WelcomeDialogState extends State<WelcomeDialog> {
                         FilledButton(
                           key: const Key('welcome_start'),
                           onPressed: () => Navigator.pop(context),
-                          child: const Text('Commencer'),
+                          child: Text(tr('Commencer')),
                         ),
                         const SizedBox(height: 6),
                         TextButton.icon(
@@ -226,17 +227,13 @@ class _WelcomeDialogState extends State<WelcomeDialog> {
                             context.push('/guide');
                           },
                           icon: const Icon(Icons.menu_book_rounded, size: 18),
-                          label: const Text('Voir les tutoriels'),
+                          label: Text(tr('Voir les tutoriels')),
                         ),
                       ],
                     )
                   : SizedBox(
                       width: double.infinity,
-                      child: FilledButton(
-                        key: const Key('welcome_next'),
-                        onPressed: _next,
-                        child: const Text('Suivant'),
-                      ),
+                      child: FilledButton(key: const Key('welcome_next'), onPressed: _next, child: Text(tr('Suivant'))),
                     ),
             ),
           ],
@@ -315,16 +312,16 @@ class _ReadyPage extends StatelessWidget {
           child: Icon(Icons.check_rounded, size: 46, color: AppColors.green),
         ),
         const SizedBox(height: 18),
-        const Text('Tout est prêt', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w900)),
+        Text(tr('Tout est prêt'), style: TextStyle(fontSize: 22, fontWeight: FontWeight.w900)),
         const SizedBox(height: 8),
         Text(
-          'Commencez par les étapes de l’accueil, ou suivez un tutoriel pas à pas pour chaque fonctionnalité.',
+          tr('Commencez par les étapes de l’accueil, ou suivez un tutoriel pas à pas pour chaque fonctionnalité.'),
           textAlign: TextAlign.center,
           style: TextStyle(color: AppColors.muted, height: 1.4),
         ),
         const SizedBox(height: 16),
         Text(
-          'Le guide reste dans Profil → Guide d’utilisation.',
+          tr('Le guide reste dans Profil → Guide d’utilisation.'),
           textAlign: TextAlign.center,
           style: TextStyle(color: AppColors.muted, fontSize: 12.5),
         ),

@@ -8,12 +8,13 @@ import '../../core/pdf_brand.dart';
 import '../../core/format.dart';
 import '../../core/models.dart';
 import '../sales/receipt.dart' show ReceiptFonts, receiptMoney;
+import '../../core/i18n.dart';
 
 String purchaseFileName(PurchaseDetail d) => 'Bon-de-commande-${d.number}.pdf';
 
 /// Bon de commande en texte, à envoyer au fournisseur par WhatsApp.
 String purchaseText(PurchaseDetail d, CurrentBusiness b) {
-  final day = DateFormat('d MMMM yyyy', 'fr');
+  final day = DateFormat('d MMMM yyyy', appLocale);
   return [
     'Bonjour ${d.supplier.name},',
     'Voici notre commande ${d.number} (${b.name}) :',
@@ -35,7 +36,7 @@ Future<List<int>> buildPurchasePdf(PurchaseDetail d, CurrentBusiness b, {Receipt
   final base = pw.TextStyle(font: f.regular, fontSize: 9.5, color: ink);
   final bold = pw.TextStyle(font: f.bold, fontSize: 9.5, color: ink);
   final small = base.copyWith(fontSize: 8.5, color: muted);
-  final day = DateFormat('d MMMM yyyy', 'fr');
+  final day = DateFormat('d MMMM yyyy', appLocale);
 
   pw.ImageProvider? logoImage;
   if (logo != null && logo.isNotEmpty) {

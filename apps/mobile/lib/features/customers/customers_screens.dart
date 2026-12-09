@@ -18,6 +18,7 @@ import '../../core/op_key.dart';
 import '../sales/receipt_screen.dart' show receiptActionsProvider, whatsAppUri;
 import '../locations/locations_screen.dart' show SellingAtBanner;
 import 'statement_pdf.dart';
+import '../../core/i18n.dart';
 
 /// « aujourd'hui », « hier », « il y a 5 j »
 String sinceText(DateTime d, [DateTime? now]) {
@@ -29,7 +30,7 @@ String sinceText(DateTime d, [DateTime? now]) {
   ).difference(DateTime(d.toLocal().year, d.toLocal().month, d.toLocal().day)).inDays;
   if (days <= 0) return 'aujourd’hui';
   if (days == 1) return 'hier';
-  return 'il y a $days j';
+  return tr('il y a {0} j', [days]);
 }
 
 enum ReminderTone {
@@ -37,34 +38,44 @@ enum ReminderTone {
   firm('Ferme'),
   detailed('Avec le détail');
 
-  const ReminderTone(this.label);
-  final String label;
+  const ReminderTone(this._label);
+  final String _label;
+  String get label => tr(_label);
 }
 
 /// Message de rappel de paiement, prêt à envoyer par WhatsApp ou SMS.
 String reminderText(CustomerOverview o, String business, {ReminderTone tone = ReminderTone.gentle, DateTime? now}) {
   final name = firstName(o.customer.name);
   final due = moneyShort(o.balance);
-  final since = o.oldestUnpaidAt == null ? null : DateFormat('d MMMM', 'fr').format(o.oldestUnpaidAt!.toLocal());
+  final since = o.oldestUnpaidAt == null ? null : DateFormat('d MMMM', appLocale).format(o.oldestUnpaidAt!.toLocal());
   switch (tone) {
     case ReminderTone.gentle:
-      return 'Bonjour $name, c’est $business. Petit rappel : il vous reste $due à régler. '
-          'Vous pouvez payer en boutique, par Wave ou Orange Money. Merci et bonne journée !';
+      return tr(
+        'Bonjour {0}, c’est {1}. Petit rappel : il vous reste {2} à régler. '
+        'Vous pouvez payer en boutique, par Wave ou Orange Money. Merci et bonne journée !',
+        [name, business, due],
+      );
     case ReminderTone.firm:
       final age = o.debtAgeDays(now);
-      return 'Bonjour $name, $business vous rappelle que votre solde de $due est en attente'
-          '${since == null ? '' : ' depuis le $since${age != null && age > 1 ? ' ($age jours)' : ''}'}. '
-          'Merci de le régler au plus vite.';
+      final when = since == null
+          ? ''
+          : age != null && age > 1
+          ? tr(' depuis le {0} ({1} jours)', [since, age])
+          : tr(' depuis le {0}', [since]);
+      return tr(
+        'Bonjour {0}, {1} vous rappelle que votre solde de {2} est en attente{3}. Merci de le régler au plus vite.',
+        [name, business, due, when],
+      );
     case ReminderTone.detailed:
       final debts = o.entries.where((e) => e.type == 'debt').take(5).toList();
       final lines = [
-        for (final e in debts) '• ${DateFormat('d MMM', 'fr').format(e.at.toLocal())} : ${moneyShort(e.amount)}',
+        for (final e in debts) '• ${DateFormat('d MMM', appLocale).format(e.at.toLocal())} : ${moneyShort(e.amount)}',
       ];
       return [
-        'Bonjour $name, voici votre compte chez $business :',
+        tr('Bonjour {0}, voici votre compte chez {1} :', [name, business]),
         ...lines,
-        'Reste à payer : $due.',
-        'Merci de régler dès que possible.',
+        tr('Reste à payer : {0}.', [due]),
+        tr('Merci de régler dès que possible.'),
       ].join('\n');
   }
 }
@@ -108,10 +119,10 @@ class _CustomersScreenState extends ConsumerState<CustomersScreen> {
     final canWrite = ref.watch(canProvider('contacts:write'));
     return AuroraScaffold(
       appBar: AppBar(
-        title: const Text('Clients', style: TextStyle(fontWeight: FontWeight.w800)),
+        title: Text(tr('Clients'), style: TextStyle(fontWeight: FontWeight.w800)),
         actions: [
           PopupMenuButton<CustomerSort>(
-            tooltip: 'Trier',
+            tooltip: tr('Trier'),
             icon: const Icon(Icons.sort_rounded),
             initialValue: _sort,
             onSelected: (s) => setState(() => _sort = s),
@@ -127,7 +138,7 @@ class _CustomersScreenState extends ConsumerState<CustomersScreen> {
               heroTag: 'newCustomer',
               onPressed: () => context.push('/customers/new'),
               icon: const Icon(Icons.person_add_alt_1_rounded),
-              label: const Text('Nouveau client'),
+              label: Text(tr('Nouveau client')),
             )
           : null,
       body: RefreshIndicator(
@@ -139,8 +150,8 @@ class _CustomersScreenState extends ConsumerState<CustomersScreen> {
             const SizedBox(height: 12),
             TextField(
               key: const Key('customerSearch'),
-              decoration: const InputDecoration(
-                hintText: 'Rechercher un nom ou un numéro',
+              decoration: InputDecoration(
+                hintText: tr('Rechercher un nom ou un numéro'),
                 prefixIcon: Icon(Icons.search),
                 isDense: true,
               ),
@@ -172,15 +183,16 @@ class _CustomersScreenState extends ConsumerState<CustomersScreen> {
                   return EmptyHint(
                     key: const Key('customers_empty'),
                     icon: Icons.people_alt_rounded,
-                    title: 'Pas encore de clients',
-                    text:
-                        'Enregistrez vos clients pour leur faire crédit, suivre ce qu’ils vous doivent '
-                        'et leur envoyer un rappel par WhatsApp.',
+                    title: tr('Pas encore de clients'),
+                    text: tr(
+                      'Enregistrez vos clients pour leur faire crédit, suivre ce qu’ils vous doivent '
+                      'et leur envoyer un rappel par WhatsApp.',
+                    ),
                     actions: [
                       FilledButton.icon(
                         onPressed: () => context.push('/customers/new'),
                         icon: const Icon(Icons.person_add_alt_1_rounded),
-                        label: const Text('Ajouter un client'),
+                        label: Text(tr('Ajouter un client')),
                       ),
                     ],
                   );
@@ -194,11 +206,11 @@ class _CustomersScreenState extends ConsumerState<CustomersScreen> {
                         const SizedBox(height: 8),
                         Text(
                           _search.isNotEmpty
-                              ? 'Aucun client ne correspond à « $_search »'
+                              ? tr('Aucun client ne correspond à « {0} »', [_search])
                               : switch (_filter) {
-                                  CustomerFilter.debt => 'Personne ne vous doit d’argent',
-                                  CustomerFilter.overLimit => 'Aucun client au-dessus de son crédit maximum',
-                                  CustomerFilter.all => 'Ajoutez votre premier client',
+                                  CustomerFilter.debt => tr('Personne ne vous doit d’argent'),
+                                  CustomerFilter.overLimit => tr('Aucun client au-dessus de son crédit maximum'),
+                                  CustomerFilter.all => tr('Ajoutez votre premier client'),
                                 },
                           textAlign: TextAlign.center,
                           style: TextStyle(color: AppColors.muted),
@@ -246,7 +258,7 @@ class _TotalsCard extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const LabelWithEye('On vous doit', style: TextStyle(color: _muted, fontSize: 12.5)),
+                LabelWithEye(tr('On vous doit'), style: TextStyle(color: _muted, fontSize: 12.5)),
                 MaskedText(
                   money(t.totalDue),
                   style: const TextStyle(
@@ -259,10 +271,10 @@ class _TotalsCard extends StatelessWidget {
                 const SizedBox(height: 10),
                 Row(
                   children: [
-                    _Mini(label: 'Clients', value: '${t.customers}', onTap: () => onFilter(CustomerFilter.all)),
-                    _Mini(label: 'Doivent', value: '${t.debtors}', onTap: () => onFilter(CustomerFilter.debt)),
+                    _Mini(label: tr('Clients'), value: '${t.customers}', onTap: () => onFilter(CustomerFilter.all)),
+                    _Mini(label: tr('Doivent'), value: '${t.debtors}', onTap: () => onFilter(CustomerFilter.debt)),
                     _Mini(
-                      label: 'Trop de crédit',
+                      label: tr('Trop de crédit'),
                       value: '${t.overLimit}',
                       alert: t.overLimit > 0,
                       onTap: () => onFilter(CustomerFilter.overLimit),
@@ -319,10 +331,12 @@ class _CustomerTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final owes = c.balance > 0;
     final subtitle = owes && c.firstDebtAt != null
-        ? 'Doit depuis le ${shortDate(c.firstDebtAt!)}'
+        ? tr('Doit depuis le {0}', [shortDate(c.firstDebtAt!)])
         : c.salesCount == 0
-        ? (c.phone == null ? 'Aucun achat' : displayPhone(c.phone!))
-        : '${c.salesCount} achat${c.salesCount > 1 ? 's' : ''} · dernier ${sinceText(c.lastPurchaseAt!)}';
+        ? (c.phone == null ? tr('Aucun achat') : displayPhone(c.phone!))
+        : (c.salesCount > 1
+              ? tr('{0} achats · dernier {1}', [c.salesCount, sinceText(c.lastPurchaseAt!)])
+              : tr('{0} achat · dernier {1}', [c.salesCount, sinceText(c.lastPurchaseAt!)]));
     return Card(
       child: ListTile(
         contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
@@ -347,7 +361,7 @@ class _CustomerTile extends StatelessWidget {
             ),
             if (c.overLimit)
               Text(
-                'Trop de crédit',
+                tr('Trop de crédit'),
                 style: TextStyle(fontSize: 11, color: AppColors.danger, fontWeight: FontWeight.w700),
               ),
           ],
@@ -376,7 +390,7 @@ class _CustomerScreenState extends ConsumerState<CustomerScreen> {
 
   Future<bool> _open(Uri uri) async {
     final ok = await ref.read(receiptActionsProvider).openWhatsApp(uri);
-    if (!ok && mounted) showInfo(context, 'Impossible d’ouvrir l’application');
+    if (!ok && mounted) showInfo(context, tr('Impossible d’ouvrir l’application'));
     return ok;
   }
 
@@ -404,7 +418,7 @@ class _CustomerScreenState extends ConsumerState<CustomerScreen> {
     );
     if (done == true && mounted) {
       refreshBusinessData(ref);
-      showInfo(context, 'Remboursement enregistré');
+      showInfo(context, tr('Remboursement enregistré'));
     }
   }
 
@@ -431,7 +445,7 @@ class _CustomerScreenState extends ConsumerState<CustomerScreen> {
     );
     if (done == true && mounted) {
       refreshBusinessData(ref);
-      showInfo(context, 'Solde mis à jour');
+      showInfo(context, tr('Solde mis à jour'));
     }
   }
 
@@ -444,17 +458,17 @@ class _CustomerScreenState extends ConsumerState<CustomerScreen> {
     final o = overview.value;
     return AuroraScaffold(
       appBar: AppBar(
-        title: const Text('Fiche client', style: TextStyle(fontWeight: FontWeight.w800)),
+        title: Text(tr('Fiche client'), style: TextStyle(fontWeight: FontWeight.w800)),
         actions: [
           if (canWrite && o != null)
             IconButton(
-              tooltip: 'Modifier',
+              tooltip: tr('Modifier'),
               icon: const Icon(Icons.edit_outlined),
               onPressed: () => context.push('/customers/${widget.customerId}/edit'),
             ),
           if (o != null)
             PopupMenuButton<String>(
-              tooltip: 'Plus d’actions',
+              tooltip: tr('Plus d’actions'),
               onSelected: (v) => switch (v) {
                 'statement' => _statement(o),
                 'adjust' => _adjust(o),
@@ -464,19 +478,19 @@ class _CustomerScreenState extends ConsumerState<CustomerScreen> {
                 PopupMenuItem(
                   value: 'statement',
                   enabled: !_exporting,
-                  child: const ListTile(
+                  child: ListTile(
                     contentPadding: EdgeInsets.zero,
                     leading: Icon(Icons.picture_as_pdf_outlined),
-                    title: Text('Relevé de compte (PDF)'),
+                    title: Text(tr('Relevé de compte (PDF)')),
                   ),
                 ),
                 if (canAdjust)
-                  const PopupMenuItem(
+                  PopupMenuItem(
                     value: 'adjust',
                     child: ListTile(
                       contentPadding: EdgeInsets.zero,
                       leading: Icon(Icons.tune_rounded),
-                      title: Text('Ajuster le solde'),
+                      title: Text(tr('Ajuster le solde')),
                     ),
                   ),
               ],
@@ -503,11 +517,11 @@ class _CustomerScreenState extends ConsumerState<CustomerScreen> {
               Row(
                 children: [
                   Expanded(
-                    child: StatTile(label: 'Total acheté', value: money(o.stats.totalSpent)),
+                    child: StatTile(label: tr('Total acheté'), value: money(o.stats.totalSpent)),
                   ),
                   const SizedBox(width: 10),
                   Expanded(
-                    child: StatTile(label: 'Nombre d’achats', value: '${o.stats.salesCount}'),
+                    child: StatTile(label: tr('Nombre d’achats'), value: '${o.stats.salesCount}'),
                   ),
                 ],
               ),
@@ -515,12 +529,12 @@ class _CustomerScreenState extends ConsumerState<CustomerScreen> {
               Row(
                 children: [
                   Expanded(
-                    child: StatTile(label: 'Achat moyen', value: money(o.stats.averageBasket)),
+                    child: StatTile(label: tr('Achat moyen'), value: money(o.stats.averageBasket)),
                   ),
                   const SizedBox(width: 10),
                   Expanded(
                     child: StatTile(
-                      label: 'Dernier achat',
+                      label: tr('Dernier achat'),
                       value: o.stats.lastPurchaseAt == null ? '—' : sinceText(o.stats.lastPurchaseAt!),
                     ),
                   ),
@@ -538,8 +552,15 @@ class _CustomerScreenState extends ConsumerState<CustomerScreen> {
                       const SizedBox(width: 10),
                       Expanded(
                         child: Text(
-                          '${o.stats.openInvoices} facture${o.stats.openInvoices > 1 ? 's' : ''} pas encore payée${o.stats.openInvoices > 1 ? 's' : ''} : '
-                          '${money(o.stats.openInvoicesDue)}',
+                          o.stats.openInvoices > 1
+                              ? tr('{0} factures pas encore payées : {1}', [
+                                  o.stats.openInvoices,
+                                  money(o.stats.openInvoicesDue),
+                                ])
+                              : tr('{0} facture pas encore payée : {1}', [
+                                  o.stats.openInvoices,
+                                  money(o.stats.openInvoicesDue),
+                                ]),
                           style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13),
                         ),
                       ),
@@ -567,12 +588,12 @@ class _CustomerScreenState extends ConsumerState<CustomerScreen> {
               Row(
                 children: [
                   Pill(
-                    label: 'Carnet de crédit',
+                    label: tr('Carnet de crédit'),
                     selected: !_purchases,
                     onTap: () => setState(() => _purchases = false),
                   ),
                   const SizedBox(width: 8),
-                  Pill(label: 'Achats', selected: _purchases, onTap: () => setState(() => _purchases = true)),
+                  Pill(label: tr('Achats'), selected: _purchases, onTap: () => setState(() => _purchases = true)),
                 ],
               ),
               const SizedBox(height: 10),
@@ -588,7 +609,7 @@ class _CustomerScreenState extends ConsumerState<CustomerScreen> {
     if (o.entries.isEmpty)
       Padding(
         padding: EdgeInsets.all(16),
-        child: Text('Aucun mouvement au carnet de crédit', style: TextStyle(color: AppColors.muted)),
+        child: Text(tr('Aucun mouvement au carnet de crédit'), style: TextStyle(color: AppColors.muted)),
       )
     else
       Card(
@@ -607,7 +628,7 @@ class _CustomerScreenState extends ConsumerState<CustomerScreen> {
     if (o.recentSales.isEmpty)
       Padding(
         padding: EdgeInsets.all(16),
-        child: Text('Aucun achat pour l’instant', style: TextStyle(color: AppColors.muted)),
+        child: Text(tr('Aucun achat pour l’instant'), style: TextStyle(color: AppColors.muted)),
       )
     else
       Card(
@@ -631,13 +652,13 @@ class _CustomerScreenState extends ConsumerState<CustomerScreen> {
                   ),
                 ),
                 subtitle: Text(
-                  '${dateTime(s.soldAt)} · ${s.itemCount} article${s.itemCount > 1 ? 's' : ''}'
+                  '${dateTime(s.soldAt)} · ${plural(s.itemCount, '{0} article', '{0} articles')}'
                   '${s.status == 'voided'
-                      ? ' · annulée'
+                      ? tr(' · annulée')
                       : s.outstanding > 0
-                      ? ' · reste ${moneyShort(s.outstanding)}'
+                      ? tr(' · reste {0}', [moneyShort(s.outstanding)])
                       : s.due > 0
-                      ? ' · crédit soldé'
+                      ? tr(' · crédit soldé')
                       : ''}',
                   style: const TextStyle(fontSize: 12),
                 ),
@@ -650,7 +671,7 @@ class _CustomerScreenState extends ConsumerState<CustomerScreen> {
       ),
     if (o.topProducts.isNotEmpty) ...[
       const SizedBox(height: 16),
-      const Text('Ce qu’il achète le plus', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800)),
+      Text(tr('Ce qu’il achète le plus'), style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800)),
       const SizedBox(height: 8),
       Glass(
         radius: 18,
@@ -665,7 +686,7 @@ class _CustomerScreenState extends ConsumerState<CustomerScreen> {
                     Expanded(
                       child: Text(p.name, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13.5)),
                     ),
-                    Text('× ${qty(p.quantity)}', style: TextStyle(color: AppColors.muted, fontSize: 13)),
+                    Text(tr('× {0}', [qty(p.quantity)]), style: TextStyle(color: AppColors.muted, fontSize: 13)),
                     const SizedBox(width: 12),
                     Text(moneyShort(p.total), style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13)),
                   ],
@@ -715,7 +736,7 @@ class _Header extends StatelessWidget {
             Padding(
               padding: const EdgeInsets.only(top: 2),
               child: Text(
-                'Client depuis ${DateFormat('MMMM yyyy', 'fr').format(o.stats.firstPurchaseAt!.toLocal())}',
+                'Client depuis ${DateFormat('MMMM yyyy', appLocale).format(o.stats.firstPurchaseAt!.toLocal())}',
                 style: TextStyle(color: AppColors.muted, fontSize: 12),
               ),
             ),
@@ -726,16 +747,16 @@ class _Header extends StatelessWidget {
               children: [
                 _QuickAction(
                   icon: Icons.call_rounded,
-                  label: 'Appeler',
+                  label: tr('Appeler'),
                   color: AppColors.green,
                   onTap: () => open(Uri(scheme: 'tel', path: c.phone)),
                 ),
                 const SizedBox(width: 18),
                 _QuickAction(
                   icon: Icons.chat_rounded,
-                  label: 'WhatsApp',
+                  label: tr('WhatsApp'),
                   color: const Color(0xFF128C4A),
-                  onTap: () => open(whatsAppUri('Bonjour ${firstName(c.name)}, ', phone: c.phone)),
+                  onTap: () => open(whatsAppUri(tr('Bonjour {0}, ', [firstName(c.name)]), phone: c.phone)),
                 ),
                 const SizedBox(width: 18),
                 _QuickAction(
@@ -815,7 +836,7 @@ class _BalanceCard extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  o.balance >= 0 ? 'Il vous doit' : 'Vous lui devez',
+                  o.balance >= 0 ? tr('Il vous doit') : tr('Vous lui devez'),
                   style: const TextStyle(color: _muted, fontSize: 12),
                 ),
                 Text(
@@ -830,11 +851,13 @@ class _BalanceCard extends StatelessWidget {
                 if (o.balance > 0 && o.oldestUnpaidAt != null)
                   Text(
                     age == null || age < 1
-                        ? 'Dette du jour'
-                        : 'Doit depuis $age jour${age > 1 ? 's' : ''} (le ${shortDate(o.oldestUnpaidAt!)})',
+                        ? tr('Dette du jour')
+                        : (age > 1
+                              ? tr('Doit depuis {0} jours (le {1})', [age, shortDate(o.oldestUnpaidAt!)])
+                              : tr('Doit depuis {0} jour (le {1})', [age, shortDate(o.oldestUnpaidAt!)])),
                     style: const TextStyle(color: _muted, fontSize: 12.5),
                   ),
-                if (o.balance <= 0) const Text('Compte à jour', style: TextStyle(color: _muted, fontSize: 12.5)),
+                if (o.balance <= 0) Text(tr('Compte à jour'), style: TextStyle(color: _muted, fontSize: 12.5)),
                 if (limit != null) ...[
                   const SizedBox(height: 12),
                   ClipRRect(
@@ -853,8 +876,11 @@ class _BalanceCard extends StatelessWidget {
                   const SizedBox(height: 5),
                   Text(
                     over
-                        ? 'Crédit max de ${moneyShort(limit)} dépassé de ${moneyShort(o.balance - limit)}'
-                        : 'Crédit max ${moneyShort(limit)} · peut encore prendre ${moneyShort(o.availableCredit ?? 0)}',
+                        ? tr('Crédit max de {0} dépassé de {1}', [moneyShort(limit), moneyShort(o.balance - limit)])
+                        : tr('Crédit max {0} · peut encore prendre {1}', [
+                            moneyShort(limit),
+                            moneyShort(o.availableCredit ?? 0),
+                          ]),
                     style: TextStyle(
                       color: over ? const Color(0xFFFFB199) : _muted,
                       fontSize: 12,
@@ -866,7 +892,7 @@ class _BalanceCard extends StatelessWidget {
                   Padding(
                     padding: const EdgeInsets.only(top: 4),
                     child: Text(
-                      'Dernier rappel ${sinceText(o.customer.lastRemindedAt!)}',
+                      tr('Dernier rappel {0}', [sinceText(o.customer.lastRemindedAt!)]),
                       style: const TextStyle(color: _muted, fontSize: 12),
                     ),
                   ),
@@ -881,7 +907,7 @@ class _BalanceCard extends StatelessWidget {
                     ),
                     onPressed: onRepay,
                     icon: const Icon(Icons.check, size: 18),
-                    label: const Text('Encaisser un remboursement'),
+                    label: Text(tr('Encaisser un remboursement')),
                   ),
                 ],
                 if (onRemind != null) ...[
@@ -895,7 +921,7 @@ class _BalanceCard extends StatelessWidget {
                     ),
                     onPressed: onRemind,
                     icon: const Icon(Icons.notifications_active_outlined, size: 18),
-                    label: const Text('Envoyer un rappel'),
+                    label: Text(tr('Envoyer un rappel')),
                   ),
                 ],
               ],
@@ -932,7 +958,7 @@ class _EntryTile extends StatelessWidget {
       subtitle: Text(
         entry.balanceAfter == null
             ? dateTime(entry.at)
-            : '${dateTime(entry.at)} · solde ${moneyShort(entry.balanceAfter!)}',
+            : tr('{0} · solde {1}', [dateTime(entry.at), moneyShort(entry.balanceAfter!)]),
         style: const TextStyle(fontSize: 12),
       ),
       trailing: Text(
@@ -988,7 +1014,7 @@ class _ReminderSheetState extends ConsumerState<_ReminderSheet> {
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const Text('Rappel de paiement', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+        Text(tr('Rappel de paiement'), style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
         Text(
           '${widget.overview.customer.name} · ${money(widget.overview.balance)}',
           style: TextStyle(color: AppColors.muted),
@@ -1015,7 +1041,7 @@ class _ReminderSheetState extends ConsumerState<_ReminderSheet> {
           controller: _text,
           minLines: 3,
           maxLines: 8,
-          decoration: const InputDecoration(labelText: 'Message (modifiable)'),
+          decoration: InputDecoration(labelText: tr('Message (modifiable)')),
         ),
         const SizedBox(height: 14),
         Row(
@@ -1029,7 +1055,7 @@ class _ReminderSheetState extends ConsumerState<_ReminderSheet> {
                 ),
                 onPressed: () => _send('whatsapp'),
                 icon: const Icon(Icons.chat_rounded, size: 18),
-                label: const Text('WhatsApp'),
+                label: Text(tr('WhatsApp')),
               ),
             ),
             const SizedBox(width: 10),
@@ -1072,15 +1098,15 @@ class _AdjustSheetState extends ConsumerState<_AdjustSheet> {
 
   Future<void> _save() async {
     final a = int.tryParse(_amount.text) ?? 0;
-    if (a <= 0) return showInfo(context, 'Indiquez un montant');
-    if (_reason.text.trim().length < 3) return showInfo(context, 'Indiquez la raison');
+    if (a <= 0) return showInfo(context, tr('Indiquez un montant'));
+    if (_reason.text.trim().length < 3) return showInfo(context, tr('Indiquez la raison'));
     if (!_increase && a > widget.balance) {
-      return showInfo(context, 'Vous effacez plus que la dette (${money(widget.balance)})');
+      return showInfo(context, tr('Vous effacez plus que la dette ({0})', [money(widget.balance)]));
     }
     if (!await confirmSensitive(
       context,
       ref,
-      action: _increase ? 'Ajouter ${money(a)} à la dette' : 'Effacer ${money(a)} de dette',
+      action: _increase ? tr('Ajouter {0} à la dette', [money(a)]) : tr('Effacer {0} de dette', [money(a)]),
     )) {
       return;
     }
@@ -1111,27 +1137,31 @@ class _AdjustSheetState extends ConsumerState<_AdjustSheet> {
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const Text('Ajuster le solde', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
-        Text('Solde actuel : ${money(widget.balance)}', style: TextStyle(color: AppColors.muted)),
+        Text(tr('Ajuster le solde'), style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+        Text(tr('Solde actuel : {0}', [money(widget.balance)]), style: TextStyle(color: AppColors.muted)),
         const SizedBox(height: 12),
         Wrap(
           spacing: 8,
           runSpacing: 8,
           children: [
             Pill(
-              label: 'Ajouter une ancienne dette',
+              label: tr('Ajouter une ancienne dette'),
               selected: _increase,
               onTap: () => setState(() => _increase = true),
             ),
             if (widget.balance > 0)
-              Pill(label: 'Effacer une dette', selected: !_increase, onTap: () => setState(() => _increase = false)),
+              Pill(
+                label: tr('Effacer une dette'),
+                selected: !_increase,
+                onTap: () => setState(() => _increase = false),
+              ),
           ],
         ),
         const SizedBox(height: 6),
         Text(
           _increase
-              ? 'Pour reprendre une dette notée dans votre ancien cahier.'
-              : 'Efface une partie de la dette (geste commercial, erreur de saisie).',
+              ? tr('Pour reprendre une dette notée dans votre ancien cahier.')
+              : tr('Efface une partie de la dette (geste commercial, erreur de saisie).'),
           style: TextStyle(color: AppColors.muted, fontSize: 12.5),
         ),
         const SizedBox(height: 12),
@@ -1141,7 +1171,7 @@ class _AdjustSheetState extends ConsumerState<_AdjustSheet> {
           autofocus: true,
           keyboardType: TextInputType.number,
           inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-          decoration: const InputDecoration(labelText: 'Montant', suffixText: 'F'),
+          decoration: InputDecoration(labelText: tr('Montant'), suffixText: 'F'),
         ),
         const SizedBox(height: 10),
         TextField(
@@ -1149,12 +1179,12 @@ class _AdjustSheetState extends ConsumerState<_AdjustSheet> {
           controller: _reason,
           textCapitalization: TextCapitalization.sentences,
           decoration: InputDecoration(
-            labelText: 'Raison',
-            hintText: _increase ? 'Ex. reprise du cahier papier' : 'Ex. geste commercial',
+            labelText: tr('Raison'),
+            hintText: _increase ? tr('Ex. reprise du cahier papier') : tr('Ex. geste commercial'),
           ),
         ),
         const SizedBox(height: 16),
-        BusyButton(label: 'Enregistrer', busy: _busy, onPressed: _save),
+        BusyButton(label: tr('Enregistrer'), busy: _busy, onPressed: _save),
       ],
     ),
   );
@@ -1183,7 +1213,7 @@ class _RepaySheetState extends ConsumerState<_RepaySheet> {
   Future<void> _save() async {
     final a = int.tryParse(_amount.text) ?? 0;
     if (a <= 0) return;
-    if (a > widget.balance) return showInfo(context, 'Le montant dépasse la dette (${money(widget.balance)})');
+    if (a > widget.balance) return showInfo(context, tr('Le montant dépasse la dette ({0})', [money(widget.balance)]));
     setState(() => _busy = true);
     try {
       // Réseau coupé après l'envoi, puis nouvel appui : un seul remboursement
@@ -1202,8 +1232,8 @@ class _RepaySheetState extends ConsumerState<_RepaySheet> {
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const Text('Remboursement', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
-        Text('Dette actuelle : ${money(widget.balance)}', style: TextStyle(color: AppColors.muted)),
+        Text(tr('Remboursement'), style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+        Text(tr('Dette actuelle : {0}', [money(widget.balance)]), style: TextStyle(color: AppColors.muted)),
         const SizedBox(height: 8),
         const SellingAtBanner(prefix: 'Encaissé à '),
         const SizedBox(height: 6),
@@ -1213,7 +1243,7 @@ class _RepaySheetState extends ConsumerState<_RepaySheet> {
           autofocus: true,
           keyboardType: TextInputType.number,
           inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-          decoration: const InputDecoration(labelText: 'Montant reçu', suffixText: 'F'),
+          decoration: InputDecoration(labelText: tr('Montant reçu'), suffixText: 'F'),
         ),
         const SizedBox(height: 12),
         Wrap(
@@ -1225,7 +1255,7 @@ class _RepaySheetState extends ConsumerState<_RepaySheet> {
           ],
         ),
         const SizedBox(height: 16),
-        BusyButton(label: 'Enregistrer', busy: _busy, onPressed: _save),
+        BusyButton(label: tr('Enregistrer'), busy: _busy, onPressed: _save),
       ],
     ),
   );
@@ -1241,28 +1271,28 @@ class LoyaltyCardTile extends ConsumerWidget {
     final points = await showDialog<int>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Offrir des points'),
+        title: Text(tr('Offrir des points')),
         content: TextField(
           key: const Key('gift_points'),
           controller: ctrl,
           autofocus: true,
           keyboardType: TextInputType.number,
           inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-          decoration: const InputDecoration(labelText: 'Nombre de points', suffixText: 'pts'),
+          decoration: InputDecoration(labelText: tr('Nombre de points'), suffixText: 'pts'),
         ),
         actions: dialogActions([
           CancelButton(onPressed: () => Navigator.pop(ctx)),
-          ConfirmButton(label: 'Offrir', onPressed: () => Navigator.pop(ctx, int.tryParse(ctrl.text))),
+          ConfirmButton(label: tr('Offrir'), onPressed: () => Navigator.pop(ctx, int.tryParse(ctrl.text))),
         ]),
       ),
     );
     if (points == null || points <= 0 || !context.mounted) return;
-    if (!await confirmSensitive(context, ref, action: 'Offrir $points points')) return;
+    if (!await confirmSensitive(context, ref, action: tr('Offrir {0} points', [points]))) return;
     try {
-      final balance = await ref.read(repoProvider).adjustLoyalty(customer.id, points, 'Cadeau');
+      final balance = await ref.read(repoProvider).adjustLoyalty(customer.id, points, tr('Cadeau'));
       ref.invalidate(loyaltyCardProvider(customer.id));
       ref.invalidate(loyaltyDashboardProvider);
-      if (context.mounted) showInfo(context, '$points points offerts · solde $balance');
+      if (context.mounted) showInfo(context, tr('{0} points offerts · solde {1}', [points, balance]));
     } catch (e) {
       if (context.mounted) showError(context, e);
     }
@@ -1276,7 +1306,7 @@ class LoyaltyCardTile extends ConsumerWidget {
     if (card == null) return const SizedBox.shrink();
     final (soft, strong) = AppColors.tone(const Color(0xFFFFF4E2), const Color(0xFF9A5B00));
     final birthday = customer.birthDay != null && customer.birthMonth != null
-        ? DateFormat('d MMMM', 'fr').format(DateTime(2000, customer.birthMonth!, customer.birthDay!))
+        ? DateFormat('d MMMM', appLocale).format(DateTime(2000, customer.birthMonth!, customer.birthDay!))
         : null;
     return Padding(
       padding: const EdgeInsets.only(top: 14),
@@ -1299,12 +1329,22 @@ class LoyaltyCardTile extends ConsumerWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text('${card.balance} points', style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
+                      Text(
+                        tr('{0} points', [card.balance]),
+                        style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800),
+                      ),
                       Text(
                         card.rewardsAvailable > 0
-                            ? '${card.rewardsAvailable} récompense${card.rewardsAvailable > 1 ? 's' : ''} disponible'
-                                  '${card.rewardsAvailable > 1 ? 's' : ''} · ${moneyShort(settings.rewardValue)} chacune'
-                            : 'Encore ${card.pointsToNextReward} points pour ${moneyShort(settings.rewardValue)} de réduction',
+                            ? plural(
+                                card.rewardsAvailable,
+                                '{0} récompense disponible · {1} chacune',
+                                '{0} récompenses disponibles · {1} chacune',
+                                [moneyShort(settings.rewardValue)],
+                              )
+                            : tr('Encore {0} points pour {1} de réduction', [
+                                card.pointsToNextReward,
+                                moneyShort(settings.rewardValue),
+                              ]),
                         style: TextStyle(color: AppColors.muted, fontSize: 12.5),
                       ),
                     ],
@@ -1312,7 +1352,7 @@ class LoyaltyCardTile extends ConsumerWidget {
                 ),
                 if (ref.can('sales:void'))
                   IconButton(
-                    tooltip: 'Offrir des points',
+                    tooltip: tr('Offrir des points'),
                     onPressed: () => _gift(context, ref),
                     icon: const Icon(Icons.card_giftcard_rounded),
                   ),
@@ -1334,7 +1374,7 @@ class LoyaltyCardTile extends ConsumerWidget {
                 children: [
                   Icon(Icons.cake_rounded, size: 16, color: AppColors.muted),
                   const SizedBox(width: 6),
-                  Text('Anniversaire : $birthday', style: TextStyle(color: AppColors.muted, fontSize: 12.5)),
+                  Text(tr('Anniversaire : {0}', [birthday]), style: TextStyle(color: AppColors.muted, fontSize: 12.5)),
                 ],
               ),
             ],

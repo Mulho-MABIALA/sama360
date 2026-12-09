@@ -1,10 +1,13 @@
 import 'package:material_ui/material_ui.dart';
+import '../../core/i18n.dart';
 
 /// Une étape d'un tutoriel.
 class GuideStep {
-  const GuideStep(this.title, this.text, [this.icon]);
-  final String title;
-  final String text;
+  const GuideStep(this._title, this._text, [this.icon]);
+  final String _title;
+  String get title => tr(_title);
+  final String _text;
+  String get text => tr(_text);
   final IconData? icon;
 }
 
@@ -13,21 +16,23 @@ class Guide {
   const Guide({
     required this.id,
     required this.family,
-    required this.title,
-    required this.summary,
+    required this._title,
+    required this._summary,
     required this.icon,
     required this.color,
     required this.steps,
     this.route,
     this.perm,
-    this.tip,
+    this._tip,
   });
   final String id;
   final String family;
-  final String title;
+  final String _title;
+  String get title => tr(_title);
 
   /// À quoi ça sert, en une phrase.
-  final String summary;
+  final String _summary;
+  String get summary => tr(_summary);
   final IconData icon;
   final Color color;
   final List<GuideStep> steps;
@@ -39,7 +44,8 @@ class Guide {
   final String? perm;
 
   /// Le conseil en fin de tutoriel.
-  final String? tip;
+  final String? _tip;
+  String? get tip => _tip == null ? null : tr(_tip);
 }
 
 /// Familles, dans l'ordre de « Tous les services ».

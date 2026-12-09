@@ -7,6 +7,7 @@ import '../../core/theme.dart';
 import '../../core/widgets.dart';
 import '../catalog/barcode_scanner.dart';
 import 'cart.dart';
+import '../../core/i18n.dart';
 
 /// Restaurant : suppléments et options d'un plat, puis la quantité. Renvoie la ligne à ajouter.
 Future<CartLine?> pickExtras(BuildContext context, Product product) => showModalBottomSheet<CartLine>(
@@ -52,7 +53,7 @@ class _ExtrasSheetState extends State<_ExtrasSheet> {
               style: TextStyle(color: AppColors.green, fontWeight: FontWeight.w800),
             ),
             const SizedBox(height: 12),
-            Text('Suppléments et options', style: TextStyle(color: AppColors.muted, fontSize: 12.5)),
+            Text(tr('Suppléments et options'), style: TextStyle(color: AppColors.muted, fontSize: 12.5)),
             const SizedBox(height: 4),
             ConstrainedBox(
               constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(context).height * 0.45),
@@ -81,7 +82,7 @@ class _ExtrasSheetState extends State<_ExtrasSheet> {
             Row(
               children: [
                 IconButton.filledTonal(
-                  tooltip: 'Un de moins',
+                  tooltip: tr('Un de moins'),
                   onPressed: _qty > 1 ? () => setState(() => _qty--) : null,
                   icon: const Icon(Icons.remove_rounded),
                 ),
@@ -95,7 +96,7 @@ class _ExtrasSheetState extends State<_ExtrasSheet> {
                 ),
                 IconButton.filledTonal(
                   key: const Key('extras_more'),
-                  tooltip: 'Un de plus',
+                  tooltip: tr('Un de plus'),
                   onPressed: () => setState(() => _qty++),
                   icon: const Icon(Icons.add_rounded),
                 ),
@@ -107,7 +108,7 @@ class _ExtrasSheetState extends State<_ExtrasSheet> {
                       key: const Key('extras_ok'),
                       style: accentButtonStyle(),
                       onPressed: () => Navigator.pop(context, line),
-                      child: Text('Ajouter · ${moneyShort(line.total)}'),
+                      child: Text(tr('Ajouter · {0}', [moneyShort(line.total)])),
                     ),
                   ),
                 ),
@@ -154,9 +155,9 @@ class _SerialsSheetState extends ConsumerState<_SerialsSheet> {
     if (v.isEmpty) return;
     setState(() {
       if (v.length < 3) {
-        _error = 'Numéro trop court';
+        _error = tr('Numéro trop court');
       } else if (_list.contains(v)) {
-        _error = 'Déjà ajouté';
+        _error = tr('Déjà ajouté');
       } else {
         _list.add(v);
         _error = null;
@@ -178,8 +179,8 @@ class _SerialsSheetState extends ConsumerState<_SerialsSheet> {
           children: [
             Text(p.name, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
             Text(
-              'IMEI ou numéro de série de chaque appareil vendu'
-              '${(p.warrantyMonths ?? 0) > 0 ? ' · garantie ${p.warrantyMonths} mois' : ''}',
+              tr('IMEI ou numéro de série de chaque appareil vendu') +
+                  ((p.warrantyMonths ?? 0) > 0 ? tr(' · garantie {0} mois', [p.warrantyMonths]) : ''),
               style: TextStyle(color: AppColors.muted, fontSize: 13),
             ),
             const SizedBox(height: 12),
@@ -190,13 +191,13 @@ class _SerialsSheetState extends ConsumerState<_SerialsSheet> {
               textCapitalization: TextCapitalization.characters,
               onSubmitted: _add,
               decoration: InputDecoration(
-                labelText: 'IMEI / numéro de série',
+                labelText: tr('IMEI / numéro de série'),
                 errorText: _error,
                 suffixIcon: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     IconButton(
-                      tooltip: 'Scanner',
+                      tooltip: tr('Scanner'),
                       icon: const Icon(Icons.qr_code_scanner_rounded),
                       onPressed: () async {
                         final code = await ref.read(barcodeScannerProvider)(context);
@@ -205,7 +206,7 @@ class _SerialsSheetState extends ConsumerState<_SerialsSheet> {
                     ),
                     IconButton(
                       key: const Key('serial_add'),
-                      tooltip: 'Ajouter',
+                      tooltip: tr('Ajouter'),
                       icon: Icon(Icons.add_circle_rounded, color: AppColors.green),
                       onPressed: () => _add(_ctrl.text),
                     ),
@@ -235,8 +236,10 @@ class _SerialsSheetState extends ConsumerState<_SerialsSheet> {
                 onPressed: n == 0 ? null : () => Navigator.pop(context, _list),
                 child: Text(
                   n == 0
-                      ? 'Ajoutez au moins un numéro'
-                      : 'Valider $n appareil${n > 1 ? 's' : ''} · ${moneyShort(p.unitPriceFor(n.toDouble()) * n)}',
+                      ? tr('Ajoutez au moins un numéro')
+                      : (n > 1
+                            ? tr('Valider {0} appareils · {1}', [n, moneyShort(p.unitPriceFor(n.toDouble()) * n)])
+                            : tr('Valider {0} appareil · {1}', [n, moneyShort(p.unitPriceFor(n.toDouble()) * n)])),
                 ),
               ),
             ),

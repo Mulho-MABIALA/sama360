@@ -5,6 +5,7 @@ import '../../core/discount.dart';
 import '../../core/format.dart';
 import '../../core/theme.dart';
 import '../../core/widgets.dart';
+import '../../core/i18n.dart';
 
 /// Remise sur un article ou sur toute la vente (facture, devis) : en % ou en francs.
 /// Renvoie la remise choisie ([Discount.none] pour la retirer), ou null si on annule.
@@ -54,8 +55,8 @@ class _DiscountSheetState extends State<_DiscountSheet> {
   String? get _error {
     final v = _value;
     if (v == null) return null;
-    if (_percent && v > 100) return 'Pas plus de 100 %';
-    if (!_percent && v > widget.base) return 'Plus grande que le montant (${moneyShort(widget.base)})';
+    if (_percent && v > 100) return tr('Pas plus de 100 %');
+    if (!_percent && v > widget.base) return tr('Plus grande que le montant ({0})', [moneyShort(widget.base)]);
     return null;
   }
 
@@ -81,15 +82,15 @@ class _DiscountSheetState extends State<_DiscountSheet> {
           children: [
             Text(widget.title, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
             Text(
-              'Montant : ${moneyShort(widget.base)}',
+              tr('Montant : {0}', [moneyShort(widget.base)]),
               style: TextStyle(color: AppColors.muted, fontWeight: FontWeight.w600),
             ),
             const SizedBox(height: 14),
             SegmentedButton<bool>(
               key: const Key('discount_kind'),
-              segments: const [
-                ButtonSegment(value: true, label: Text('En %'), icon: Icon(Icons.percent_rounded)),
-                ButtonSegment(value: false, label: Text('En francs'), icon: Icon(Icons.payments_rounded)),
+              segments: [
+                ButtonSegment(value: true, label: Text(tr('En %')), icon: Icon(Icons.percent_rounded)),
+                ButtonSegment(value: false, label: Text(tr('En francs')), icon: Icon(Icons.payments_rounded)),
               ],
               selected: {_percent},
               onSelectionChanged: (s) => setState(() {
@@ -132,7 +133,7 @@ class _DiscountSheetState extends State<_DiscountSheet> {
                   children: [
                     Expanded(
                       child: Text(
-                        'Remise −${moneyShort(off)}',
+                        tr('Remise −{0}', [moneyShort(off)]),
                         style: TextStyle(
                           fontWeight: FontWeight.w800,
                           color: AppColors.strongOf(const Color(0xFFFFF4E2), const Color(0xFF9A5B00)),
@@ -140,7 +141,7 @@ class _DiscountSheetState extends State<_DiscountSheet> {
                       ),
                     ),
                     Text(
-                      'À payer ${moneyShort(widget.base - off)}',
+                      tr('À payer {0}', [moneyShort(widget.base - off)]),
                       style: TextStyle(fontWeight: FontWeight.w800, color: AppColors.green),
                     ),
                   ],
@@ -156,7 +157,7 @@ class _DiscountSheetState extends State<_DiscountSheet> {
                       child: OutlinedButton(
                         key: const Key('discount_remove'),
                         onPressed: () => Navigator.pop(context, Discount.none),
-                        child: Text('Retirer', style: TextStyle(color: AppColors.danger)),
+                        child: Text(tr('Retirer'), style: TextStyle(color: AppColors.danger)),
                       ),
                     ),
                   ),
@@ -170,7 +171,7 @@ class _DiscountSheetState extends State<_DiscountSheet> {
                       key: const Key('discount_apply'),
                       style: accentButtonStyle(),
                       onPressed: ok ? () => Navigator.pop(context, d) : null,
-                      child: Text(ok ? 'Appliquer · −${moneyShort(off)}' : 'Indiquez la remise'),
+                      child: Text(ok ? tr('Appliquer · −{0}', [moneyShort(off)]) : tr('Indiquez la remise')),
                     ),
                   ),
                 ),

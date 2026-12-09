@@ -15,6 +15,7 @@ import '../../core/widgets.dart';
 import '../auth/pin_screen.dart' show confirmSensitive;
 import '../catalog/product_photo.dart' show PickedPhoto;
 import '../sales/receipt_screen.dart' show receiptActionsProvider;
+import '../../core/i18n.dart';
 
 // ---------- Choix du fichier ----------
 
@@ -46,7 +47,7 @@ final docFilePickerProvider = Provider<DocFilePicker>((ref) {
 // ---------- Petits textes ----------
 
 /// « 12 mai 2027 » : les échéances et dates d'ajout peuvent être sur une autre année.
-String docDate(DateTime d) => DateFormat('d MMM y', 'fr').format(d);
+String docDate(DateTime d) => DateFormat('d MMM y', appLocale).format(d);
 
 IconData docCategoryIcon(DocCategory c) => switch (c) {
   DocCategory.admin => Icons.account_balance_rounded,

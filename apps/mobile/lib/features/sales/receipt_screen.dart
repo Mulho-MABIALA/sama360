@@ -19,6 +19,7 @@ import '../business/business_logo.dart';
 import 'printer_sheet.dart';
 import 'receipt.dart';
 import 'return_sheet.dart';
+import '../../core/i18n.dart';
 
 /// Actions de partage (remplaçables dans les tests).
 class ReceiptActions {
@@ -54,7 +55,7 @@ class _ReceiptScreenState extends ConsumerState<ReceiptScreen> {
     try {
       await task();
     } catch (e) {
-      if (mounted) showError(context, e is Exception ? 'Action impossible : ${e.toString()}' : e);
+      if (mounted) showError(context, e is Exception ? tr('Action impossible : {0}', [e.toString()]) : e);
     } finally {
       if (mounted) setState(() => _busy = null);
     }
@@ -66,13 +67,15 @@ class _ReceiptScreenState extends ConsumerState<ReceiptScreen> {
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: Text('Annuler la vente ${s.number} ?'),
+        title: Text(tr('Annuler la vente {0} ?', [s.number])),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
             Text(
-              'Les articles reviennent en stock et l’argent rendu au client sort de la caisse d’aujourd’hui. '
-              'Une vente d’un autre jour, ou déjà en partie remboursée, est enregistrée comme un retour complet.',
+              tr(
+                'Les articles reviennent en stock et l’argent rendu au client sort de la caisse d’aujourd’hui. '
+                'Une vente d’un autre jour, ou déjà en partie remboursée, est enregistrée comme un retour complet.',
+              ),
               style: TextStyle(color: AppColors.muted),
             ),
             const SizedBox(height: 12),
@@ -80,15 +83,15 @@ class _ReceiptScreenState extends ConsumerState<ReceiptScreen> {
               key: const Key('voidReason'),
               controller: reason,
               autofocus: true,
-              decoration: const InputDecoration(labelText: 'Motif', hintText: 'Ex. erreur de saisie, client a rendu'),
+              decoration: InputDecoration(labelText: tr('Motif'), hintText: tr('Ex. erreur de saisie, client a rendu')),
             ),
           ],
         ),
         actions: dialogActions([
-          CancelButton(label: 'Retour', onPressed: () => Navigator.pop(ctx, false)),
+          CancelButton(label: tr('Retour'), onPressed: () => Navigator.pop(ctx, false)),
           ConfirmButton(
             danger: true,
-            label: 'Oui, annuler',
+            label: tr('Oui, annuler'),
             onPressed: () {
               if (reason.text.trim().length < 3) return;
               Navigator.pop(ctx, true);
@@ -98,7 +101,8 @@ class _ReceiptScreenState extends ConsumerState<ReceiptScreen> {
       ),
     );
     if (ok != true || !mounted) return;
-    if (!await confirmSensitive(context, ref, action: 'Annuler la vente ${s.number} (${money(s.total)})')) return;
+    final action = tr('Annuler la vente {0} ({1})', [s.number, money(s.total)]);
+    if (!await confirmSensitive(context, ref, action: action)) return;
     await _run('void', () async {
       await ref.read(repoProvider).voidSale(s.id, reason.text.trim());
       ref.invalidate(saleProvider(s.id));
@@ -107,13 +111,16 @@ class _ReceiptScreenState extends ConsumerState<ReceiptScreen> {
       final r = after.voided || after.returns.isEmpty ? null : after.returns.last;
       if (!mounted) return;
       if (r == null) {
-        showInfo(context, s.paid > 0 ? 'Vente annulée : rendez ${money(s.paid)} au client' : 'Vente annulée');
+        showInfo(
+          context,
+          s.paid > 0 ? tr('Vente annulée : rendez {0} au client', [money(s.paid)]) : tr('Vente annulée'),
+        );
       } else {
         showInfo(
           context,
           r.refund > 0
               ? 'Enregistrée comme retour aujourd’hui : rendez ${money(r.refund)} au client (${r.method?.label ?? 'Espèces'})'
-              : 'Enregistrée comme retour aujourd’hui : dette effacée',
+              : tr('Enregistrée comme retour aujourd’hui : dette effacée'),
         );
       }
     });
@@ -123,7 +130,7 @@ class _ReceiptScreenState extends ConsumerState<ReceiptScreen> {
   Future<void> _return(SaleDetail s, CurrentBusiness b) async {
     final choice = await showReturnSheet(context, s, b.country);
     if (choice == null || !mounted) return;
-    if (!await confirmSensitive(context, ref, action: 'Retour d’articles sur ${s.number}')) return;
+    if (!await confirmSensitive(context, ref, action: tr('Retour d’articles sur {0}', [s.number]))) return;
     await _run('return', () async {
       final after = await ref
           .read(repoProvider)
@@ -136,7 +143,7 @@ class _ReceiptScreenState extends ConsumerState<ReceiptScreen> {
           context,
           r.refund > 0
               ? 'Retour enregistré : rendez ${money(r.refund)} au client (${r.method?.label ?? 'Espèces'})'
-              : 'Retour enregistré : dette réduite de ${money(r.debtReduction)}',
+              : tr('Retour enregistré : dette réduite de {0}', [money(r.debtReduction)]),
         );
       }
     });
@@ -169,9 +176,9 @@ class _ReceiptScreenState extends ConsumerState<ReceiptScreen> {
           ],
         ),
         actions: dialogActions([
-          CancelButton(label: 'Retour', onPressed: () => Navigator.pop(ctx, false)),
+          CancelButton(label: tr('Retour'), onPressed: () => Navigator.pop(ctx, false)),
           ConfirmButton(
-            label: confirm,
+            label: tr(confirm),
             onPressed: () {
               if (required && reason.text.trim().length < 3) return;
               Navigator.pop(ctx, true);
@@ -186,9 +193,9 @@ class _ReceiptScreenState extends ConsumerState<ReceiptScreen> {
   /// Vendeur : demander au gérant d'annuler la vente.
   Future<void> _requestVoid(SaleDetail s) async {
     final reason = await _askReason(
-      title: 'Demander l’annulation ?',
-      intro: 'Le propriétaire ou le gérant reçoit votre demande et décide. La vente reste valable en attendant.',
-      label: 'Motif (ex. erreur de saisie, client a rendu)',
+      title: tr('Demander l’annulation ?'),
+      intro: tr('Le propriétaire ou le gérant reçoit votre demande et décide. La vente reste valable en attendant.'),
+      label: tr('Motif (ex. erreur de saisie, client a rendu)'),
       confirm: 'Envoyer la demande',
     );
     if (reason == null || !mounted) return;
@@ -196,16 +203,16 @@ class _ReceiptScreenState extends ConsumerState<ReceiptScreen> {
       await ref.read(repoProvider).requestVoid(s.id, reason);
       ref.invalidate(saleProvider(s.id));
       refreshBusinessData(ref);
-      if (mounted) showInfo(context, 'Demande envoyée au gérant');
+      if (mounted) showInfo(context, tr('Demande envoyée au gérant'));
     });
   }
 
   /// Gérant : refuser la demande du vendeur.
   Future<void> _rejectVoid(SaleDetail s) async {
     final reason = await _askReason(
-      title: 'Refuser l’annulation ?',
-      intro: 'La vente reste valable. Le vendeur est prévenu.',
-      label: 'Motif (facultatif)',
+      title: tr('Refuser l’annulation ?'),
+      intro: tr('La vente reste valable. Le vendeur est prévenu.'),
+      label: tr('Motif (facultatif)'),
       confirm: 'Refuser',
       required: false,
     );
@@ -214,7 +221,7 @@ class _ReceiptScreenState extends ConsumerState<ReceiptScreen> {
       await ref.read(repoProvider).rejectVoid(s.id, reason: reason.isEmpty ? null : reason);
       ref.invalidate(saleProvider(s.id));
       refreshBusinessData(ref);
-      if (mounted) showInfo(context, 'Demande refusée');
+      if (mounted) showInfo(context, tr('Demande refusée'));
     });
   }
 
@@ -232,11 +239,11 @@ class _ReceiptScreenState extends ConsumerState<ReceiptScreen> {
 
     return AuroraScaffold(
       appBar: AppBar(
-        title: const Text('Reçu', style: TextStyle(fontWeight: FontWeight.w800)),
+        title: Text(tr('Reçu'), style: TextStyle(fontWeight: FontWeight.w800)),
         actions: [
           if (ref.can('sales:void') && sale.value != null && !sale.value!.voided && sale.value!.returns.isEmpty)
             IconButton(
-              tooltip: 'Annuler la vente',
+              tooltip: tr('Annuler la vente'),
               onPressed: _busy == null ? () => _void(sale.value!) : null,
               icon: const Icon(Icons.block_rounded),
             )
@@ -244,7 +251,7 @@ class _ReceiptScreenState extends ConsumerState<ReceiptScreen> {
           else if (!ref.can('sales:void') && sale.value != null && !sale.value!.voided && !sale.value!.voidPending)
             IconButton(
               key: const Key('ask_void'),
-              tooltip: 'Demander l’annulation',
+              tooltip: tr('Demander l’annulation'),
               onPressed: _busy == null ? () => _requestVoid(sale.value!) : null,
               icon: const Icon(Icons.undo_rounded),
             ),
@@ -288,12 +295,12 @@ class _ReceiptScreenState extends ConsumerState<ReceiptScreen> {
                                       child: CircularProgressIndicator(strokeWidth: 2.2),
                                     )
                                   : const Icon(Icons.assignment_return_rounded),
-                              label: const Text('Le client rend des articles'),
+                              label: Text(tr('Le client rend des articles')),
                             ),
                           ],
-                          const AddLogoHint(
+                          AddLogoHint(
                             key: Key('receipt_add_logo'),
-                            message: 'Il apparaîtra en haut de vos reçus (écran, PDF et impression).',
+                            message: tr('Il apparaîtra en haut de vos reçus (écran, PDF et impression).'),
                           ),
                         ],
                       ),
@@ -311,7 +318,7 @@ class _ReceiptScreenState extends ConsumerState<ReceiptScreen> {
                       phone: s.customer?.phone,
                     ),
                   );
-                  if (!ok && context.mounted) showInfo(context, 'WhatsApp n’a pas pu être ouvert');
+                  if (!ok && context.mounted) showInfo(context, tr('WhatsApp n’a pas pu être ouvert'));
                 }),
                 onShare: () => _run('share', () async {
                   await actions.sharePdf(await _pdf(s, b), receiptFileName(s));
@@ -320,7 +327,7 @@ class _ReceiptScreenState extends ConsumerState<ReceiptScreen> {
                 onPrint: () => _run('print', () async {
                   final r = await printReceiptThermal(context, ref, s, b);
                   if (r == PrintOutcome.usePdf) await actions.printPdf(await _pdf(s, b), s.number);
-                  if (r == PrintOutcome.printed && context.mounted) showInfo(context, 'Reçu imprimé');
+                  if (r == PrintOutcome.printed && context.mounted) showInfo(context, tr('Reçu imprimé'));
                 }),
                 printerName: ref.watch(thermalPrinterProvider).supported
                     ? ref.watch(savedPrinterProvider).value?.name
@@ -379,7 +386,7 @@ class _ActionsBar extends StatelessWidget {
               style: FilledButton.styleFrom(backgroundColor: AppColors.whatsapp, foregroundColor: AppColors.onWhatsapp),
               onPressed: busy == null ? onShare : null,
               icon: busy == 'share' ? spinner(AppColors.onWhatsapp) : const Icon(Icons.send_rounded),
-              label: const Text('Envoyer le reçu (PDF)'),
+              label: Text(tr('Envoyer le reçu (PDF)')),
             ),
             const SizedBox(height: 10),
             Row(
@@ -391,7 +398,7 @@ class _ActionsBar extends StatelessWidget {
                       key: const Key('receipt_whatsapp_text'),
                       onPressed: busy == null ? onWhatsApp : null,
                       icon: busy == 'whatsapp' ? spinner(AppColors.green) : const Icon(Icons.chat_rounded),
-                      label: const FittedBox(fit: BoxFit.scaleDown, child: Text('Message au client')),
+                      label: FittedBox(fit: BoxFit.scaleDown, child: Text(tr('Message au client'))),
                     ),
                   ),
                   const SizedBox(width: 10),
@@ -402,7 +409,7 @@ class _ActionsBar extends StatelessWidget {
                     onPressed: busy == null ? onPrint : null,
                     onLongPress: busy == null ? onChangePrinter : null,
                     icon: busy == 'print' ? spinner(AppColors.green) : const Icon(Icons.print_rounded),
-                    label: const Text('Imprimer'),
+                    label: Text(tr('Imprimer')),
                   ),
                 ),
               ],
@@ -414,7 +421,7 @@ class _ActionsBar extends StatelessWidget {
                   key: const Key('receipt_printer_change'),
                   onTap: busy == null ? onChangePrinter : null,
                   child: Text(
-                    'Imprimante : $printerName · changer',
+                    tr('Imprimante : {0} · changer', [printerName]),
                     textAlign: TextAlign.center,
                     style: TextStyle(color: AppColors.muted, fontSize: 12.5, fontWeight: FontWeight.w600),
                   ),
@@ -455,7 +462,7 @@ class ReceiptPaper extends StatelessWidget {
 
     final contact = [
       [b.address, b.city].whereType<String>().where((x) => x.isNotEmpty).join(', '),
-      if (b.phone != null) 'Tél. ${b.phone}',
+      if (b.phone != null) tr('Tél. {0}', [b.phone]),
       if (b.ninea != null) '${b.country.taxIdLabel} ${b.ninea}',
     ].where((x) => x.isNotEmpty);
 
@@ -484,39 +491,39 @@ class ReceiptPaper extends StatelessWidget {
               for (final c in contact) Text(c, textAlign: TextAlign.center, style: small),
               const _Dashed(),
               Text(
-                'REÇU ${s.number}',
+                tr('REÇU {0}', [s.number]),
                 textAlign: TextAlign.center,
                 style: const TextStyle(fontWeight: FontWeight.w800),
               ),
               Text(receiptDate(s.soldAt), textAlign: TextAlign.center, style: small),
               const SizedBox(height: 8),
-              if (s.cashierName != null) row('Vendeur', s.cashierName!, style: small),
-              if (s.customer != null) row('Client', s.customer!.name, style: small),
+              if (s.cashierName != null) row(tr('Vendeur'), s.cashierName!, style: small),
+              if (s.customer != null) row(tr('Client'), s.customer!.name, style: small),
               const _Dashed(),
               for (final l in s.lines) ...[
                 Text(l.name, style: const TextStyle(fontWeight: FontWeight.w700)),
                 row(lineDetail(l), moneyShort(l.total), style: const TextStyle(fontSize: 13)),
-                if (l.discount > 0) row('Réduction', '−${moneyShort(l.discount)}', style: small),
+                if (l.discount > 0) row(tr('Réduction'), '−${moneyShort(l.discount)}', style: small),
                 for (final t in serialLines(l)) Text(t, style: small),
                 const SizedBox(height: 4),
               ],
               const _Dashed(),
               if (s.discount > 0) ...[
-                row('Sous-total', moneyShort(s.subtotal)),
-                row('Réduction', '−${moneyShort(s.discount)}'),
+                row(tr('Sous-total'), moneyShort(s.subtotal)),
+                row(tr('Réduction'), '−${moneyShort(s.discount)}'),
               ],
               row('TOTAL', moneyShort(s.total), style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
               const SizedBox(height: 4),
-              for (final p in s.payments) row('Payé (${paymentLabel(p.method)})', moneyShort(p.amount)),
+              for (final p in s.payments) row(tr('Payé ({0})', [paymentLabel(p.method)]), moneyShort(p.amount)),
               if (s.due > 0 && s.outstanding < s.due && s.outstanding > 0)
-                row('Déjà remboursé', moneyShort(s.due - s.outstanding)),
+                row(tr('Déjà remboursé'), moneyShort(s.due - s.outstanding)),
               if (s.outstanding > 0)
                 Container(
                   margin: const EdgeInsets.only(top: 6),
                   padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                   decoration: BoxDecoration(color: AppColors.warnBg, borderRadius: BorderRadius.circular(8)),
                   child: row(
-                    'Reste à payer',
+                    tr('Reste à payer'),
                     moneyShort(s.outstanding),
                     style: TextStyle(fontWeight: FontWeight.w800, color: AppColors.warnText),
                   ),
@@ -528,8 +535,8 @@ class ReceiptPaper extends StatelessWidget {
                   padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                   decoration: BoxDecoration(color: AppColors.greenSoft, borderRadius: BorderRadius.circular(8)),
                   child: row(
-                    'Crédit remboursé',
-                    'Soldé',
+                    tr('Crédit remboursé'),
+                    tr('Soldé'),
                     style: TextStyle(fontWeight: FontWeight.w800, color: AppColors.greenDark),
                   ),
                 ),
@@ -560,8 +567,8 @@ class ReceiptPaper extends StatelessWidget {
                   ),
                 ),
               const _Dashed(),
-              const Text(
-                'Merci de votre confiance !',
+              Text(
+                tr('Merci de votre confiance !'),
                 textAlign: TextAlign.center,
                 style: TextStyle(fontWeight: FontWeight.w800),
               ),
@@ -590,7 +597,7 @@ class ReceiptPaper extends StatelessWidget {
                 const SizedBox(height: 6),
               ],
               Text(
-                'Reçu émis avec XIM',
+                tr('Reçu émis avec XIM'),
                 textAlign: TextAlign.center,
                 style: TextStyle(fontSize: 11, color: AppColors.muted),
               ),
@@ -610,7 +617,7 @@ class ReceiptPaper extends StatelessWidget {
                       borderRadius: BorderRadius.circular(8),
                     ),
                     child: Text(
-                      'VENTE ANNULÉE',
+                      tr('VENTE ANNULÉE'),
                       style: TextStyle(
                         color: AppColors.danger,
                         fontSize: 24,
@@ -669,8 +676,8 @@ class _VoidRequestBanner extends StatelessWidget {
     final title = pending
         ? (manager
               ? '${s.cashierName == null ? 'Le vendeur' : firstName(s.cashierName!)} demande l’annulation'
-              : 'Annulation demandée : en attente du gérant')
-        : 'Demande d’annulation refusée';
+              : tr('Annulation demandée : en attente du gérant'))
+        : tr('Demande d’annulation refusée');
     final color = pending ? AppColors.orange : AppColors.danger;
     return Container(
       key: Key(pending ? 'void_request_pending' : 'void_request_rejected'),
@@ -696,7 +703,7 @@ class _VoidRequestBanner extends StatelessWidget {
           if ((reason ?? '').isNotEmpty)
             Padding(
               padding: const EdgeInsets.only(top: 4, left: 32),
-              child: Text('Motif : $reason', style: TextStyle(color: AppColors.muted)),
+              child: Text(tr('Motif : {0}', [reason]), style: TextStyle(color: AppColors.muted)),
             ),
           if (pending && manager) ...[
             const SizedBox(height: 10),
@@ -706,7 +713,7 @@ class _VoidRequestBanner extends StatelessWidget {
                   child: OutlinedButton(
                     key: const Key('void_reject'),
                     onPressed: busy ? null : onReject,
-                    child: const Text('Refuser'),
+                    child: Text(tr('Refuser')),
                   ),
                 ),
                 const SizedBox(width: 10),
@@ -715,7 +722,7 @@ class _VoidRequestBanner extends StatelessWidget {
                     key: const Key('void_accept'),
                     style: FilledButton.styleFrom(backgroundColor: AppColors.danger),
                     onPressed: busy ? null : onAccept,
-                    child: const Text('Annuler la vente'),
+                    child: Text(tr('Annuler la vente')),
                   ),
                 ),
               ],

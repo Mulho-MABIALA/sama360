@@ -11,6 +11,7 @@ import '../../core/providers.dart';
 import '../../core/theme.dart';
 import '../../core/widgets.dart';
 import '../offline/offline_ui.dart';
+import '../../core/i18n.dart';
 
 /// Recherche d'un reçu par son numéro (« 42 » ou « VEN-2026-0042 »), tous les jours confondus.
 final saleSearchProvider = FutureProvider.autoDispose.family<List<SaleSummary>, String>(
@@ -45,12 +46,12 @@ class _SalesHistoryScreenState extends ConsumerState<SalesHistoryScreen> {
       controller: _search,
       textInputAction: TextInputAction.search,
       decoration: InputDecoration(
-        hintText: 'N° de reçu (ex. 42)',
+        hintText: tr('N° de reçu (ex. 42)'),
         prefixIcon: const Icon(Icons.receipt_long_rounded),
         suffixIcon: _q.isEmpty
             ? null
             : IconButton(
-                tooltip: 'Effacer',
+                tooltip: tr('Effacer'),
                 icon: const Icon(Icons.close_rounded),
                 onPressed: () => setState(() {
                   _search.clear();
@@ -69,7 +70,7 @@ class _SalesHistoryScreenState extends ConsumerState<SalesHistoryScreen> {
         ? Padding(
             padding: const EdgeInsets.all(32),
             child: Text(
-              'Aucun reçu n° $_q',
+              tr('Aucun reçu n° {0}', [_q]),
               key: const Key('sale_search_empty'),
               textAlign: TextAlign.center,
               style: TextStyle(color: AppColors.muted),
@@ -110,12 +111,12 @@ class _SalesHistoryScreenState extends ConsumerState<SalesHistoryScreen> {
     final pro = ref.read(currentBusinessProvider).value?.isPro ?? false;
     final r = await showDateRangePicker(
       context: context,
-      locale: const Locale('fr'),
+      locale: Locale(appLang),
       firstDate: pro ? DateTime(2024) : _today.subtract(const Duration(days: 29)),
       lastDate: _today,
       initialDateRange: _custom,
-      helpText: 'Choisir la période',
-      saveText: 'Voir',
+      helpText: tr('Choisir la période'),
+      saveText: tr('Voir'),
     );
     if (r == null) return;
     setState(() {
@@ -142,18 +143,18 @@ class _SalesHistoryScreenState extends ConsumerState<SalesHistoryScreen> {
   }
 
   String _rangeLabel(DateTimeRange r) {
-    final f = DateFormat('d MMM', 'fr');
+    final f = DateFormat('d MMM', appLocale);
     return r.start == r.end
-        ? DateFormat('EEEE d MMMM', 'fr').format(r.start)
+        ? DateFormat('EEEE d MMMM', appLocale).format(r.start)
         : '${f.format(r.start)} – ${f.format(r.end)}';
   }
 
   Widget _periods() {
     final chips = [
-      (_Period.today, "Aujourd'hui"),
-      (_Period.yesterday, 'Hier'),
-      (_Period.week, '7 jours'),
-      (_Period.month, '30 jours'),
+      (_Period.today, tr("Aujourd'hui")),
+      (_Period.yesterday, tr('Hier')),
+      (_Period.week, tr('7 jours')),
+      (_Period.month, tr('30 jours')),
     ];
     return SizedBox(
       height: 44,
@@ -169,7 +170,7 @@ class _SalesHistoryScreenState extends ConsumerState<SalesHistoryScreen> {
           Pill(
             key: const Key('period_custom'),
             icon: Icons.date_range_rounded,
-            label: _period == _Period.custom && _custom != null ? _rangeLabel(_custom!) : 'Dates…',
+            label: _period == _Period.custom && _custom != null ? _rangeLabel(_custom!) : tr('Dates…'),
             selected: _period == _Period.custom,
             onTap: _pickRange,
           ),
@@ -189,7 +190,7 @@ class _SalesHistoryScreenState extends ConsumerState<SalesHistoryScreen> {
     return AuroraScaffold(
       appBar: AppBar(
         title: Text(
-          manager ? 'Historique des ventes' : 'Mes ventes',
+          manager ? tr('Historique des ventes') : tr('Mes ventes'),
           style: const TextStyle(fontWeight: FontWeight.w800),
         ),
       ),
@@ -230,12 +231,12 @@ class _SalesHistoryScreenState extends ConsumerState<SalesHistoryScreen> {
                             Row(
                               children: [
                                 Expanded(
-                                  child: StatTile(label: 'Ventes', value: '${page.count}'),
+                                  child: StatTile(label: tr('Ventes'), value: '${page.count}'),
                                 ),
                                 const SizedBox(width: 8),
                                 Expanded(
                                   child: StatTile(
-                                    label: "Chiffre d'affaires",
+                                    label: tr("Chiffre d'affaires"),
                                     value: moneyShort(page.amount),
                                     money: true,
                                   ),
@@ -246,7 +247,7 @@ class _SalesHistoryScreenState extends ConsumerState<SalesHistoryScreen> {
                               Padding(
                                 padding: const EdgeInsets.only(top: 6, left: 4),
                                 child: Text(
-                                  'Dont ${moneyShort(page.due)} encore dû',
+                                  tr('Dont {0} encore dû', [moneyShort(page.due)]),
                                   key: const Key('history_due'),
                                   style: TextStyle(color: AppColors.warnText, fontWeight: FontWeight.w700),
                                 ),
@@ -261,21 +262,21 @@ class _SalesHistoryScreenState extends ConsumerState<SalesHistoryScreen> {
                                   ? EmptyHint(
                                       key: const Key('sales_empty'),
                                       icon: Icons.point_of_sale_rounded,
-                                      title: 'Aucune vente aujourd’hui pour l’instant',
-                                      text: 'Chaque vente encaissée apparaît ici, avec son reçu.',
+                                      title: tr('Aucune vente aujourd’hui pour l’instant'),
+                                      text: tr('Chaque vente encaissée apparaît ici, avec son reçu.'),
                                       actions: [
                                         if (ref.can('sales:create'))
                                           FilledButton.icon(
                                             onPressed: () => context.go('/pos'),
                                             icon: const Icon(Icons.add_shopping_cart_rounded),
-                                            label: const Text('Faire une vente'),
+                                            label: Text(tr('Faire une vente')),
                                           ),
                                       ],
                                     )
                                   : Padding(
                                       padding: const EdgeInsets.all(32),
                                       child: Text(
-                                        'Aucune vente sur cette période.',
+                                        tr('Aucune vente sur cette période.'),
                                         textAlign: TextAlign.center,
                                         style: TextStyle(color: AppColors.muted),
                                       ),
@@ -287,7 +288,7 @@ class _SalesHistoryScreenState extends ConsumerState<SalesHistoryScreen> {
                                 child: OutlinedButton(
                                   key: const Key('history_more'),
                                   onPressed: _loadingMore ? null : () => _loadMore(key, next),
-                                  child: Text(_loadingMore ? 'Chargement…' : 'Voir plus de ventes'),
+                                  child: Text(_loadingMore ? tr('Chargement…') : tr('Voir plus de ventes')),
                                 ),
                               ),
                             if (!(ref.watch(currentBusinessProvider).value?.isPro ?? true))
@@ -297,7 +298,9 @@ class _SalesHistoryScreenState extends ConsumerState<SalesHistoryScreen> {
                                   key: const Key('history_pro'),
                                   onTap: () => context.push('/pro?feature=history'),
                                   child: Text(
-                                    'Offre gratuite : historique des 30 derniers jours. Avec Pro, tout l’historique.',
+                                    tr(
+                                      'Offre gratuite : historique des 30 derniers jours. Avec Pro, tout l’historique.',
+                                    ),
                                     textAlign: TextAlign.center,
                                     style: TextStyle(color: AppColors.muted, fontSize: 12.5),
                                   ),
@@ -348,7 +351,7 @@ class _RepaymentsSection extends ConsumerWidget {
                 const SizedBox(width: 8),
                 Expanded(
                   child: Text(
-                    'Dettes remboursées (${list.length})',
+                    tr('Dettes remboursées ({0})', [list.length]),
                     style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15),
                   ),
                 ),
@@ -414,12 +417,12 @@ class _SaleTile extends StatelessWidget {
           subtitle: _subtitle(
             s,
             [
-              DateFormat('HH:mm', 'fr').format(s.soldAt.toLocal()),
+              DateFormat('HH:mm', appLocale).format(s.soldAt.toLocal()),
               // Le numéro reste visible, en petit
               if (s.title != s.number) s.number,
               if (s.customerName != null && s.firstItem != null) s.firstItem!,
-              if (showSeller && s.cashierName != null) 'par ${firstName(s.cashierName!)}',
-              if (s.status == 'voided') 'Annulée',
+              if (showSeller && s.cashierName != null) tr('par {0}', [firstName(s.cashierName!)]),
+              if (s.status == 'voided') tr('Annulée'),
             ].join(' · '),
           ),
           trailing: Column(
@@ -438,12 +441,12 @@ class _SaleTile extends StatelessWidget {
               ),
               if (s.outstanding > 0 && s.status != 'voided')
                 Text(
-                  'Reste ${moneyShort(s.outstanding)}',
+                  tr('Reste {0}', [moneyShort(s.outstanding)]),
                   style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: AppColors.warnText),
                 )
               else if (s.due > 0 && s.status != 'voided')
                 Text(
-                  'Crédit soldé',
+                  tr('Crédit soldé'),
                   style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: AppColors.green),
                 ),
             ],
@@ -461,7 +464,7 @@ Widget _subtitle(SaleSummary s, String text) => s.voidPending
         children: [
           Text(text),
           Text(
-            'Annulation demandée',
+            tr('Annulation demandée'),
             style: TextStyle(color: AppColors.warnText, fontWeight: FontWeight.w800, fontSize: 12.5),
           ),
         ],
@@ -485,7 +488,7 @@ class _PendingVoids extends ConsumerWidget {
           Padding(
             padding: const EdgeInsets.only(left: 4, bottom: 6),
             child: Text(
-              list.length == 1 ? '1 demande d’annulation' : '${list.length} demandes d’annulation',
+              list.length == 1 ? tr('1 demande d’annulation') : tr('{0} demandes d’annulation', [list.length]),
               style: TextStyle(fontWeight: FontWeight.w800, color: AppColors.warnText),
             ),
           ),
@@ -508,10 +511,10 @@ class _DayHeader extends StatelessWidget {
     final total = done.fold(0, (t, s) => t + s.total);
     final today = DateUtils.dateOnly(DateTime.now());
     final label = day == today
-        ? "Aujourd'hui"
+        ? tr("Aujourd'hui")
         : day == today.subtract(const Duration(days: 1))
-        ? 'Hier'
-        : toBeginningOfSentenceCase(DateFormat('EEEE d MMMM', 'fr').format(day));
+        ? tr('Hier')
+        : toBeginningOfSentenceCase(DateFormat('EEEE d MMMM', appLocale).format(day));
     return Padding(
       padding: const EdgeInsets.fromLTRB(4, 14, 4, 6),
       child: Row(
@@ -520,7 +523,7 @@ class _DayHeader extends StatelessWidget {
             child: Text(label, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15)),
           ),
           Text(
-            '${done.length} vente${done.length > 1 ? 's' : ''} · ',
+            (done.length > 1 ? tr('{0} ventes · ', [done.length]) : tr('{0} vente · ', [done.length])),
             style: TextStyle(color: AppColors.muted, fontWeight: FontWeight.w600),
           ),
           Text(

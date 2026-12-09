@@ -3,6 +3,7 @@ library;
 
 import 'countries.dart';
 import 'format.dart' show qty;
+import 'i18n.dart';
 
 export 'countries.dart' show Country;
 
@@ -49,12 +50,19 @@ class Me {
 
 /// Entreprise à laquelle l'utilisateur a accès (sélecteur).
 class BusinessLink {
-  const BusinessLink({required this.id, required this.name, this.category, required this.role, required this.roleName});
+  const BusinessLink({
+    required this.id,
+    required this.name,
+    this.category,
+    required this.role,
+    required this._roleName,
+  });
   final String id;
   final String name;
   final String? category;
   final String role;
-  final String roleName;
+  final String _roleName;
+  String get roleName => tr(_roleName);
 
   factory BusinessLink.fromJson(Map<String, dynamic> j) => BusinessLink(
     id: j['id'] as String,
@@ -223,9 +231,10 @@ enum ProFeature {
   multiShop('multi_shop', 'Plusieurs points de vente'),
   branding('branding', 'Reçus à votre seul nom, sans mention XIM');
 
-  const ProFeature(this.key, this.label);
+  const ProFeature(this.key, this._label);
   final String key;
-  final String label;
+  final String _label;
+  String get label => tr(_label);
 
   static ProFeature? of(String? key) => values.where((f) => f.key == key).firstOrNull;
 }
@@ -237,9 +246,9 @@ const kFreeProducts = 50;
 
 /// Durée d'abonnement payée : semaine, mois ou année.
 String cycleLabel(String cycle) => switch (cycle) {
-  'weekly' => 'Semaine',
-  'yearly' => 'Annuel',
-  _ => 'Mensuel',
+  'weekly' => tr('Semaine'),
+  'yearly' => tr('Annuel'),
+  _ => tr('Mensuel'),
 };
 
 class PaymentRequest {
@@ -420,14 +429,17 @@ enum OtpChannel {
   sms('SMS', 'par SMS', 'Recevoir par SMS'),
   call('Appel', 'par appel vocal', 'Recevoir un appel');
 
-  const OtpChannel(this.label, this.by, this.action);
-  final String label;
+  const OtpChannel(this._label, this._by, this._action);
+  final String _label;
+  String get label => tr(_label);
 
   /// « par WhatsApp »
-  final String by;
+  final String _by;
+  String get by => tr(_by);
 
   /// Bouton « Pas reçu ? »
-  final String action;
+  final String _action;
+  String get action => tr(_action);
 
   static OtpChannel? fromApi(String? v) => values.where((c) => c.name == v).firstOrNull;
 }
@@ -1021,10 +1033,12 @@ enum TeamRole {
   ),
   accountant('accountant', 'Comptable', 'Consulte les ventes, les rapports, les factures et les achats. Ne vend pas.');
 
-  const TeamRole(this.api, this.label, this.description);
+  const TeamRole(this.api, this._label, this._description);
   final String api;
-  final String label;
-  final String description;
+  final String _label;
+  String get label => tr(_label);
+  final String _description;
+  String get description => tr(_description);
 
   static TeamRole? fromApi(String? v) => TeamRole.values.where((r) => r.api == v).firstOrNull;
 }
@@ -1037,7 +1051,7 @@ class Member {
     required this.phone,
     this.fullName,
     required this.role,
-    required this.roleName,
+    required this._roleName,
     required this.status,
     this.avatarFileId,
     this.locationId,
@@ -1047,7 +1061,8 @@ class Member {
   final String phone;
   final String? fullName;
   final String role;
-  final String roleName;
+  final String _roleName;
+  String get roleName => tr(_roleName);
   final String status; // active, invited, suspended
   final String? avatarFileId;
 
@@ -1153,9 +1168,10 @@ enum CustomerFilter {
   debt('debt', 'Doivent de l’argent'),
   overLimit('over_limit', 'Trop de crédit');
 
-  const CustomerFilter(this.api, this.label);
+  const CustomerFilter(this.api, this._label);
   final String api;
-  final String label;
+  final String _label;
+  String get label => tr(_label);
 }
 
 enum CustomerSort {
@@ -1163,9 +1179,10 @@ enum CustomerSort {
   balance('balance', 'Plus grosse dette'),
   recent('recent', 'Achat le plus récent');
 
-  const CustomerSort(this.api, this.label);
+  const CustomerSort(this.api, this._label);
   final String api;
-  final String label;
+  final String _label;
+  String get label => tr(_label);
 }
 
 /// Ligne de l'annuaire clients.
@@ -1414,9 +1431,9 @@ class LedgerEntry {
     _ => switch (refType) {
       'opening_debt' => 'Ancienne dette${note == null ? '' : ' · $note'}',
       'write_off' => 'Dette effacée${note == null ? '' : ' · $note'}',
-      'sale_return' => note ?? 'Articles rendus',
-      'sale_void' => note ?? 'Vente annulée',
-      _ => note ?? 'Correction du solde',
+      'sale_return' => note ?? tr('Articles rendus'),
+      'sale_void' => note ?? tr('Vente annulée'),
+      _ => note ?? tr('Correction du solde'),
     },
   };
 
@@ -1696,7 +1713,9 @@ class SaleSummary {
     if ((customerName ?? '').isNotEmpty) return customerName!;
     if ((firstItem ?? '').isNotEmpty) {
       final more = itemCount - 1;
-      return more <= 0 ? firstItem! : '$firstItem + $more autre${more > 1 ? 's' : ''}';
+      return more <= 0
+          ? firstItem!
+          : (more > 1 ? tr('{0} + {1} autres', [firstItem, more]) : tr('{0} + {1} autre', [firstItem, more]));
     }
     return number;
   }
@@ -1737,9 +1756,10 @@ enum PayMethod {
   transfer('transfer', 'Virement'),
   cheque('cheque', 'Chèque');
 
-  const PayMethod(this.api, this.label);
+  const PayMethod(this.api, this._label);
   final String api;
-  final String label;
+  final String _label;
+  String get label => tr(_label);
 
   static PayMethod? fromApi(String? v) => PayMethod.values.where((m) => m.api == v).firstOrNull;
 }
@@ -1750,25 +1770,26 @@ enum DocKind {
   quote('quote', 'Devis'),
   invoice('invoice', 'Facture');
 
-  const DocKind(this.api, this.label);
+  const DocKind(this.api, this._label);
   final String api;
-  final String label;
+  final String _label;
+  String get label => tr(_label);
 
   static DocKind fromApi(String? v) => v == 'quote' ? DocKind.quote : DocKind.invoice;
 }
 
 /// Libellé lisible d'un statut de devis ou de facture.
 String docStatusLabel(String status, {bool overdue = false}) {
-  if (overdue) return 'En retard';
+  if (overdue) return tr('En retard');
   return switch (status) {
-    'pending' => 'En attente',
-    'accepted' => 'Accepté',
-    'declined' => 'Refusé',
-    'invoiced' => 'Facturé',
-    'unpaid' => 'À payer',
-    'partial' => 'Payé en partie',
-    'paid' => 'Payée',
-    'cancelled' => 'Annulée',
+    'pending' => tr('En attente'),
+    'accepted' => tr('Accepté'),
+    'declined' => tr('Refusé'),
+    'invoiced' => tr('Facturé'),
+    'unpaid' => tr('À payer'),
+    'partial' => tr('Payé en partie'),
+    'paid' => tr('Payée'),
+    'cancelled' => tr('Annulée'),
     _ => status,
   };
 }
@@ -2119,9 +2140,10 @@ enum PurchaseStatus {
   received('received', 'Reçu'),
   cancelled('cancelled', 'Annulé');
 
-  const PurchaseStatus(this.api, this.label);
+  const PurchaseStatus(this.api, this._label);
   final String api;
-  final String label;
+  final String _label;
+  String get label => tr(_label);
 
   static PurchaseStatus fromApi(String? v) => values.firstWhere((s) => s.api == v, orElse: () => ordered);
 
@@ -2135,9 +2157,10 @@ enum PurchaseFilter {
   received('received', 'Reçues'),
   all('all', 'Toutes');
 
-  const PurchaseFilter(this.api, this.label);
+  const PurchaseFilter(this.api, this._label);
   final String api;
-  final String label;
+  final String _label;
+  String get label => tr(_label);
 }
 
 class PurchaseSummary {
@@ -2695,9 +2718,10 @@ enum ShopOrderStatus {
   completed('completed', 'Livrée'),
   cancelled('cancelled', 'Annulée');
 
-  const ShopOrderStatus(this.api, this.label);
+  const ShopOrderStatus(this.api, this._label);
   final String api;
-  final String label;
+  final String _label;
+  String get label => tr(_label);
 
   static ShopOrderStatus fromApi(String? v) => values.firstWhere((s) => s.api == v, orElse: () => newOrder);
 
@@ -2710,9 +2734,10 @@ enum ShopOrderFilter {
   done('done', 'Terminées'),
   all('all', 'Toutes');
 
-  const ShopOrderFilter(this.api, this.label);
+  const ShopOrderFilter(this.api, this._label);
   final String api;
-  final String label;
+  final String _label;
+  String get label => tr(_label);
 }
 
 class ShopOrderLine {
@@ -2860,15 +2885,15 @@ class CashMethodLine {
 
   /// Détail lisible : seulement les postes non nuls.
   List<(String, int)> get breakdown => [
-    if (opening != 0) ('Fond de caisse', opening),
-    if (sales != 0) ('Ventes', sales),
-    if (repayments != 0) ('Remboursements de crédit', repayments),
-    if (invoices != 0) ('Factures encaissées', invoices),
-    if (movementsIn != 0) ('Entrées d’argent', movementsIn),
-    if (expenses != 0) ('Dépenses', -expenses),
-    if (suppliers != 0) ('Paiements fournisseurs', -suppliers),
-    if (refunds != 0) ('Retours clients', -refunds),
-    if (movementsOut != 0) ('Sorties d’argent', -movementsOut),
+    if (opening != 0) (tr('Fond de caisse'), opening),
+    if (sales != 0) (tr('Ventes'), sales),
+    if (repayments != 0) (tr('Remboursements de crédit'), repayments),
+    if (invoices != 0) (tr('Factures encaissées'), invoices),
+    if (movementsIn != 0) (tr('Entrées d’argent'), movementsIn),
+    if (expenses != 0) (tr('Dépenses'), -expenses),
+    if (suppliers != 0) (tr('Paiements fournisseurs'), -suppliers),
+    if (refunds != 0) (tr('Retours clients'), -refunds),
+    if (movementsOut != 0) (tr('Sorties d’argent'), -movementsOut),
   ];
 
   factory CashMethodLine.fromJson(Map<String, dynamic> j) => CashMethodLine(
@@ -3444,7 +3469,7 @@ class PeakWindow {
   final int from;
   final int to;
   final int share;
-  String get label => '$from\u00a0h – $to\u00a0h';
+  String get label => tr('{0}\u00a0h – {1}\u00a0h', [from, to]);
 
   static PeakWindow? fromJson(Map<String, dynamic>? j) =>
       j == null ? null : PeakWindow(from: _int(j['from']), to: _int(j['to']), share: _int(j['share']));
@@ -3594,10 +3619,12 @@ enum DocCategory {
   receipt('receipt', 'Reçus', 'Électricité, eau, taxes'),
   other('other', 'Autres', 'Tout le reste');
 
-  const DocCategory(this.key, this.label, this.hint);
+  const DocCategory(this.key, this._label, this._hint);
   final String key;
-  final String label;
-  final String hint;
+  final String _label;
+  String get label => tr(_label);
+  final String _hint;
+  String get hint => tr(_hint);
 
   static DocCategory of(String key) => values.firstWhere((c) => c.key == key, orElse: () => other);
 }
@@ -3709,9 +3736,10 @@ enum AppointmentStatus {
   noShow('no_show', 'Absent'),
   cancelled('cancelled', 'Annulé');
 
-  const AppointmentStatus(this.key, this.label);
+  const AppointmentStatus(this.key, this._label);
   final String key;
-  final String label;
+  final String _label;
+  String get label => tr(_label);
 
   static AppointmentStatus of(String k) => values.firstWhere((s) => s.key == k, orElse: () => booked);
 }
@@ -3943,9 +3971,10 @@ enum DeliveryStatus {
   failed('failed', 'Échec'),
   cancelled('cancelled', 'Annulée');
 
-  const DeliveryStatus(this.key, this.label);
+  const DeliveryStatus(this.key, this._label);
   final String key;
-  final String label;
+  final String _label;
+  String get label => tr(_label);
 
   static DeliveryStatus of(String k) => values.firstWhere((s) => s.key == k, orElse: () => pending);
 }
@@ -4226,7 +4255,7 @@ class LocationsState {
   ShopLocation? byId(String? id) => list.where((l) => l.id == id).firstOrNull;
   ShopLocation? get current => byId(currentId);
   ShopLocation? get writeLocation => byId(writeTo);
-  String nameOf(String? id) => byId(id)?.name ?? 'Point de vente fermé';
+  String nameOf(String? id) => byId(id)?.name ?? tr('Point de vente fermé');
 
   factory LocationsState.fromJson(Map<String, dynamic> j) {
     final c = (j['current'] as Map<String, dynamic>?) ?? const {};

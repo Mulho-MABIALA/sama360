@@ -10,6 +10,7 @@ import '../../core/theme.dart';
 import '../../core/widgets.dart';
 import '../business/business_logo.dart' show changeBusinessLogo;
 import '../business/business_screen.dart' show focusLabels;
+import '../../core/i18n.dart';
 
 /// Une étape du guide : texte, conseil, icône, écran où la faire.
 class StepInfo {
@@ -21,61 +22,61 @@ class StepInfo {
 }
 
 StepInfo stepInfo(String key, {BiometricKind? bio}) => switch (key) {
-  'add_products' => const StepInfo(
-    'Ajouter vos produits',
-    'Ou scannez leurs codes-barres',
+  'add_products' => StepInfo(
+    tr('Ajouter vos produits'),
+    tr('Ou scannez leurs codes-barres'),
     Icons.inventory_2_rounded,
     '/products/new',
   ),
-  'add_services' => const StepInfo(
-    'Ajouter vos prestations',
-    'Avec leur prix et leur durée',
+  'add_services' => StepInfo(
+    tr('Ajouter vos prestations'),
+    tr('Avec leur prix et leur durée'),
     Icons.content_cut_rounded,
     '/products/new?service=1',
   ),
-  'first_sale' => const StepInfo(
-    'Faire votre première vente',
-    'Le reçu part sur WhatsApp',
+  'first_sale' => StepInfo(
+    tr('Faire votre première vente'),
+    tr('Le reçu part sur WhatsApp'),
     Icons.point_of_sale_rounded,
     '/pos',
   ),
-  'first_appointment' => const StepInfo(
-    'Noter un premier rendez-vous',
-    'Rappel WhatsApp au client',
+  'first_appointment' => StepInfo(
+    tr('Noter un premier rendez-vous'),
+    tr('Rappel WhatsApp au client'),
     Icons.event_available_rounded,
     '/booking/new',
   ),
-  'logo_phone' => const StepInfo(
-    'Ajouter votre logo',
-    'Il apparaît sur vos reçus et factures',
+  'logo_phone' => StepInfo(
+    tr('Ajouter votre logo'),
+    tr('Il apparaît sur vos reçus et factures'),
     Icons.storefront_rounded,
     '/account',
   ),
-  'shop_online' => const StepInfo(
-    'Ouvrir votre boutique en ligne',
-    'Vos clients commandent depuis leur téléphone',
+  'shop_online' => StepInfo(
+    tr('Ouvrir votre boutique en ligne'),
+    tr('Vos clients commandent depuis leur téléphone'),
     Icons.shopping_bag_rounded,
     '/shop',
   ),
-  'booking_online' => const StepInfo(
-    'Ouvrir la réservation en ligne',
-    'Vos clients réservent un créneau seuls',
+  'booking_online' => StepInfo(
+    tr('Ouvrir la réservation en ligne'),
+    tr('Vos clients réservent un créneau seuls'),
     Icons.public_rounded,
     '/booking/settings',
   ),
-  'invite_member' => const StepInfo(
-    'Inviter un vendeur',
-    'Chacun sa caisse, ses droits limités',
+  'invite_member' => StepInfo(
+    tr('Inviter un vendeur'),
+    tr('Chacun sa caisse, ses droits limités'),
     Icons.group_add_rounded,
     '/team',
   ),
   'security' => StepInfo(
-    bio == BiometricKind.face ? 'Activer Face ID' : 'Activer l’empreinte digitale',
-    'Pour ouvrir l’app et confirmer les actions sensibles',
+    bio == BiometricKind.face ? tr('Activer Face ID') : tr('Activer l’empreinte digitale'),
+    tr('Pour ouvrir l’app et confirmer les actions sensibles'),
     bio == BiometricKind.face ? Icons.face_retouching_natural_rounded : Icons.fingerprint_rounded,
     '/account',
   ),
-  _ => const StepInfo('Étape', '', Icons.check_rounded, '/'),
+  _ => StepInfo(tr('Étape'), '', Icons.check_rounded, '/'),
 };
 
 /// Carte « Premiers pas » de l'accueil (patron) : activité, puis étapes cochées d'après les vraies données.
@@ -109,13 +110,13 @@ class OnboardingCard extends ConsumerWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        allDone ? 'Tout est prêt 🎉' : 'Vos premiers pas',
+                        allDone ? tr('Tout est prêt 🎉') : tr('Vos premiers pas'),
                         style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 17),
                       ),
                       Text(
                         allDone
-                            ? 'Votre boutique est bien installée sur XIM.'
-                            : '$done sur ${steps.length} · quelques minutes pour bien démarrer',
+                            ? tr('Votre boutique est bien installée sur XIM.')
+                            : tr('{0} sur {1} · quelques minutes pour bien démarrer', [done, steps.length]),
                         key: const Key('onboarding_progress'),
                         style: TextStyle(color: AppColors.muted, fontSize: 12.5),
                       ),
@@ -136,7 +137,10 @@ class OnboardingCard extends ConsumerWidget {
                     ref.invalidate(onboardingProvider);
                   },
                   icon: const Icon(Icons.close_rounded, size: 18),
-                  label: Text(allDone ? 'Fermer' : 'Masquer', style: const TextStyle(fontWeight: FontWeight.w800)),
+                  label: Text(
+                    allDone ? tr('Fermer') : tr('Masquer'),
+                    style: const TextStyle(fontWeight: FontWeight.w800),
+                  ),
                 ),
               ],
             ),
@@ -267,10 +271,10 @@ class _FocusQuestionState extends ConsumerState<_FocusQuestion> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          const Text('Que vendez-vous surtout ?', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 17)),
+          Text(tr('Que vendez-vous surtout ?'), style: TextStyle(fontWeight: FontWeight.w800, fontSize: 17)),
           const SizedBox(height: 4),
           Text(
-            'XIM adapte votre accueil et vous guide pas à pas.',
+            tr('XIM adapte votre accueil et vous guide pas à pas.'),
             style: TextStyle(color: AppColors.muted, fontSize: 12.5),
           ),
           const SizedBox(height: 12),

@@ -7,26 +7,27 @@ import 'package:pdf/widgets.dart' as pw;
 
 import '../../core/format.dart';
 import '../../core/models.dart';
+import '../../core/i18n.dart';
 
 /// Montant pour le reçu, avec espaces simples (certaines imprimantes et polices
 /// n'affichent pas l'espace fine insécable du format français).
 String receiptMoney(num amount) => moneyShort(amount).replaceAll(' ', ' ').replaceAll(' ', ' ');
 
-String receiptDate(DateTime d) => DateFormat('dd/MM/yyyy HH:mm', 'fr').format(d.toLocal());
+String receiptDate(DateTime d) => DateFormat('dd/MM/yyyy HH:mm', appLocale).format(d.toLocal());
 
-String paymentLabel(PayMethod? m) => m?.label ?? 'Autre';
+String paymentLabel(PayMethod? m) => m?.label ?? tr('Autre');
 
 /// Ligne « 2 × 3 500 F » (ou « 1,5 × … »).
-String lineDetail(ReceiptLine l) => '${qty(l.quantity)} × ${receiptMoney(l.unitPrice)}';
+String lineDetail(ReceiptLine l) => tr('{0} × {1}', [qty(l.quantity), receiptMoney(l.unitPrice)]);
 
 /// Reçu en texte, pour WhatsApp (*gras* compris par WhatsApp).
 /// « +12 points · solde 17 points » (null si la vente n'a rien changé aux points).
 String? loyaltyLine(SaleLoyalty? l) {
   if (l == null || (l.earned == 0 && l.redeemed == 0)) return null;
   final parts = [
-    if (l.earned > 0) '+${l.earned} point${l.earned > 1 ? 's' : ''}',
-    if (l.redeemed > 0) '${l.redeemed} utilisés',
-    'solde ${l.balance} point${l.balance > 1 ? 's' : ''}',
+    if (l.earned > 0) plural(l.earned, '+{0} point', '+{0} points'),
+    if (l.redeemed > 0) tr('{0} utilisés', [l.redeemed]),
+    plural(l.balance, 'solde {0} point', 'solde {0} points'),
   ];
   return parts.join(' · ');
 }
@@ -41,23 +42,23 @@ const receiptShopLine = 'Commandez en ligne : scannez-moi';
 String receiptText(SaleDetail s, CurrentBusiness b, {String? shopUrl}) {
   final out = StringBuffer()
     ..writeln('*${b.name}*')
-    ..writeln('Reçu ${s.number} - ${receiptDate(s.soldAt)}');
-  if (s.voided) out.writeln('*VENTE ANNULÉE*');
+    ..writeln(tr('Reçu {0} - {1}', [s.number, receiptDate(s.soldAt)]));
+  if (s.voided) out.writeln(tr('*VENTE ANNULÉE*'));
   out.writeln();
   for (final l in s.lines) {
-    out.writeln('${qty(l.quantity)} × ${l.name} : ${receiptMoney(l.total)}');
+    out.writeln(tr('{0} × {1} : {2}', [qty(l.quantity), l.name, receiptMoney(l.total)]));
     for (final t in serialLines(l)) {
       out.writeln('   $t');
     }
   }
   out.writeln();
-  if (s.discount > 0) out.writeln('Réduction : -${receiptMoney(s.discount)}');
-  out.writeln('*Total : ${receiptMoney(s.total)}*');
+  if (s.discount > 0) out.writeln(tr('Réduction : -{0}', [receiptMoney(s.discount)]));
+  out.writeln(tr('*Total : {0}*', [receiptMoney(s.total)]));
   for (final p in s.payments) {
-    out.writeln('Payé (${paymentLabel(p.method)}) : ${receiptMoney(p.amount)}');
+    out.writeln(tr('Payé ({0}) : {1}', [paymentLabel(p.method), receiptMoney(p.amount)]));
   }
-  if (s.outstanding > 0) out.writeln('*Reste à payer : ${receiptMoney(s.outstanding)}*');
-  if (s.creditSettled) out.writeln('Crédit remboursé : soldé');
+  if (s.outstanding > 0) out.writeln(tr('*Reste à payer : {0}*', [receiptMoney(s.outstanding)]));
+  if (s.creditSettled) out.writeln(tr('Crédit remboursé : soldé'));
   final pts = loyaltyLine(s.loyalty);
   if (pts != null) {
     out
@@ -66,19 +67,19 @@ String receiptText(SaleDetail s, CurrentBusiness b, {String? shopUrl}) {
   }
   out
     ..writeln()
-    ..write('Merci de votre confiance !');
+    ..write(tr('Merci de votre confiance !'));
   if (shopUrl != null) {
     out
       ..writeln()
       ..writeln()
-      ..write('🛍️ Commandez en ligne : $shopUrl');
+      ..write(tr('🛍️ Commandez en ligne : {0}', [shopUrl]));
   }
   // Version gratuite : chaque reçu envoyé fait connaître XIM ; Pro l'enlève
   if (!b.isPro) {
     out
       ..writeln()
       ..writeln()
-      ..write('_Reçu fait avec XIM, la caisse gratuite des commerçants_');
+      ..write(tr('_Reçu fait avec XIM, la caisse gratuite des commerçants_'));
   }
   return out.toString();
 }
@@ -113,7 +114,7 @@ Future<List<int>> buildReceiptPdf(
       logoImage = null; // image illisible : reçu sans logo
     }
   }
-  final doc = pw.Document(title: 'Reçu ${s.number}', author: b.name, creator: 'XIM');
+  final doc = pw.Document(title: tr('Reçu {0}', [s.number]), author: b.name, creator: 'XIM');
   final base = pw.TextStyle(font: f.regular, fontSize: 8.5);
   final bold = pw.TextStyle(font: f.bold, fontSize: 8.5);
   pw.Widget row(String left, String right, {pw.TextStyle? style}) => pw.Padding(
@@ -160,44 +161,44 @@ Future<List<int>> buildReceiptPdf(
           ),
           for (final line in [
             [b.address, b.city].whereType<String>().where((x) => x.isNotEmpty).join(', '),
-            if (b.phone != null) 'Tél. ${b.phone}',
+            if (b.phone != null) tr('Tél. {0}', [b.phone]),
             if (b.ninea != null) '${b.country.taxIdLabel} ${b.ninea}',
           ].where((x) => x.isNotEmpty))
             pw.Text(line, textAlign: pw.TextAlign.center, style: base.copyWith(fontSize: 7.5)),
           dash(),
-          pw.Text('REÇU ${s.number}', textAlign: pw.TextAlign.center, style: bold.copyWith(fontSize: 10)),
+          pw.Text(tr('REÇU {0}', [s.number]), textAlign: pw.TextAlign.center, style: bold.copyWith(fontSize: 10)),
           pw.Text(receiptDate(s.soldAt), textAlign: pw.TextAlign.center, style: base),
           if (s.voided)
             pw.Padding(
               padding: const pw.EdgeInsets.only(top: 4),
-              child: pw.Text('VENTE ANNULÉE', textAlign: pw.TextAlign.center, style: bold.copyWith(fontSize: 11)),
+              child: pw.Text(tr('VENTE ANNULÉE'), textAlign: pw.TextAlign.center, style: bold.copyWith(fontSize: 11)),
             ),
           pw.SizedBox(height: 4),
-          if (s.cashierName != null) row('Vendeur', s.cashierName!),
-          if (s.customer != null) row('Client', s.customer!.name),
+          if (s.cashierName != null) row(tr('Vendeur'), s.cashierName!),
+          if (s.customer != null) row(tr('Client'), s.customer!.name),
           dash(),
           for (final l in s.lines) ...[
             pw.Text(l.name, style: bold),
             row(lineDetail(l), receiptMoney(l.total)),
-            if (l.discount > 0) row('  Réduction', '-${receiptMoney(l.discount)}'),
+            if (l.discount > 0) row(tr('  Réduction'), '-${receiptMoney(l.discount)}'),
             for (final t in serialLines(l)) pw.Text('  $t', style: base),
           ],
           dash(),
           if (s.discount > 0) ...[
-            row('Sous-total', receiptMoney(s.subtotal)),
-            row('Réduction', '-${receiptMoney(s.discount)}'),
+            row(tr('Sous-total'), receiptMoney(s.subtotal)),
+            row(tr('Réduction'), '-${receiptMoney(s.discount)}'),
           ],
           row('TOTAL', receiptMoney(s.total), style: bold.copyWith(fontSize: 11)),
           pw.SizedBox(height: 3),
-          for (final p in s.payments) row('Payé (${paymentLabel(p.method)})', receiptMoney(p.amount)),
-          if (s.outstanding > 0) row('Reste à payer', receiptMoney(s.outstanding), style: bold),
-          if (s.creditSettled) row('Crédit remboursé', 'Soldé', style: bold),
+          for (final p in s.payments) row(tr('Payé ({0})', [paymentLabel(p.method)]), receiptMoney(p.amount)),
+          if (s.outstanding > 0) row(tr('Reste à payer'), receiptMoney(s.outstanding), style: bold),
+          if (s.creditSettled) row(tr('Crédit remboursé'), tr('Soldé'), style: bold),
           if (loyaltyLine(s.loyalty) != null) ...[
             pw.SizedBox(height: 3),
-            pw.Text('Fidélité : ${loyaltyLine(s.loyalty)}', style: base),
+            pw.Text(tr('Fidélité : {0}', [loyaltyLine(s.loyalty)]), style: base),
           ],
           dash(),
-          pw.Text('Merci de votre confiance !', textAlign: pw.TextAlign.center, style: bold),
+          pw.Text(tr('Merci de votre confiance !'), textAlign: pw.TextAlign.center, style: bold),
           pw.SizedBox(height: 2),
           // Boutique en ligne : le client scanne pour recommander
           if (shopUrl != null) ...[
@@ -215,7 +216,7 @@ Future<List<int>> buildReceiptPdf(
             pw.SizedBox(height: 2),
           ],
           if (!b.isPro)
-            pw.Text('Reçu émis avec XIM', textAlign: pw.TextAlign.center, style: base.copyWith(fontSize: 6.5)),
+            pw.Text(tr('Reçu émis avec XIM'), textAlign: pw.TextAlign.center, style: base.copyWith(fontSize: 6.5)),
         ],
       ),
     ),
@@ -226,10 +227,10 @@ Future<List<int>> buildReceiptPdf(
 /// Nom de fichier du PDF : « Recu-VEN-2026-0004.pdf ».
 String receiptFileName(SaleDetail s) => 'Recu-${s.number}.pdf';
 
-final _warrantyDay = DateFormat('d/MM/yyyy', 'fr');
+DateFormat get _warrantyDay => DateFormat('d/MM/yyyy', appLocale);
 
 /// Téléphonie : IMEI vendus et fin de garantie, sous la ligne du reçu.
 List<String> serialLines(ReceiptLine l) => [
-  if (l.serials.isNotEmpty) 'IMEI / N° de série : ${l.serials.join(', ')}',
-  if (l.warrantyUntil != null) 'Garantie jusqu’au ${_warrantyDay.format(l.warrantyUntil!)}',
+  if (l.serials.isNotEmpty) tr('IMEI / N° de série : {0}', [l.serials.join(', ')]),
+  if (l.warrantyUntil != null) tr('Garantie jusqu’au {0}', [_warrantyDay.format(l.warrantyUntil!)]),
 ];
