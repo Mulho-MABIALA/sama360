@@ -194,16 +194,23 @@ export class AuthService {
         this.logger.log(`Compte ${user.id} restauré à la reconnexion`);
       }
 
-      await tx
+      const joined = await tx
         .update(memberships)
         .set({ status: 'active' })
-        .where(and(eq(memberships.userId, user.id), eq(memberships.status, 'invited')));
+        .where(and(eq(memberships.userId, user.id), eq(memberships.status, 'invited')))
+        .returning({ businessId: memberships.businessId });
 
       const newDevice = existing && deviceId ? await this.isNewDevice(tx, user.id, deviceId) : false;
       const tokens = await this.issueTokens(tx, user.id, deviceId);
       return {
         ok: true as const,
         newDevice: newDevice ? { userId: user.id, deviceId: deviceId! } : null,
+        joined: {
+          userId: user.id,
+          phone: user.phone,
+          name: user.fullName,
+          businessIds: joined.map((j) => j.businessId),
+        },
         session: {
           ...tokens,
           isNewUser: !user.fullName,
@@ -222,7 +229,28 @@ export class AuthService {
         this.logger.warn(`Alerte nouvel appareil non envoyée : ${(e as Error).message}`),
       );
     }
+    // Invitation acceptée : le patron sait que son vendeur est bien connecté
+    for (const businessId of result.joined.businessIds) {
+      await this.notifyJoined(businessId, result.joined).catch((e) =>
+        this.logger.warn(`Alerte « a rejoint l’équipe » non envoyée : ${(e as Error).message}`),
+      );
+    }
     return result.session;
+  }
+
+  private notifyJoined(businessId: string, who: { userId: string; phone: string; name: string | null }) {
+    const label = who.name?.trim() || displayPhone(who.phone);
+    return this.dbs.withTenant(businessId, (tx) =>
+      this.notifications.push(tx, businessId, {
+        kind: 'member_joined',
+        title: `${label} a rejoint votre équipe`,
+        body: 'L’invitation est acceptée : il ou elle peut maintenant vendre avec son propre accès.',
+        link: '/team',
+        audience: 'members:read',
+        actorId: who.userId,
+        dedupeKey: `member_joined:${who.userId}`,
+      }),
+    );
   }
 
   /**
@@ -422,4 +450,17 @@ export function deviceLabel(deviceId: string): string {
       : kind === 'web'
         ? 'un navigateur web'
         : 'un nouvel appareil';
+}
+
+/** « +221 77 123 45 67 » pour un numéro E.164 (groupes de 2 après l'indicatif). */
+function displayPhone(phone: string): string {
+  const m = /^\+(\d{3})(\d+)$/.exec(phone);
+  if (!m) return phone;
+  const rest = m[2];
+  // 9 chiffres (Sénégal, Congo) : 77 123 45 67 ; sinon par paires (Côte d'Ivoire : 07 07 12 34 56)
+  const groups =
+    rest.length === 9
+      ? [rest.slice(0, 2), rest.slice(2, 5), ...(rest.slice(5).match(/\d{2}/g) ?? [])]
+      : (rest.match(/\d{1,2}/g) ?? []);
+  return [`+${m[1]}`, ...groups].join(' ');
 }

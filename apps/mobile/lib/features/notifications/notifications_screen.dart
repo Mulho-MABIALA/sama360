@@ -38,6 +38,15 @@ const tabRoutes = {'/', '/pos', '/stock', '/customers'};
   'stock_expiring' => (Icons.hourglass_bottom_rounded, const Color(0xFFE0533D)),
   'purchase_expected' => (Icons.local_shipping_rounded, const Color(0xFF2F6FDB)),
   'new_device' => (Icons.phonelink_lock_rounded, const Color(0xFFC62828)),
+  'stock_out' => (Icons.remove_shopping_cart_rounded, const Color(0xFFC62828)),
+  'big_discount' => (Icons.percent_rounded, const Color(0xFFD9822B)),
+  'supplier_debt' => (Icons.local_shipping_rounded, const Color(0xFF7A5AF8)),
+  'shop_order_waiting' => (Icons.hourglass_top_rounded, const Color(0xFFD9822B)),
+  'courier_cash' => (Icons.two_wheeler_rounded, const Color(0xFFD9822B)),
+  'member_joined' => (Icons.group_add_rounded, AppColors.green),
+  'no_sales_today' => (Icons.point_of_sale_rounded, const Color(0xFF6B7280)),
+  'free_limit' => (Icons.workspace_premium_rounded, const Color(0xFFB45309)),
+  'monthly_report' => (Icons.insights_rounded, const Color(0xFF0B7A75)),
   _ => (Icons.notifications_rounded, AppColors.green),
 };
 

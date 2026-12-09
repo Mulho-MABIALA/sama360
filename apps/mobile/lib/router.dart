@@ -267,7 +267,11 @@ final routerProvider = Provider<GoRouter>((ref) {
         path: '/products/:id/variants',
         builder: (_, s) => VariantsScreen(productId: s.pathParameters['id']!),
       ),
-      GoRoute(path: '/reports', builder: (_, _) => const ReportsScreen()),
+      GoRoute(
+        path: '/reports',
+        builder: (_, s) =>
+            ReportsScreen(initialRange: s.uri.queryParameters['period'] == 'lastMonth' ? ReportRange.lastMonth : null),
+      ),
       GoRoute(path: '/deliveries', builder: (_, _) => const DeliveriesScreen()),
       GoRoute(path: '/deliveries/new', builder: (_, _) => const NewDeliveryScreen()),
       GoRoute(path: '/deliveries/couriers', builder: (_, _) => const CouriersScreen()),

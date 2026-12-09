@@ -39,6 +39,15 @@ export const PUSH_KINDS = new Set([
   'stock_expiring',
   'purchase_expected',
   'new_device',
+  'stock_out',
+  'big_discount',
+  'supplier_debt',
+  'shop_order_waiting',
+  'courier_cash',
+  'member_joined',
+  'no_sales_today',
+  'free_limit',
+  'monthly_report',
 ]);
 
 /** Met une notification dans la file d'envoi push (même transaction que sa création). */

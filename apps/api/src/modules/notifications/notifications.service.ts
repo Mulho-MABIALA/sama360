@@ -23,6 +23,7 @@ export const AUDIENCES = [
   'contacts:read',
   'documents:read',
   'business:update',
+  'members:read',
 ] as const;
 export type Audience = (typeof AUDIENCES)[number];
 
@@ -280,6 +281,157 @@ export class NotificationsService {
           audience: 'purchasing:read',
           dedupeKey: `purchase_expected:${today}`,
         });
+      }
+    }
+
+    // Dettes fournisseurs : marchandise reçue il y a plus de 15 jours et pas encore payée (une fois par semaine)
+    if (can('purchasing:read') && now.getUTCHours() >= 7) {
+      const r = (
+        await tx.execute(sql`
+          SELECT count(DISTINCT supplier_id)::int AS suppliers, coalesce(sum(received_total - paid), 0)::bigint AS due
+          FROM purchasing.orders
+          WHERE status IN ('partial', 'received') AND received_total > paid
+            AND received_at < ${now.toISOString()}::timestamptz - interval '15 days'`)
+      ).rows[0] as { suppliers: number; due: string };
+      if (Number(r.due) > 0) {
+        const n = Number(r.suppliers);
+        await this.push(tx, businessId, {
+          kind: 'supplier_debt',
+          title: `Vous devez ${francs(Number(r.due))} ${n > 1 ? `à ${n} fournisseurs` : 'à un fournisseur'}`,
+          body: 'Marchandise reçue il y a plus de 15 jours, pas encore payée. Réglez-la pour garder de bons prix.',
+          link: '/purchases?tab=suppliers',
+          audience: 'purchasing:read',
+          dedupeKey: `supplier_debt:${isoWeek(now)}`,
+        });
+      }
+    }
+
+    // Commande en ligne pas encore confirmée après 30 minutes : le client attend
+    if (can('sales:read')) {
+      const waiting = (
+        await tx.execute(sql`
+          SELECT id, number, customer_name FROM shop.orders
+          WHERE status = 'new' AND created_at < ${now.toISOString()}::timestamptz - interval '30 minutes'
+            AND created_at > ${now.toISOString()}::timestamptz - interval '2 days'
+          ORDER BY created_at LIMIT 5`)
+      ).rows as { id: string; number: string; customer_name: string }[];
+      for (const o of waiting) {
+        await this.push(tx, businessId, {
+          kind: 'shop_order_waiting',
+          title: `${o.customer_name} attend : commande ${o.number}`,
+          body: 'Commande en ligne pas encore confirmée. Confirmez-la vite, ou appelez le client.',
+          link: `/shop/orders/${o.id}`,
+          audience: 'sales:read',
+          dedupeKey: `shop_order_waiting:${o.id}`,
+        });
+      }
+    }
+
+    // Argent encaissé par un livreur et pas remis depuis plus d'un jour
+    if (can('sales:void') && now.getUTCHours() >= 7) {
+      const r = (
+        await tx.execute(sql`
+          SELECT c.name, sum(d.amount_to_collect)::bigint AS amount, count(*) OVER () AS couriers
+          FROM sales.deliveries d JOIN sales.couriers c ON c.id = d.courier_id
+          WHERE d.status = 'delivered' AND NOT d.settled AND d.amount_to_collect > 0
+            AND d.delivered_at < ${now.toISOString()}::timestamptz - interval '1 day'
+          GROUP BY c.id, c.name ORDER BY amount DESC LIMIT 1`)
+      ).rows[0] as { name: string; amount: string; couriers: number } | undefined;
+      if (r) {
+        const n = Number(r.couriers);
+        await this.push(tx, businessId, {
+          kind: 'courier_cash',
+          title:
+            n === 1
+              ? `${r.name} a encore ${francs(Number(r.amount))} à vous remettre`
+              : `${n} livreurs ont encore de l’argent à vous remettre`,
+          body:
+            n === 1
+              ? 'Encaissé sur des livraisons d’hier ou avant. À la remise : « Argent reçu ».'
+              : `Dont ${r.name} : ${francs(Number(r.amount))}. À la remise : « Argent reçu ».`,
+          link: '/deliveries/couriers',
+          audience: 'sales:void',
+          dedupeKey: `courier_cash:${today}`,
+        });
+      }
+    }
+
+    // 14 h sans aucune vente, un jour où la boutique vend d'habitude : petit rappel
+    if (can('sales:create') && now.getUTCHours() >= 14 && now.getUTCHours() < 18) {
+      const r = (
+        await tx.execute(sql`
+          SELECT
+            (SELECT count(*)::int FROM sales.sales WHERE sold_at >= ${today}::date) AS today,
+            (SELECT count(DISTINCT sold_at::date)::int FROM sales.sales
+              WHERE status = 'completed' AND sold_at >= ${today}::date - 28 AND sold_at < ${today}::date
+                AND extract(isodow FROM sold_at) = extract(isodow FROM ${today}::date)) AS usual`)
+      ).rows[0] as { today: number; usual: number };
+      if (Number(r.today) === 0 && Number(r.usual) >= 2) {
+        await this.push(tx, businessId, {
+          kind: 'no_sales_today',
+          title: 'Pas encore de vente aujourd’hui',
+          body: 'D’habitude, vous vendez ce jour-là. Pensez à noter vos ventes dans la caisse au fil de la journée.',
+          link: '/pos',
+          audience: 'sales:create',
+          dedupeKey: `no_sales_today:${today}`,
+        });
+      }
+    }
+
+    // Rapport du mois : les premiers jours du mois, s'il y a eu des ventes le mois dernier
+    if (can('reports:read') && now.getUTCDate() <= 3 && now.getUTCHours() >= 7) {
+      const first = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1));
+      const prev = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - 1, 1));
+      const r = (
+        await tx.execute(sql`
+          SELECT count(*)::int AS n, coalesce(sum(total), 0)::bigint AS revenue FROM sales.sales
+          WHERE status = 'completed' AND sold_at >= ${prev.toISOString()} AND sold_at < ${first.toISOString()}`)
+      ).rows[0] as { n: number; revenue: string };
+      if (Number(r.n) > 0) {
+        const month = new Intl.DateTimeFormat('fr-FR', { month: 'long', timeZone: 'UTC' }).format(prev);
+        await this.push(tx, businessId, {
+          kind: 'monthly_report',
+          title: `Votre bilan de ${month} est prêt`,
+          body: `${fcfa(Number(r.revenue))} de ventes (${plural(Number(r.n), 'vente', 'ventes')}). Bénéfice, dépenses et meilleurs produits : à partager en PDF.`,
+          link: '/reports?period=lastMonth',
+          audience: 'reports:read',
+          dedupeKey: `monthly_report:${prev.toISOString().slice(0, 7)}`,
+        });
+      }
+    }
+
+    // Offre gratuite presque pleine (produits) : à 80 % puis à 100 % de la limite
+    if (can('business:update')) {
+      const sub = (
+        await tx.execute(sql`
+          SELECT plan, status, current_period_end AS "currentPeriodEnd"
+          FROM core.subscriptions WHERE business_id = ${businessId}`)
+      ).rows[0] as unknown as SubscriptionRow | undefined;
+      if (!effectivePlan(sub, now).pro) {
+        const n = Number(
+          (
+            (
+              await tx.execute(
+                sql`SELECT count(*)::int AS n FROM catalog.products WHERE deleted_at IS NULL AND parent_id IS NULL`,
+              )
+            ).rows[0] as { n: number }
+          ).n,
+        );
+        const max = FREE_LIMITS.products;
+        const step = n >= max ? 'full' : n >= Math.ceil(max * 0.8) ? 'near' : null;
+        if (step) {
+          await this.push(tx, businessId, {
+            kind: 'free_limit',
+            title: step === 'full' ? `Limite gratuite atteinte : ${max} produits` : `${n} produits sur ${max} gratuits`,
+            body:
+              step === 'full'
+                ? `Pour en ajouter d’autres, passez à XIM Pro : produits illimités, dès ${fcfa(PRO_PRICES.weekly)} la semaine.`
+                : `Bientôt la limite de l’offre gratuite. Avec XIM Pro, produits illimités dès ${fcfa(PRO_PRICES.weekly)} la semaine.`,
+            link: '/pro?feature=catalog',
+            audience: 'business:update',
+            dedupeKey: `free_limit:${step}`,
+          });
+        }
       }
     }
 

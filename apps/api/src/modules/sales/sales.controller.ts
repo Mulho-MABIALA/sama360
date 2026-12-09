@@ -120,7 +120,11 @@ export class SalesController {
       t.businessId,
       user.id,
       { ...input, locationId: locationFor(t, input.locationId) },
-      { alertPriceChanges: !hasPermission(t.permissions, 'catalog:write') },
+      {
+        alertPriceChanges: !hasPermission(t.permissions, 'catalog:write'),
+        // Grosse remise du gérant : le propriétaire est prévenu
+        alertDiscounts: !hasPermission(t.permissions, 'business:update'),
+      },
     );
     res.status(result.created ? 201 : 200);
     return result.sale;

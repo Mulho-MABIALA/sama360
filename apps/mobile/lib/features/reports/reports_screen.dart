@@ -54,7 +54,10 @@ String periodLabel(DateTime from, DateTime to) {
 String expenseLabel(String c) => c.isEmpty ? c : '${c[0].toUpperCase()}${c.substring(1)}';
 
 class ReportsScreen extends ConsumerStatefulWidget {
-  const ReportsScreen({super.key, this.now});
+  const ReportsScreen({super.key, this.now, this.initialRange});
+
+  /// Période ouverte au départ (notification « rapport du mois » : le mois dernier).
+  final ReportRange? initialRange;
 
   /// Date du jour (remplaçable dans les tests).
   final DateTime? now;
@@ -63,7 +66,7 @@ class ReportsScreen extends ConsumerStatefulWidget {
 }
 
 class _ReportsScreenState extends ConsumerState<ReportsScreen> {
-  ReportRange _range = ReportRange.week;
+  late ReportRange _range = widget.initialRange ?? ReportRange.week;
   ({DateTime from, DateTime to})? _custom;
   bool _exporting = false;
 

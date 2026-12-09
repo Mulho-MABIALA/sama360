@@ -37,16 +37,17 @@ export class NotificationEventHandlers {
   @OnDomainEvent('stock.low')
   async stockLow(event: StockLow, tx: Tx): Promise<void> {
     const p = event.payload;
+    const out = p.onHand <= 0;
     await this.notifications.push(tx, event.businessId, {
-      kind: 'stock_low',
-      title: p.onHand <= 0 ? `Rupture : ${p.name}` : `Stock bas : ${p.name}`,
+      kind: out ? 'stock_out' : 'stock_low',
+      title: out ? `Rupture : ${p.name}` : `Stock bas : ${p.name}`,
       body:
         p.onHand <= 0
           ? 'Plus aucune unité en stock. Pensez à recommander.'
           : `Il en reste ${p.onHand} (seuil d’alerte : ${p.threshold}).`,
       link: `/products/${p.productId}`,
       audience: 'inventory:read',
-      dedupeKey: `stock_low:${p.productId}:${dayKey(new Date(event.occurredAt))}`,
+      dedupeKey: `${out ? 'stock_out' : 'stock_low'}:${p.productId}:${dayKey(new Date(event.occurredAt))}`,
       createdAt: new Date(event.occurredAt),
     });
   }

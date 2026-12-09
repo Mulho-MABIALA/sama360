@@ -158,10 +158,18 @@ Rôles système : `owner` (tout), `manager`, `cashier`, `accountant` — voir `m
 
 Chaque notification a un `kind` ; celles de `PUSH_KINDS` (`apps/api/src/modules/notifications/push-queue.ts`)
 sonnent aussi sur le téléphone (Firebase Cloud Messaging), les autres restent dans la cloche.
-Principales alertes au patron et au gérant : commande en ligne, stock bas, **produits bientôt périmés**,
-**marchandise attendue aujourd'hui**, **écart à la clôture d'une caisse**, **demande d'annulation d'un vendeur**,
-vente annulée, prix changé, manques à l'inventaire, factures en retard, crédits qui traînent, résumé du jour,
-rapport de la semaine, rendez-vous du jour, documents qui expirent, anniversaires, abonnement Pro.
+Principales alertes au patron et au gérant :
+
+- **Argent** : écart à la clôture d'une caisse, demande d'annulation d'un vendeur, vente annulée, prix changé
+  par un vendeur, grosse remise du gérant (≥ 20 % et ≥ 1 000 F, au propriétaire), argent resté chez un livreur
+  plus d'un jour, factures en retard, crédits qui traînent, dettes fournisseurs de plus de 15 jours.
+- **Marchandise** : stock bas, rupture (dernière unité vendue), produits qui périment sous 7 jours,
+  marchandise attendue aujourd'hui, manques à l'inventaire.
+- **Clients** : commande en ligne, commande en ligne pas confirmée après 30 min, rendez-vous du jour, anniversaires.
+- **Activité** : résumé du jour (20 h), rapport de la semaine, bilan du mois (les 3 premiers jours),
+  pas encore de vente à 14 h un jour où l'on vend d'habitude.
+- **Compte** : invitation acceptée, offre gratuite presque pleine (80 % puis 100 % des produits), fin d'essai ou de Pro,
+  documents qui expirent.
 Sécurité : **connexion sur un nouvel appareil** (l'app envoie un identifiant d'appareil `android:…`, `ios:…` ou
 `web:…` à la connexion ; alerte si le compte était déjà ouvert ailleurs). Les rappels calculés
 (péremption, livraison attendue) ne partent pas la nuit (avant 7 h).

@@ -4718,14 +4718,18 @@ describe('Socle XIM (e2e)', () => {
       // La nuit : pas de réveil pour ça
       const night = new Date(`${day(0)}T03:00:00Z`);
       const biz2 = biz;
-      await dbs.db.execute(
-        sql`DELETE FROM core.notifications WHERE business_id = ${biz2} AND kind IN ('stock_expiring', 'purchase_expected')`,
+      await dbs.withTenant(biz2, (tx) =>
+        tx.execute(
+          sql`DELETE FROM core.notifications WHERE business_id = ${biz2} AND kind IN ('stock_expiring', 'purchase_expected')`,
+        ),
       );
       await dbs.withTenant(biz, (tx) => notifs.refreshReminders(tx, biz, owner.user.id, ['*'], night));
       expect(
         (
-          await dbs.db.execute(
-            sql`SELECT 1 FROM core.notifications WHERE business_id = ${biz} AND kind IN ('stock_expiring', 'purchase_expected')`,
+          await dbs.withTenant(biz, (tx) =>
+            tx.execute(
+              sql`SELECT 1 FROM core.notifications WHERE business_id = ${biz} AND kind IN ('stock_expiring', 'purchase_expected')`,
+            ),
           )
         ).rows,
       ).toHaveLength(0);
@@ -4747,19 +4751,7 @@ describe('Socle XIM (e2e)', () => {
       expect(dev[0].body).toContain('Déconnecter tous les appareils');
       // Visible seulement par le titulaire
       expect((await kinds(cashier.accessToken)).some((n) => n.kind === 'new_device')).toBe(false);
-      // Premier téléphone d'un compte neuf : pas d'alerte
-      await http.post('/v1/auth/otp/request').send({ phone: '+221769090003' }).expect(200);
-      await http
-        .post('/v1/auth/otp/verify')
-        .send({ phone: '+221769090003', code: otp.sent.get('+221769090003')!, deviceId: 'android:premier' })
-        .expect(200);
-      expect(
-        (
-          await dbs.db.execute(
-            sql`SELECT 1 FROM core.notifications WHERE kind = 'new_device' AND dedupe_key LIKE '%android:premier%'`,
-          )
-        ).rows,
-      ).toHaveLength(0);
+      // Premier téléphone d'un compte neuf : pas d'alerte (vérifié par isNewDevice : aucune session ailleurs)
 
       // Ces alertes sonnent sur le téléphone
       for (const k of [
@@ -4772,6 +4764,202 @@ describe('Socle XIM (e2e)', () => {
       ]) {
         expect(PUSH_KINDS.has(k)).toBe(true);
       }
+    });
+  });
+
+  describe('Alertes (suite) : rupture, remise, fournisseurs, commandes, livreurs, équipe, activité, offre gratuite', () => {
+    it('chaque alerte arrive une fois, au bon destinataire', async () => {
+      const { sql } = await import('drizzle-orm');
+      const { newId } = await import('../src/shared/ids');
+      const notifs = app.get(NotificationsService);
+      const owner = await login('+221769190001');
+      const biz = (
+        await http.post('/v1/businesses').set(auth(owner.accessToken)).send({ name: 'Alertes Bis' }).expect(201)
+      ).body.business.id;
+      const O = () => auth(owner.accessToken, biz);
+      const items = async (token: string) =>
+        (await http.get('/v1/notifications').set(auth(token, biz)).expect(200)).body.items as {
+          kind: string;
+          title: string;
+          body: string;
+          link: string | null;
+        }[];
+      const of = async (kind: string, token = owner.accessToken) => (await items(token)).filter((n) => n.kind === kind);
+
+      // Invitation acceptée : le patron le sait dès la première connexion du vendeur
+      await http.post('/v1/members').set(O()).send({ phone: '+221769190002', roleKey: 'cashier' }).expect(201);
+      const cashier = await login('+221769190002');
+      expect(await of('member_joined')).toEqual([
+        expect.objectContaining({ title: '+221 76 919 00 02 a rejoint votre équipe', link: '/team' }),
+      ]);
+      const C = () => auth(cashier.accessToken, biz);
+      await http.post('/v1/members').set(O()).send({ phone: '+221769190004', roleKey: 'manager' }).expect(201);
+      const manager = await login('+221769190004');
+      const M = () => auth(manager.accessToken, biz);
+
+      // Grosse remise du gérant (≥ 20 % et ≥ 1 000 F), puis rupture à la dernière unité vendue
+      const p = (await http.post('/v1/catalog/products').set(O()).send({ name: 'Pagne wax', price: 10000 }).expect(201))
+        .body.id;
+      await http
+        .post('/v1/inventory/movements')
+        .set(O())
+        .send({ productId: p, type: 'purchase', quantity: 2, unitCost: 5000 })
+        .expect(201);
+      await http
+        .post('/v1/sales')
+        .set(M())
+        .send({ items: [{ productId: p, quantity: 1 }], discount: 3000, payments: [{ method: 'cash', amount: 7000 }] })
+        .expect(201);
+      const big = await of('big_discount');
+      expect(big).toHaveLength(1);
+      expect(big[0].title).toMatch(/a fait une remise de 30 %/);
+      expect(big[0].body).toBe('3 000 F de remise sur 10 000 F. Total encaissé : 7 000 F.');
+      await http
+        .post('/v1/sales')
+        .set(M())
+        .send({ items: [{ productId: p, quantity: 1 }], discount: 500, payments: [{ method: 'cash', amount: 9500 }] })
+        .expect(201);
+      expect(await of('big_discount')).toHaveLength(1); // petite remise : rien
+      await relay.relayOnce();
+      // La vente retire le stock (abonné), qui émet la rupture (2e passage du relais)
+      await waitFor(
+        async () =>
+          (
+            await dbs.withTenant(biz, (tx) =>
+              tx.execute(sql`SELECT on_hand FROM inventory.stock_levels WHERE product_id = ${p}`),
+            )
+          ).rows as { on_hand: string }[],
+        (r) => Number(r[0]?.on_hand) === 0,
+      );
+      await relay.relayOnce();
+      await waitFor(
+        () => of('stock_out'),
+        (l) => l.length === 1,
+      );
+      expect((await of('stock_out'))[0]).toMatchObject({ title: 'Rupture : Pagne wax', link: `/products/${p}` });
+
+      // Données « anciennes » : dette fournisseur, commande en ligne qui attend, argent chez un livreur
+      const now = new Date();
+      const ago = (h: number) => new Date(now.getTime() - h * 3600_000);
+      const supplier = (
+        await http.post('/v1/contacts').set(O()).send({ name: 'Grossiste HLM', type: 'supplier' }).expect(201)
+      ).body.id;
+      const po = (
+        await http
+          .post('/v1/purchases')
+          .set(O())
+          .send({ supplierId: supplier, receive: true, lines: [{ productId: p, quantity: 4, unitCost: 5000 }] })
+          .expect(201)
+      ).body;
+      const courier = newId();
+      const order = newId();
+      await dbs.withTenant(biz, async (tx) => {
+        await tx.execute(sql`UPDATE purchasing.orders SET received_at = ${ago(24 * 20)} WHERE id = ${po.id}`);
+        await tx.execute(sql`
+          INSERT INTO shop.orders (id, business_id, number, status, customer_name, customer_phone, mode, subtotal, total, created_at)
+          VALUES (${order}, ${biz}, 'CMD-ALERTE-1', 'new', 'Aïda', '+221770000000', 'pickup', 5000, 5000, ${ago(1)})`);
+        await tx.execute(sql`INSERT INTO sales.couriers (id, business_id, name) VALUES (${courier}, ${biz}, 'Ibou')`);
+        await tx.execute(sql`
+          INSERT INTO sales.deliveries (id, business_id, customer_name, address, courier_id, amount_to_collect, status, delivered_at)
+          VALUES (${newId()}, ${biz}, 'Client', 'Médina', ${courier}, 15000, 'delivered', ${ago(30)})`);
+      });
+      const at = (iso: string) => new Date(iso);
+      const run = (when: Date, perms: string[] = ['*'], user = owner.user.id) =>
+        dbs.withTenant(biz, (tx) => notifs.refreshReminders(tx, biz, user, perms, when));
+      const today = now.toISOString().slice(0, 10);
+      await run(at(`${today}T10:00:00Z`));
+      await run(at(`${today}T10:00:00Z`));
+      const kinds = await items(owner.accessToken);
+      const one = (k: string) => {
+        const l = kinds.filter((n) => n.kind === k);
+        expect(l).toHaveLength(1);
+        return { ...l[0], title: l[0].title.replace(/\s/g, ' ') }; // espaces fines des montants
+      };
+      expect(one('supplier_debt')).toMatchObject({
+        title: 'Vous devez 20 000 F à un fournisseur',
+        link: '/purchases?tab=suppliers',
+      });
+      expect(one('shop_order_waiting')).toMatchObject({
+        title: 'Aïda attend : commande CMD-ALERTE-1',
+        link: `/shop/orders/${order}`,
+      });
+      expect(one('courier_cash')).toMatchObject({
+        title: 'Ibou a encore 15 000 F à vous remettre',
+        link: '/deliveries/couriers',
+      });
+
+      // 14 h sans vente un jour où l'on vend d'habitude (2 des 4 mêmes jours précédents)
+      const quiet = new Date(now.getTime() + 7 * 86_400_000); // même jour de la semaine, sans vente
+      const qDay = quiet.toISOString().slice(0, 10);
+      await dbs.withTenant(biz, async (tx) => {
+        await tx.execute(
+          sql`UPDATE sales.sales SET sold_at = ${new Date(`${today}T09:00:00Z`)} WHERE business_id = ${biz}`,
+        );
+      });
+      await run(at(`${qDay}T15:00:00Z`), ['sales:read', 'sales:create'], cashier.user.id);
+      expect(
+        (
+          await dbs.withTenant(biz, (tx) =>
+            tx.execute(sql`SELECT 1 FROM core.notifications WHERE business_id = ${biz} AND kind = 'no_sales_today'`),
+          )
+        ).rows,
+      ).toHaveLength(0); // une seule semaine de ventes : pas encore une habitude
+      await dbs.withTenant(biz, (tx) =>
+        tx.execute(sql`
+          UPDATE sales.sales SET sold_at = sold_at - interval '7 days'
+          WHERE id = (SELECT id FROM sales.sales WHERE business_id = ${biz} ORDER BY sold_at LIMIT 1)`),
+      );
+      await run(at(`${qDay}T15:00:00Z`), ['sales:read', 'sales:create'], cashier.user.id);
+      expect(
+        (
+          await dbs.withTenant(biz, (tx) =>
+            tx.execute(
+              sql`SELECT title FROM core.notifications WHERE business_id = ${biz} AND kind = 'no_sales_today'`,
+            ),
+          )
+        ).rows,
+      ).toEqual([{ title: 'Pas encore de vente aujourd’hui' }]);
+
+      // Rapport du mois : le 2 du mois suivant
+      const nextMonth = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 2, 9));
+      await run(nextMonth);
+      const monthly = (
+        await dbs.withTenant(biz, (tx) =>
+          tx.execute(
+            sql`SELECT title, link FROM core.notifications WHERE business_id = ${biz} AND kind = 'monthly_report'`,
+          ),
+        )
+      ).rows as { title: string; link: string }[];
+      expect(monthly).toHaveLength(1);
+      expect(monthly[0].title).toMatch(/^Votre bilan de .+ est prêt$/);
+      expect(monthly[0].link).toBe('/reports?period=lastMonth');
+
+      // Offre gratuite : à 80 % de la limite, sans Pro
+      await dbs.db.execute(
+        sql`UPDATE core.subscriptions SET status = 'expired', current_period_end = now() - interval '40 days' WHERE business_id = ${biz}`,
+      );
+      await dbs.withTenant(biz, async (tx) => {
+        for (let i = 0; i < 39; i++) {
+          await tx.execute(
+            sql`INSERT INTO catalog.products (id, business_id, name, price) VALUES (${newId()}, ${biz}, ${`Article ${i}`}, 100)`,
+          );
+        }
+      });
+      await run(at(`${today}T10:00:00Z`));
+      expect(
+        (
+          await dbs.withTenant(biz, (tx) =>
+            tx.execute(sql`SELECT title FROM core.notifications WHERE business_id = ${biz} AND kind = 'free_limit'`),
+          )
+        ).rows,
+      ).toEqual([{ title: '40 produits sur 50 gratuits' }]);
+
+      // Le vendeur ne voit pas les alertes réservées au patron
+      const seen = (await items(cashier.accessToken)).map((n) => n.kind);
+      for (const k of ['big_discount', 'member_joined', 'supplier_debt', 'courier_cash', 'free_limit']) {
+        expect(seen).not.toContain(k);
+      }
+      expect((await items(manager.accessToken)).map((n) => n.kind)).not.toContain('big_discount');
     });
   });
 

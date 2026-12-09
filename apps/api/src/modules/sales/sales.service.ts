@@ -44,6 +44,9 @@ export interface CreateSaleInput {
   locationId?: string | null;
 }
 
+/** Remise d'un gérant signalée au propriétaire : au moins 20 % de la vente et 1 000 F. */
+export const BIG_DISCOUNT_SHARE = 0.2;
+export const BIG_DISCOUNT_MIN = 1000;
 @Injectable()
 export class SalesService {
   constructor(
@@ -63,7 +66,7 @@ export class SalesService {
     businessId: string,
     cashierId: string,
     input: CreateSaleInput,
-    opts: { skipStockCheck?: boolean; alertPriceChanges?: boolean } = {},
+    opts: { skipStockCheck?: boolean; alertPriceChanges?: boolean; alertDiscounts?: boolean } = {},
   ) {
     return this.dbs.withTenant(businessId, async (tx) => {
       if (input.id) {
@@ -294,6 +297,24 @@ export class SalesService {
           actorId: cashierId,
           dedupeKey: `price_changed:${id}`,
         });
+      }
+
+      // Grosse remise faite par un gérant (hors fidélité) : le propriétaire est prévenu
+      if (opts.alertDiscounts) {
+        const gross = totals.lines.reduce((s, l) => s + Math.round(l.quantity * l.unitPrice), 0);
+        const manual = totals.lines.reduce((s, l) => s + l.discount, 0) + (input.discount ?? 0);
+        if (manual >= BIG_DISCOUNT_MIN && gross > 0 && manual / gross >= BIG_DISCOUNT_SHARE) {
+          const [who] = await tx.select({ name: users.fullName }).from(users).where(eq(users.id, cashierId));
+          await this.notifications.push(tx, businessId, {
+            kind: 'big_discount',
+            title: `${who?.name ?? 'Le gérant'} a fait une remise de ${Math.round((manual / gross) * 100)} % (${number})`,
+            body: `${fcfa(manual)} de remise sur ${fcfa(gross)}. Total encaissé : ${fcfa(totals.total)}.`,
+            link: `/sales/${id}`,
+            audience: 'business:update',
+            actorId: cashierId,
+            dedupeKey: `big_discount:${id}`,
+          });
+        }
       }
 
       await this.outbox.record(tx, {

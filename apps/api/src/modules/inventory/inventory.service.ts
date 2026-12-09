@@ -125,7 +125,8 @@ export class InventoryService {
         .from(products)
         .where(eq(products.id, m.productId))
         .limit(1);
-      if (p && before > p.threshold && after <= p.threshold) {
+      // Passage sous le seuil, ou rupture (dernière unité vendue) même si le seuil était déjà franchi
+      if (p && ((before > p.threshold && after <= p.threshold) || (before > 0 && after <= 0))) {
         await this.outbox.record(tx, {
           type: 'stock.low',
           businessId: m.businessId,
