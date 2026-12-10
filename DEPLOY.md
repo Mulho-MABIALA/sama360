@@ -23,6 +23,12 @@ aucune carte bancaire nécessaire).
 environ une minute à se réveiller (la première ouverture de l'app est lente) ; 750 heures par mois.
 Pour de vrais clients, passer le service web en « Starter » : il ne s'endort plus.
 
+Pendant qu'il dort, **aucune notification ne part** : les rappels (stock bas, crédits en retard, caisse
+restée ouverte, bilan…) et la file des notifications push tournent dans le serveur lui-même. En attendant
+Starter, le workflow GitHub `.github/workflows/wake.yml` réveille l'API toutes les heures de 8 h à 20 h
+(heure de Dakar) : chaque réveil lance les rappels de l'heure (environ 100 heures de Render par mois).
+À supprimer une fois en Starter.
+
 Vérifier les prix du moment sur les sites de chaque service.
 
 ---

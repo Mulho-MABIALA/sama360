@@ -1,0 +1,32 @@
+# Réveil de l'API XIM, toutes les heures de 08:07 à 20:07 UTC (heure de Dakar).
+# Sur l'offre gratuite de Render, le serveur s'endort après 15 min sans visite : les rappels
+# (stock bas, crédits en retard, caisse ouverte, bilan du jour…) et les notifications push
+# en attente ne partent que s'il est réveillé. Chaque réveil lance les rappels de l'heure.
+# Inutile avec une offre payante (Starter) : supprimer ce fichier ce jour-là.
+# Adresse : variable de dépôt API_URL (Settings → Secrets and variables → Actions → Variables),
+# sinon l'adresse Render par défaut.
+name: Réveil de l'API
+
+on:
+  schedule:
+    - cron: '7 8-20 * * *'
+  workflow_dispatch: {}
+
+permissions: {}
+
+jobs:
+  wake:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Réveiller le serveur
+        env:
+          API_URL: ${{ vars.API_URL || 'https://sama360-api.onrender.com' }}
+        run: |
+          for i in 1 2 3 4 5 6; do
+            if curl -fsS --max-time 90 "$API_URL/health" -o /dev/null; then
+              echo "API réveillée"; exit 0
+            fi
+            echo "Pas encore prête (essai $i), nouvel essai dans 20 s"; sleep 20
+          done
+          echo "::warning::L'API ne répond pas"; exit 1
