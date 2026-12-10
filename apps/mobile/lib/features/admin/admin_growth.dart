@@ -83,6 +83,7 @@ class _AdminOtpScreenState extends ConsumerState<AdminOtpScreen> {
               keyboardType: TextInputType.phone,
               decoration: const InputDecoration(labelText: 'Début du numéro', hintText: '+2217712'),
             ),
+            const SizedBox(height: 14),
             TextField(
               key: const Key('block_reason'),
               controller: reason,
@@ -415,6 +416,7 @@ class AdminAgentsScreen extends ConsumerWidget {
               inputFormatters: [FilteringTextInputFormatter.digitsOnly],
               decoration: InputDecoration(labelText: 'Montant versé (F)', helperText: 'Dû : ${moneyShort(a.due)}'),
             ),
+            const SizedBox(height: 14),
             TextField(
               controller: note,
               decoration: const InputDecoration(labelText: 'Note', hintText: 'ex. Wave du 3 décembre'),
@@ -753,80 +755,92 @@ class _PromoDialogState extends State<_PromoDialog> {
   @override
   Widget build(BuildContext context) => AlertDialog(
     title: const Text('Nouveau code promo'),
-    content: SingleChildScrollView(
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          TextField(
-            key: const Key('promo_new_code'),
-            controller: _code,
-            textCapitalization: TextCapitalization.characters,
-            onChanged: (_) => setState(() {}),
-            decoration: const InputDecoration(labelText: 'Code', hintText: 'TABASKI30'),
-          ),
-          TextField(
-            key: const Key('promo_new_label'),
-            controller: _label,
-            onChanged: (_) => setState(() {}),
-            decoration: const InputDecoration(labelText: 'Description', hintText: 'Offre Tabaski'),
-          ),
-          const SizedBox(height: 10),
-          Wrap(
-            spacing: 6,
-            children: [
-              Pill(
-                key: const Key('promo_kind_days'),
-                label: 'Jours offerts',
-                selected: _kind == 'days',
-                onTap: () => setState(() {
-                  _kind = 'days';
-                  _value.text = '30';
-                }),
-              ),
-              Pill(
-                key: const Key('promo_kind_discount'),
-                label: 'Remise %',
-                selected: _kind == 'discount',
-                onTap: () => setState(() {
-                  _kind = 'discount';
-                  _value.text = '20';
-                }),
-              ),
-            ],
-          ),
-          TextField(
-            key: const Key('promo_new_value'),
-            controller: _value,
-            keyboardType: TextInputType.number,
-            inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-            onChanged: (_) => setState(() {}),
-            decoration: InputDecoration(
-              labelText: _kind == 'days' ? 'Jours de Pro offerts' : 'Remise (%) sur le prochain paiement',
+    content: SizedBox(
+      width: 420,
+      child: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            TextField(
+              key: const Key('promo_new_code'),
+              controller: _code,
+              textCapitalization: TextCapitalization.characters,
+              onChanged: (_) => setState(() {}),
+              decoration: const InputDecoration(labelText: 'Code', hintText: 'TABASKI30'),
             ),
-          ),
-          TextField(
-            key: const Key('promo_new_max'),
-            controller: _max,
-            keyboardType: TextInputType.number,
-            inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-            decoration: const InputDecoration(labelText: 'Utilisations au plus (vide : sans limite)'),
-          ),
-          const SizedBox(height: 8),
-          OutlinedButton.icon(
-            onPressed: () async {
-              final d = await showDatePicker(
-                context: context,
-                firstDate: DateTime.now(),
-                lastDate: DateTime.now().add(const Duration(days: 730)),
-                initialDate: DateTime.now().add(const Duration(days: 30)),
-              );
-              if (d != null) setState(() => _ends = DateTime(d.year, d.month, d.day, 23, 59));
-            },
-            icon: const Icon(Icons.event_rounded, size: 18),
-            label: Text(_ends == null ? 'Date de fin (facultatif)' : 'Jusqu’au ${shortDate(_ends!)}'),
-          ),
-        ],
+            const SizedBox(height: 14),
+            TextField(
+              key: const Key('promo_new_label'),
+              controller: _label,
+              onChanged: (_) => setState(() {}),
+              decoration: const InputDecoration(labelText: 'Description', hintText: 'Offre Tabaski'),
+            ),
+            const SizedBox(height: 18),
+            const Text('Ce que le code donne', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 14)),
+            const SizedBox(height: 8),
+            Wrap(
+              spacing: 8,
+              children: [
+                Pill(
+                  key: const Key('promo_kind_days'),
+                  label: 'Jours offerts',
+                  selected: _kind == 'days',
+                  onTap: () => setState(() {
+                    _kind = 'days';
+                    _value.text = '30';
+                  }),
+                ),
+                Pill(
+                  key: const Key('promo_kind_discount'),
+                  label: 'Remise %',
+                  selected: _kind == 'discount',
+                  onTap: () => setState(() {
+                    _kind = 'discount';
+                    _value.text = '20';
+                  }),
+                ),
+              ],
+            ),
+            const SizedBox(height: 14),
+            TextField(
+              key: const Key('promo_new_value'),
+              controller: _value,
+              keyboardType: TextInputType.number,
+              inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+              onChanged: (_) => setState(() {}),
+              decoration: InputDecoration(
+                labelText: _kind == 'days' ? 'Jours de Pro offerts' : 'Remise sur le prochain paiement',
+                suffixText: _kind == 'days' ? 'jours' : '%',
+              ),
+            ),
+            const SizedBox(height: 14),
+            TextField(
+              key: const Key('promo_new_max'),
+              controller: _max,
+              keyboardType: TextInputType.number,
+              inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+              decoration: const InputDecoration(
+                labelText: 'Utilisations au plus (facultatif)',
+                hintText: 'Vide : sans limite',
+              ),
+            ),
+            const SizedBox(height: 14),
+            OutlinedButton.icon(
+              onPressed: () async {
+                final d = await showDatePicker(
+                  context: context,
+                  firstDate: DateTime.now(),
+                  lastDate: DateTime.now().add(const Duration(days: 730)),
+                  initialDate: DateTime.now().add(const Duration(days: 30)),
+                );
+                if (d != null) setState(() => _ends = DateTime(d.year, d.month, d.day, 23, 59));
+              },
+              icon: const Icon(Icons.event_rounded, size: 18),
+              label: Text(_ends == null ? 'Date de fin (facultatif)' : 'Jusqu’au ${shortDate(_ends!)}'),
+            ),
+          ],
+        ),
       ),
     ),
     actions: dialogActions([

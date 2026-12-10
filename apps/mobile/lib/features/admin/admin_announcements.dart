@@ -101,6 +101,7 @@ class _AdminAnnouncementsScreenState extends ConsumerState<AdminAnnouncementsScr
             onChanged: (_) => setState(() {}),
             decoration: const InputDecoration(labelText: 'Titre', hintText: 'Ex. Nouveau : QR code sur les reçus'),
           ),
+          const SizedBox(height: 14),
           TextField(
             key: const Key('ann_body'),
             controller: _body,
