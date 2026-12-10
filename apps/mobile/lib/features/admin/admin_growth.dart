@@ -303,45 +303,72 @@ class AdminAgentsScreen extends ConsumerWidget {
       context: context,
       builder: (ctx) => AlertDialog(
         title: Text(a == null ? 'Nouveau commercial' : 'Modifier ${a.name}'),
-        content: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              TextField(
-                key: const Key('agent_name'),
-                controller: name,
-                textCapitalization: TextCapitalization.words,
-                decoration: const InputDecoration(labelText: 'Nom'),
-              ),
-              TextField(
-                key: const Key('agent_phone'),
-                controller: phone,
-                keyboardType: TextInputType.phone,
-                decoration: const InputDecoration(labelText: 'Téléphone (facultatif)'),
-              ),
-              TextField(
-                key: const Key('agent_zone'),
-                controller: zone,
-                decoration: const InputDecoration(labelText: 'Zone', hintText: 'ex. Sandaga, Pikine'),
-              ),
-              TextField(
-                key: const Key('agent_per_active'),
-                controller: perActive,
-                keyboardType: TextInputType.number,
-                inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-                decoration: const InputDecoration(
-                  labelText: 'Par boutique qui vend (F)',
-                  helperText: 'Payé quand la boutique enregistre sa 1re vente',
+        content: SizedBox(
+          width: 420,
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                TextField(
+                  key: const Key('agent_name'),
+                  controller: name,
+                  textCapitalization: TextCapitalization.words,
+                  decoration: const InputDecoration(labelText: 'Nom', prefixIcon: Icon(Icons.person_outline_rounded)),
                 ),
-              ),
-              TextField(
-                key: const Key('agent_per_pro'),
-                controller: perPro,
-                keyboardType: TextInputType.number,
-                inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-                decoration: const InputDecoration(labelText: 'Par boutique qui passe à Pro (F)'),
-              ),
-            ],
+                const SizedBox(height: 14),
+                TextField(
+                  key: const Key('agent_phone'),
+                  controller: phone,
+                  keyboardType: TextInputType.phone,
+                  decoration: const InputDecoration(
+                    labelText: 'Téléphone (facultatif)',
+                    prefixIcon: Icon(Icons.phone_outlined),
+                  ),
+                ),
+                const SizedBox(height: 14),
+                TextField(
+                  key: const Key('agent_zone'),
+                  controller: zone,
+                  decoration: const InputDecoration(
+                    labelText: 'Zone',
+                    hintText: 'ex. Sandaga, Pikine',
+                    prefixIcon: Icon(Icons.place_outlined),
+                  ),
+                ),
+                const SizedBox(height: 22),
+                const Text('Commission par boutique', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15)),
+                const SizedBox(height: 4),
+                Text(
+                  'Payée au commercial pour chaque boutique qu’il fait inscrire.',
+                  style: TextStyle(color: AppColors.muted, fontSize: 12.5),
+                ),
+                const SizedBox(height: 14),
+                TextField(
+                  key: const Key('agent_per_active'),
+                  controller: perActive,
+                  keyboardType: TextInputType.number,
+                  inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                  decoration: const InputDecoration(
+                    labelText: 'Quand elle fait sa 1re vente',
+                    suffixText: 'F',
+                    prefixIcon: Icon(Icons.point_of_sale_rounded),
+                  ),
+                ),
+                const SizedBox(height: 14),
+                TextField(
+                  key: const Key('agent_per_pro'),
+                  controller: perPro,
+                  keyboardType: TextInputType.number,
+                  inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                  decoration: const InputDecoration(
+                    labelText: 'Quand elle passe à XIM Pro',
+                    suffixText: 'F',
+                    prefixIcon: Icon(Icons.workspace_premium_outlined),
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
         actions: dialogActions([
