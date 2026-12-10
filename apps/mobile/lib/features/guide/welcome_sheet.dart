@@ -46,7 +46,7 @@ List<WelcomePage> welcomePages(WidgetRef ref) {
       [
         (Icons.phone_android_rounded, tr('Tout dans votre téléphone, même sans internet')),
         (Icons.lock_rounded, tr('Vos données sont protégées et sauvegardées')),
-        (Icons.storefront_rounded, tr('Pensé pour les commerçants d’Afrique de l’Ouest')),
+        (Icons.storefront_rounded, tr('Pensé pour tous les commerçants, où que vous soyez')),
       ],
     ),
     if (ref.can('sales:create'))

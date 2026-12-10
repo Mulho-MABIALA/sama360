@@ -49,9 +49,9 @@ final defaultPromos = [
   PromoSlide(
     id: 'pro',
     tag: 'OFFRE',
-    title: 'Passez à XIM Pro',
-    body: 'Vendeurs, boutique en ligne, livraisons, assistant IA et statistiques.',
-    cta: 'Découvrir',
+    title: 'Vendez plus avec XIM Pro',
+    body: 'Boutique en ligne, équipe, livraisons et tous vos chiffres. Sans commission.',
+    cta: 'Voir l’offre',
     colors: [Color(0xFFFFF1E2), Color(0xFFFFD9B8)],
     ink: Color(0xFF6B2D00),
     icon: Icons.rocket_launch_rounded,

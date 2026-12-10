@@ -1,6 +1,6 @@
 # XIM (anciennement Sama360)
 
-App de gestion pour commerçants, prestataires et petites entreprises d'Afrique de l'Ouest et centrale
+App de gestion pour commerçants, prestataires et petites entreprises, où qu'ils soient
 (Sénégal, Côte d'Ivoire, Congo). Un seul compte, plusieurs services : caisse, stock, clients et crédits,
 factures et devis, achats fournisseurs, livraisons, réservation en ligne, boutique en ligne, fidélité,
 rapports, équipe, documents. Abonnement **XIM Pro** payé en ligne (Chariow).

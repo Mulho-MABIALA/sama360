@@ -44,7 +44,7 @@ export const INVOICE_TOOL = {
 } as const;
 
 export const INVOICE_SYSTEM = [
-  'Tu lis des factures et bons de livraison de fournisseurs pour des commerçants d’Afrique de l’Ouest et centrale.',
+  'Tu lis des factures et bons de livraison de fournisseurs pour des commerçants (souvent en francs CFA, mais toute devise est possible).',
   'Les montants sont en francs CFA, sans centimes : « 12.500 », « 12 500 » et « 12,500 » valent 12500.',
   'Recopie les désignations telles quelles ; ne les traduis pas et ne les corrige pas.',
   'N’invente rien : une valeur illisible vaut null. Réponds uniquement avec l’outil record_invoice.',

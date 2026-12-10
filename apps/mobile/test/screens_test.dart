@@ -221,12 +221,12 @@ void main() {
   testWidgets("carrousel : 4 bannières, glisser change l'indicateur, l'action ouvre l'écran", (tester) async {
     phoneSize(tester);
     final (c, _) = await pumpSama(tester);
-    await tester.scrollUntilVisible(find.text('Passez à XIM Pro'), 200, scrollable: find.byType(Scrollable).first);
+    await tester.scrollUntilVisible(find.text('Vendez plus avec XIM Pro'), 200, scrollable: find.byType(Scrollable).first);
     await tester.pumpAndSettle();
     expect(find.bySemanticsLabel('Bannière 1 sur 4'), findsOneWidget);
 
     // Glisser vers la gauche : 2e bannière
-    await tester.drag(find.text('Passez à XIM Pro'), const Offset(-300, 0));
+    await tester.drag(find.text('Vendez plus avec XIM Pro'), const Offset(-300, 0));
     await tester.pumpAndSettle();
     expect(find.text('Ajoutez vos photos'), findsOneWidget);
     final second = tester.getSemantics(find.bySemanticsLabel('Bannière 2 sur 4'));
@@ -241,7 +241,7 @@ void main() {
   testWidgets('carrousel : défilement automatique (désactivé si animations réduites)', (tester) async {
     phoneSize(tester);
     await pumpSama(tester);
-    await tester.scrollUntilVisible(find.text('Passez à XIM Pro'), 200, scrollable: find.byType(Scrollable).first);
+    await tester.scrollUntilVisible(find.text('Vendez plus avec XIM Pro'), 200, scrollable: find.byType(Scrollable).first);
     await tester.pump(const Duration(seconds: 5));
     await tester.pumpAndSettle();
     expect(find.text('Ajoutez vos photos'), findsOneWidget);

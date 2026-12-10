@@ -18,10 +18,7 @@ void main() {
   });
 
   test('reçu : mention XIM en gratuit, au seul nom du commerçant en Pro', () {
-    expect(
-      receiptText(demoSale, demoBusiness),
-      endsWith('_Reçu fait avec XIM, la caisse gratuite des commerçants_'),
-    );
+    expect(receiptText(demoSale, demoBusiness), endsWith('_Reçu fait avec XIM, la caisse gratuite des commerçants_'));
     final paid = CurrentBusiness.fromJson({
       'business': {'id': 'b1', 'name': 'Awa Beauté', 'slug': 'awa-beaute'},
       'me': {
@@ -60,10 +57,10 @@ void main() {
       ..proOnline = true;
     await pumpSama(tester, location: '/pro', repo: repo);
     final scroll = find.descendant(of: find.byType(ListView), matching: find.byType(Scrollable)).first;
-    expect(find.textContaining('jusqu’à 50 produits'), findsOneWidget);
-    await tester.scrollUntilVisible(find.byKey(const Key('pro_fixed_price')), 300, scrollable: scroll);
+    expect(find.byKey(const Key('pro_pitch')), findsOneWidget);
+    await tester.scrollUntilVisible(find.byKey(const Key('cycle_weekly')), 150, scrollable: scroll);
     await tester.pumpAndSettle();
-    expect(find.byKey(const Key('cycle_weekly')), findsOneWidget);
+    expect(find.byKey(const Key('pro_fixed_price')), findsOneWidget);
     expect(find.text('${moneyShort(167)} par jour'), findsOneWidget);
 
     await tester.tap(find.byKey(const Key('cycle_weekly')));
@@ -71,6 +68,7 @@ void main() {
     await tester.scrollUntilVisible(find.byKey(const Key('pay_online')), 300, scrollable: scroll);
     await tester.pumpAndSettle();
     expect(find.text('Payer ${moneyShort(1500)}'), findsOneWidget);
+    expect(find.text('Passer à Pro · ${moneyShort(1500)}'), findsOneWidget); // bouton toujours visible
     // E-mail obligatoire
     await tester.tap(find.byKey(const Key('pay_online')));
     await tester.pumpAndSettle();
@@ -80,6 +78,24 @@ void main() {
     await tester.pump(const Duration(milliseconds: 300)); // suivi du paiement : minuterie qui tourne
     expect(repo.onlineCheckouts.single['cycle'], 'weekly');
     await tester.pumpWidget(const SizedBox()); // arrête la minuterie
+  });
+
+  testWidgets('écran Pro : ce qui reste gratuit, et le bouton du bas mène au paiement', (tester) async {
+    phoneSize(tester);
+    final repo = FakeRepo()
+      ..proUntil = DateTime(2026, 1, 1)
+      ..proOnline = true;
+    await pumpSama(tester, location: '/pro', repo: repo);
+    final scroll = find.descendant(of: find.byType(ListView), matching: find.byType(Scrollable)).first;
+    expect(find.byKey(const Key('pro_benefits')), findsOneWidget);
+    // Sans e-mail : le bouton du bas amène au formulaire
+    await tester.tap(find.byKey(const Key('pro_cta')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('pay_email')).hitTestable(), findsOneWidget);
+    expect(repo.onlineCheckouts, isEmpty);
+    await tester.scrollUntilVisible(find.byKey(const Key('pro_included')), 300, scrollable: scroll);
+    expect(find.textContaining('jusqu’à 50 produits'), findsOneWidget);
+    expect(find.textContaining('1 vendeur'), findsOneWidget);
   });
 
   testWidgets('limite atteinte pendant une action : feuille Pro, puis l’offre', (tester) async {

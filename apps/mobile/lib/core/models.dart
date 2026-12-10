@@ -220,7 +220,7 @@ DateTime? _proUntil(Map? sub) {
 enum ProFeature {
   catalog('catalog', 'Produits illimités'),
   history('history', 'Tout l’historique des ventes'),
-  team('team', 'Vendeurs et gérants'),
+  team('team', 'Gérants et vendeurs en plus'),
   shop('shop', 'Boutique en ligne et statuts WhatsApp'),
   delivery('delivery', 'Livraisons et livreurs'),
   bookingOnline('booking_online', 'Réservation en ligne'),

@@ -93,6 +93,8 @@ class ProScreen extends ConsumerStatefulWidget {
 class _ProScreenState extends ConsumerState<ProScreen> with WidgetsBindingObserver {
   String _cycle = 'monthly';
   final _email = TextEditingController();
+  final _emailFocus = FocusNode();
+  final _payCard = GlobalKey(debugLabel: 'pay_online_card');
   bool _onlineBusy = false;
   String? _onlineError;
 
@@ -115,6 +117,7 @@ class _ProScreenState extends ConsumerState<ProScreen> with WidgetsBindingObserv
     WidgetsBinding.instance.removeObserver(this);
     _poll?.cancel();
     _email.dispose();
+    _emailFocus.dispose();
     super.dispose();
   }
 
@@ -154,6 +157,16 @@ class _ProScreenState extends ConsumerState<ProScreen> with WidgetsBindingObserv
     }
   }
 
+  /// Bouton du bas : paie tout de suite si l'e-mail est prêt, sinon amène au formulaire.
+  Future<void> _goPay() async {
+    if (_emailRe.hasMatch(_email.text.trim())) return _payOnline();
+    final ctx = _payCard.currentContext;
+    if (ctx != null) {
+      await Scrollable.ensureVisible(ctx, duration: const Duration(milliseconds: 350), alignment: 0.2);
+    }
+    if (mounted) _emailFocus.requestFocus();
+  }
+
   Future<void> _payOnline() async {
     final email = _email.text.trim();
     if (!_emailRe.hasMatch(email)) {
@@ -185,6 +198,25 @@ class _ProScreenState extends ConsumerState<ProScreen> with WidgetsBindingObserv
       appBar: AppBar(
         title: Text(tr('XIM Pro'), style: TextStyle(fontWeight: FontWeight.w800)),
       ),
+      bottomNavigationBar: switch (sub.value) {
+        final ProStatus s
+            when canPay &&
+                s.state != ProState.active &&
+                s.pending == null &&
+                s.promo == null &&
+                s.online &&
+                s.onlineCycles.contains(_cycle) &&
+                _waitingId == null &&
+                !_paid =>
+          _StickyCta(
+            label: s.state == ProState.trial
+                ? tr('Garder Pro · {0}', [moneyShort(s.priceOf(_cycle))])
+                : tr('Passer à Pro · {0}', [moneyShort(s.priceOf(_cycle))]),
+            busy: _onlineBusy,
+            onPressed: _goPay,
+          ),
+        _ => null,
+      },
       body: AsyncView<ProStatus>(
         value: sub,
         onRetry: () => ref.invalidate(subscriptionProvider),
@@ -198,43 +230,7 @@ class _ProScreenState extends ConsumerState<ProScreen> with WidgetsBindingObserv
             children: [
               _Hero(status: s, feature: widget.feature),
               const SizedBox(height: 14),
-              Glass(
-                radius: 22,
-                padding: const EdgeInsets.fromLTRB(16, 14, 16, 8),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(tr('Avec Pro'), style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
-                    const SizedBox(height: 6),
-                    for (final f in ProFeature.values)
-                      Padding(
-                        padding: const EdgeInsets.symmetric(vertical: 5),
-                        child: Row(
-                          children: [
-                            Icon(
-                              Icons.check_circle_rounded,
-                              size: 20,
-                              color: f == widget.feature ? const Color(0xFFFF7A00) : AppColors.green,
-                            ),
-                            const SizedBox(width: 10),
-                            Expanded(
-                              child: Text(
-                                f.label,
-                                style: TextStyle(fontWeight: f == widget.feature ? FontWeight.w800 : FontWeight.w600),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    const Divider(height: 18),
-                    Text(
-                      tr('Toujours gratuit : {0}.', [freeFeatures(s)]),
-                      style: TextStyle(color: AppColors.muted, fontSize: 13),
-                    ),
-                    const SizedBox(height: 8),
-                  ],
-                ),
-              ),
+              _Benefits(status: s, feature: widget.feature),
               const SizedBox(height: 14),
               if (!_lifetime(s)) ...[
                 IntrinsicHeight(
@@ -254,6 +250,7 @@ class _ProScreenState extends ConsumerState<ProScreen> with WidgetsBindingObserv
                             price: moneyShort(s.priceOf(c.$1)),
                             sub: c.$3,
                             selected: _cycle == c.$1,
+                            tag: c.$1 == 'monthly' ? tr('Conseillé') : null,
                             onTap: () => setState(() => _cycle = c.$1),
                           ),
                         ),
@@ -268,6 +265,8 @@ class _ProScreenState extends ConsumerState<ProScreen> with WidgetsBindingObserv
                   textAlign: TextAlign.center,
                   style: TextStyle(color: AppColors.muted, fontSize: 12.5, fontWeight: FontWeight.w600),
                 ),
+                const SizedBox(height: 10),
+                const _Reassurance(),
               ],
               const SizedBox(height: 14),
               if (_paid) const _OnlineDone() else if (_waitingId != null) _OnlineWaiting(onCheck: _check),
@@ -305,6 +304,8 @@ class _ProScreenState extends ConsumerState<ProScreen> with WidgetsBindingObserv
                 ),
               if (canPay && !_lifetime(s) && s.promo == null) ...[const SizedBox(height: 10), const _PromoEntry()],
               const SizedBox(height: 14),
+              _Included(status: s, feature: widget.feature),
+              const SizedBox(height: 14),
               Glass(
                 key: const Key('open_referral'),
                 radius: 18,
@@ -340,7 +341,7 @@ class _ProScreenState extends ConsumerState<ProScreen> with WidgetsBindingObserv
   Widget _onlineForm(ProStatus s) {
     final amount = moneyShort(s.priceOf(_cycle));
     return Glass(
-      key: const Key('pay_online_card'),
+      key: _payCard,
       radius: 22,
       padding: const EdgeInsets.all(16),
       child: Column(
@@ -371,6 +372,7 @@ class _ProScreenState extends ConsumerState<ProScreen> with WidgetsBindingObserv
           TextField(
             key: const Key('pay_email'),
             controller: _email,
+            focusNode: _emailFocus,
             keyboardType: TextInputType.emailAddress,
             autocorrect: false,
             autofillHints: const [AutofillHints.email],
@@ -446,18 +448,59 @@ class _Hero extends StatelessWidget {
           ],
         ),
         const SizedBox(height: 12),
-        Text(
-          proHeadline(status),
-          key: const Key('pro_headline'),
-          style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 20, height: 1.2),
-        ),
-        const SizedBox(height: 6),
-        Text(
-          feature != null && !status.pro
-              ? tr('« {0} » fait partie de XIM Pro.', [feature!.label])
-              : tr('Tout pour vendre plus : en boutique, en ligne et sur WhatsApp.'),
-          style: TextStyle(color: Colors.white.withValues(alpha: 0.92), fontSize: 13.5),
-        ),
+        if (status.pro && status.state == ProState.active) ...[
+          Text(
+            proHeadline(status),
+            key: const Key('pro_headline'),
+            style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 20, height: 1.2),
+          ),
+          const SizedBox(height: 6),
+          Text(
+            tr('Tout pour vendre plus : en boutique, en ligne et sur WhatsApp.'),
+            style: TextStyle(color: Colors.white.withValues(alpha: 0.92), fontSize: 13.5),
+          ),
+        ] else ...[
+          // Où en est le commerçant, puis pourquoi passer à Pro
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+            decoration: BoxDecoration(
+              color: Colors.white.withValues(alpha: 0.18),
+              borderRadius: BorderRadius.circular(20),
+            ),
+            child: Text(
+              proHeadline(status),
+              key: const Key('pro_headline'),
+              style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700, fontSize: 12.5),
+            ),
+          ),
+          const SizedBox(height: 10),
+          Text(
+            status.state == ProState.trial ? tr('Continuez à vendre plus avec Pro') : tr('Vendez plus, partout'),
+            key: const Key('pro_pitch'),
+            style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 24, height: 1.15),
+          ),
+          const SizedBox(height: 6),
+          Text(
+            feature != null && !status.pro
+                ? tr('« {0} » fait partie de XIM Pro.', [feature!.label])
+                : tr('En boutique, en ligne et sur WhatsApp, avec toute votre équipe.'),
+            style: TextStyle(color: Colors.white.withValues(alpha: 0.95), fontSize: 14, fontWeight: FontWeight.w600),
+          ),
+          const SizedBox(height: 12),
+          Row(
+            children: [
+              const Icon(Icons.local_offer_rounded, color: Colors.white, size: 18),
+              const SizedBox(width: 6),
+              Expanded(
+                child: Text(
+                  tr('{0} par jour, sans commission sur vos ventes', [moneyShort(status.perDay)]),
+                  key: const Key('pro_per_day'),
+                  style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 13.5),
+                ),
+              ),
+            ],
+          ),
+        ],
       ],
     ),
   );
@@ -471,7 +514,9 @@ class _PriceCard extends StatelessWidget {
     required this.sub,
     required this.selected,
     required this.onTap,
+    this.tag,
   });
+  final String? tag;
   final String title;
   final String price;
   final String sub;
@@ -495,6 +540,16 @@ class _PriceCard extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
+            if (tag != null)
+              Container(
+                margin: const EdgeInsets.only(bottom: 4),
+                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+                decoration: BoxDecoration(color: const Color(0xFFFFB020), borderRadius: BorderRadius.circular(6)),
+                child: Text(
+                  tag!,
+                  style: const TextStyle(color: Color(0xFF3B2300), fontSize: 10.5, fontWeight: FontWeight.w900),
+                ),
+              ),
             Text(title, style: TextStyle(color: selected ? AppColors.ground : AppColors.muted, fontSize: 13)),
             const SizedBox(height: 4),
             FittedBox(
@@ -1053,4 +1108,200 @@ class _PromoPayState extends ConsumerState<_PromoPay> {
       ),
     );
   }
+}
+
+/// Pourquoi Pro : quatre gains concrets, puis tout ce qui est inclus.
+class _Benefits extends StatelessWidget {
+  const _Benefits({required this.status, this.feature});
+  final ProStatus status;
+  final ProFeature? feature;
+
+  static const _groups = <(IconData, Color, String, String, List<ProFeature>)>[
+    (
+      Icons.storefront_rounded,
+      Color(0xFF0E7C4A),
+      'Vendez aussi en ligne',
+      'Votre boutique à partager sur WhatsApp, Facebook et TikTok. Les clients commandent même quand vous êtes fermé.',
+      [ProFeature.shop, ProFeature.delivery, ProFeature.bookingOnline],
+    ),
+    (
+      Icons.groups_rounded,
+      Color(0xFF2563EB),
+      'Faites-vous aider, gardez le contrôle',
+      'Gérants et vendeurs avec chacun ses accès, plusieurs points de vente. Vous voyez tout, même à distance.',
+      [ProFeature.team, ProFeature.multiShop],
+    ),
+    (
+      Icons.insights_rounded,
+      Color(0xFF9333EA),
+      'Sachez ce qui rapporte vraiment',
+      'Tout l’historique, le rapport de la semaine, les heures de pointe et les produits qui dorment.',
+      [ProFeature.history, ProFeature.insights],
+    ),
+    (
+      Icons.bolt_rounded,
+      Color(0xFFB45309),
+      'Gagnez du temps chaque jour',
+      'Produits illimités, facture fournisseur en photo, assistant, documents rangés, reçus à votre nom.',
+      [ProFeature.catalog, ProFeature.invoiceScan, ProFeature.assistant, ProFeature.documents, ProFeature.branding],
+    ),
+  ];
+
+  @override
+  Widget build(BuildContext context) {
+    // La fonction qui a amené ici passe en premier
+    final groups = [..._groups]..sort((a, b) => (b.$5.contains(feature) ? 1 : 0) - (a.$5.contains(feature) ? 1 : 0));
+    return Glass(
+      key: const Key('pro_benefits'),
+      radius: 22,
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 2),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(tr('Ce que Pro vous apporte'), style: TextStyle(fontWeight: FontWeight.w900, fontSize: 17)),
+          const SizedBox(height: 12),
+          for (final g in groups)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 14),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Container(
+                    width: 40,
+                    height: 40,
+                    decoration: BoxDecoration(
+                      color: g.$2.withValues(alpha: 0.12),
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: Icon(g.$1, color: g.$2, size: 22),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(tr(g.$3), style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15)),
+                        const SizedBox(height: 2),
+                        Text(tr(g.$4), style: TextStyle(color: AppColors.muted, fontSize: 13, height: 1.3)),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Tout ce que Pro contient, et ce qui reste gratuit.
+class _Included extends StatelessWidget {
+  const _Included({required this.status, this.feature});
+  final ProStatus status;
+  final ProFeature? feature;
+
+  @override
+  Widget build(BuildContext context) => Glass(
+    key: const Key('pro_included'),
+    radius: 22,
+    padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(tr('Tout est inclus'), style: TextStyle(fontWeight: FontWeight.w800, fontSize: 13.5)),
+        const SizedBox(height: 8),
+        Wrap(
+          spacing: 6,
+          runSpacing: 6,
+          children: [
+            for (final f in ProFeature.values)
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
+                decoration: BoxDecoration(
+                  color: f == feature ? const Color(0xFFFFF1DC) : AppColors.surface(0.7),
+                  borderRadius: BorderRadius.circular(20),
+                  border: Border.all(color: f == feature ? const Color(0xFFFF7A00) : AppColors.glassLine),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(
+                      Icons.check_rounded,
+                      size: 15,
+                      color: f == feature ? const Color(0xFFFF7A00) : AppColors.green,
+                    ),
+                    const SizedBox(width: 4),
+                    Flexible(
+                      child: Text(
+                        f.label,
+                        style: TextStyle(fontSize: 12.5, fontWeight: f == feature ? FontWeight.w800 : FontWeight.w600),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+          ],
+        ),
+        const Divider(height: 22),
+        Text(
+          tr('Toujours gratuit : {0}.', [freeFeatures(status)]),
+          style: TextStyle(color: AppColors.muted, fontSize: 12.5),
+        ),
+      ],
+    ),
+  );
+}
+
+/// Ce qui rassure avant de payer.
+class _Reassurance extends StatelessWidget {
+  const _Reassurance();
+
+  @override
+  Widget build(BuildContext context) => Wrap(
+    key: const Key('pro_reassurance'),
+    alignment: WrapAlignment.center,
+    spacing: 14,
+    runSpacing: 6,
+    children: [
+      for (final t in [
+        tr('Sans engagement'),
+        tr('Aucun prélèvement automatique'),
+        tr('Vos données restent si vous arrêtez'),
+      ])
+        Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(Icons.verified_rounded, size: 15, color: AppColors.green),
+            const SizedBox(width: 4),
+            Flexible(
+              child: Text(
+                t,
+                style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: AppColors.ink),
+              ),
+            ),
+          ],
+        ),
+    ],
+  );
+}
+
+/// Bouton toujours visible en bas de l'offre.
+class _StickyCta extends StatelessWidget {
+  const _StickyCta({required this.label, required this.busy, required this.onPressed});
+  final String label;
+  final bool busy;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) => SafeArea(
+    top: false,
+    child: Padding(
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 10),
+      child: SizedBox(
+        height: 54,
+        child: BusyButton(key: const Key('pro_cta'), accent: true, label: label, busy: busy, onPressed: onPressed),
+      ),
+    ),
+  );
 }

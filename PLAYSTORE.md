@@ -148,7 +148,7 @@ la clé de diffusion, nous gardons seulement la clé upload.
 >
 > Gratuit pour commencer, avec un vendeur. XIM Pro débloque la boutique en ligne,
 > les gérants et vendeurs en plus, les livraisons et l'assistant.
-> Pour le Sénégal, la Côte d'Ivoire et le Congo.
+> Disponible aujourd'hui au Sénégal, en Côte d'Ivoire et au Congo.
 
 **Catégorie** : Entreprise · **Tags** : point de vente, gestion de stock, facturation.
 
@@ -230,7 +230,7 @@ envoyer les visuels de `store/playstore/en/`.
 >
 > Free to start, with one seller. XIM Pro unlocks the online shop, managers and more sellers,
 > deliveries and the assistant.
-> For Senegal, Côte d'Ivoire and Congo.
+> Available today in Senegal, Côte d'Ivoire and Congo.
 
 **Notes de version** (première version) :
 > fr-FR : Première version de XIM : caisse, stock, crédits clients, boutique en ligne.

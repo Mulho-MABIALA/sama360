@@ -308,6 +308,7 @@ const enCore = <String, String>{
   'Aucun produit en stock bas': 'No product low in stock',
   'Aucun produit ne correspond': 'No product matches',
   'Aucun produit ne correspond.': 'No product matches.',
+  'Aucun prélèvement automatique': 'No automatic charges',
   'Aucun rappel envoyé': 'No reminder sent',
   'Aucun rendez-vous': 'No appointments',
   'Aucun reçu n° {0}': 'No receipt no. {0}',
@@ -418,6 +419,8 @@ const enCore = <String, String>{
   'Boutique en ligne': 'Online shop',
   'Boutique en ligne et statuts WhatsApp': 'Online shop and WhatsApp statuses',
   'Boutique en ligne, vendeurs, livraisons, assistant…': 'Online shop, sellers, deliveries, assistant…',
+  'Boutique en ligne, équipe, livraisons et tous vos chiffres. Sans commission.':
+      'Online shop, team, deliveries and all your figures. No commission.',
   'Boutique ouverte': 'Shop open',
   'Boutique prête à {0} %': 'Shop {0}% ready',
   'Boutique → « Ouvrir ma boutique ». Elle a sa propre adresse, à partager.':
@@ -458,6 +461,7 @@ const enCore = <String, String>{
       'This customer still owes {0}: settle the debt before deleting them',
   'Ce devis a été transformé en facture.': 'This quote has been turned into an invoice.',
   'Ce mois': 'This month',
+  'Ce que Pro vous apporte': 'What Pro gives you',
   'Ce que fait l’application, en 1 minute': 'What the app does, in 1 minute',
   'Ce que le client peut choisir en commandant': 'What the customer can choose when ordering',
   'Ce que l’article vous coûte : XIM calcule vos bénéfices avec':
@@ -668,6 +672,7 @@ const enCore = <String, String>{
       'Could not connect to the server. Check your connection.',
   'Connexion impossible. Vérifiez internet et réessayez.': 'Could not connect. Check the internet and try again.',
   'Connexion nécessaire pour utiliser des points': 'You need to be online to use points',
+  'Conseillé': 'Best value',
   'Consulte les ventes, les rapports, les factures et les achats. Ne vend pas.':
       'Sees sales, reports, invoices and purchases. Cannot sell.',
   'Contenance': 'Volume',
@@ -677,6 +682,7 @@ const enCore = <String, String>{
   'Continuer': 'Continue',
   'Continuer · {0}': 'Continue · {0}',
   'Continuer à vendre quand le réseau coupe': 'Keep selling when the network drops',
+  'Continuez à vendre plus avec Pro': 'Keep selling more with Pro',
   'Contrats': 'Contracts',
   'Coordonnées': 'Contact details',
   'Copier': 'Copy',
@@ -867,6 +873,8 @@ const enCore = <String, String>{
   'En attente de la réponse du client.': 'Waiting for the customer\'s answer.',
   'En attente de réponse · valable jusqu’au {0}.': 'Waiting for an answer · valid until {0}.',
   'En attente d’envoi': 'Waiting to be sent',
+  'En boutique, en ligne et sur WhatsApp, avec toute votre équipe.':
+      'In the shop, online and on WhatsApp, with your whole team.',
   'En caisse aujourd’hui': 'In the register today',
   'En continuant, vous acceptez les ': 'By continuing, you accept the ',
   'En cours': 'In progress',
@@ -1052,6 +1060,7 @@ const enCore = <String, String>{
   'Faites une promo, un lot ou mettez-les en avant à la caisse pour récupérer cet argent.':
       'Run a promotion, a bundle or push them at the register to get this money back.',
   'Faites-la connaître': 'Spread the word',
+  'Faites-vous aider, gardez le contrôle': 'Get help, stay in control',
   'Ferme': 'Firm',
   'Fermer': 'Close',
   'Fermer ce point de vente': 'Close this outlet',
@@ -1096,10 +1105,12 @@ const enCore = <String, String>{
   'Français ou anglais': 'French or English',
   'Fête du jour': 'Today\'s celebration',
   'Fût': 'Drum',
+  'Gagnez du temps chaque jour': 'Save time every day',
   'Gagné': 'Earned',
   'Gagné sur les ventes': 'Earned on sales',
   'Garantie (facultatif)': 'Warranty (optional)',
   'Garantie jusqu’au {0}': 'Warranty until {0}',
+  'Garder Pro · {0}': 'Keep Pro · {0}',
   'Garder vos clients et récupérer vos crédits': 'Keep your customers and recover your credit',
   'Gardez au moins une variante': 'Keep at least one variant',
   'Gestion': 'Management',
@@ -1116,6 +1127,9 @@ const enCore = <String, String>{
       'Manages everything except the subscription: sales, stock, purchases, customers, reports, invitations.',
   'Gérant': 'Manager',
   'Gérant, comptable ou plus de vendeurs : avec XIM Pro.': 'Manager, accountant or more sellers: with XIM Pro.',
+  'Gérants et vendeurs avec chacun ses accès, plusieurs points de vente. Vous voyez tout, même à distance.':
+      'Managers and sellers, each with their own access, several outlets. You see everything, even from afar.',
+  'Gérants et vendeurs en plus': 'Managers and more sellers',
   'Gérer': 'Manage',
   'Gérer les points de vente': 'Manage outlets',
   'Habits & chaussures': 'Clothes & shoes',
@@ -1771,9 +1785,9 @@ const enCore = <String, String>{
   'Passer': 'Skip',
   'Passer d’une boutique à l’autre': 'Switch from one shop to another',
   'Passer la commande': 'Place the order',
+  'Passer à Pro · {0}': 'Go Pro · {0}',
   'Passez à Pro pour la boutique en ligne, les vendeurs, les livraisons…':
       'Upgrade to Pro for the online shop, sellers, deliveries…',
-  'Passez à XIM Pro': 'Upgrade to XIM Pro',
   'Pause (congés, rupture)': 'Pause (holidays, out of stock)',
   'Payable à réception': 'Payable on receipt',
   'Payable à réception.': 'Payable on receipt.',
@@ -1799,7 +1813,7 @@ const enCore = <String, String>{
   'Pendant la journée': 'During the day',
   'Pensez à la clôturer ce soir : elle se ferme seule à minuit.':
       'Remember to close it tonight: it closes by itself at midnight.',
-  'Pensé pour les commerçants d’Afrique de l’Ouest': 'Designed for West African merchants',
+  'Pensé pour tous les commerçants, où que vous soyez': 'Made for every merchant, wherever you are',
   'Personnaliser Ma boutique': 'Customise My shop',
   'Personne encore. Pensez à vos voisins de marché, vos fournisseurs, vos amis commerçants.':
       'Nobody yet. Think of your market neighbours, your suppliers, your merchant friends.',
@@ -1925,6 +1939,8 @@ const enCore = <String, String>{
   'Produits en ligne': 'Products online',
   'Produits illimités': 'Unlimited products',
   'Produits illimités avec Pro': 'Unlimited products with Pro',
+  'Produits illimités, facture fournisseur en photo, assistant, documents rangés, reçus à votre nom.':
+      'Unlimited products, supplier invoices from a photo, assistant, documents in order, receipts in your name.',
   'Produits qui ne se vendent plus': 'Products that no longer sell',
   'Produits reçus': 'Products received',
   'Profil enregistré': 'Profile saved',
@@ -2182,6 +2198,7 @@ const enCore = <String, String>{
   'Rôle': 'Role',
   'Rôle mis à jour': 'Role updated',
   'Sac': 'Bag',
+  'Sachez ce qui rapporte vraiment': 'Know what really makes money',
   'Saint-Louis, Sénégal': 'Saint-Louis, Senegal',
   'Saint-Valentin': 'Valentine\'s Day',
   'Saisir le code': 'Enter the code',
@@ -2194,6 +2211,7 @@ const enCore = <String, String>{
   'Samedi': 'Saturday',
   'Sans catégorie': 'No category',
   'Sans délai': 'No lead time',
+  'Sans engagement': 'No commitment',
   'Sans internet': 'Without internet',
   'Sans internet, la vente est gardée sur le téléphone et envoyée toute seule au retour du réseau.':
       'Without internet, the sale is kept on the phone and sent automatically when the network is back.',
@@ -2382,6 +2400,7 @@ const enCore = <String, String>{
   'Tout': 'All',
   'Tout dans votre téléphone, même sans internet': 'Everything on your phone, even without internet',
   'Tout déconnecter': 'Log out everywhere',
+  'Tout est inclus': 'Everything included',
   'Tout est juste': 'Everything is exact',
   'Tout est juste. La caisse sera fermée et le résumé enregistré.':
       'Everything is exact. The register will be closed and the summary saved.',
@@ -2393,6 +2412,8 @@ const enCore = <String, String>{
   'Tout le stock de « {0} » est déjà au panier': 'All the stock of "{0}" is already in the cart',
   'Tout lire': 'Mark all as read',
   'Tout l’historique des ventes': 'Full sales history',
+  'Tout l’historique, le rapport de la semaine, les heures de pointe et les produits qui dorment.':
+      'Your full history, the weekly report, peak hours and products that don\'t sell.',
   'Tout pour vendre plus : en boutique, en ligne et sur WhatsApp.':
       'Everything to sell more: in the shop, online and on WhatsApp.',
   'Tout publier': 'Publish all',
@@ -2519,11 +2540,12 @@ const enCore = <String, String>{
   'Vendeurs': 'Sellers',
   'Vendeurs du jour': 'Today\'s sellers',
   'Vendeurs et gérants': 'Sellers and managers',
-  'Vendeurs, boutique en ligne, livraisons, assistant IA et statistiques.':
-      'Sellers, online shop, deliveries, AI assistant and statistics.',
+  'Vendez aussi en ligne': 'Sell online too',
   'Vendez aussi sur Internet': 'Sell online too',
   'Vendez avec le client': 'Sell with the customer',
   'Vendez normalement': 'Sell as usual',
+  'Vendez plus avec XIM Pro': 'Sell more with XIM Pro',
+  'Vendez plus, partout': 'Sell more, everywhere',
   'Vendre': 'Sell',
   'Vendre en ligne': 'Sell online',
   'Vendre et encaisser': 'Sell and collect payment',
@@ -2586,6 +2608,7 @@ const enCore = <String, String>{
   'Voir les tutoriels': 'See the tutorials',
   'Voir les écarts ({0} article compté)': 'See the differences ({0} item counted)',
   'Voir les écarts ({0} articles comptés)': 'See the differences ({0} items counted)',
+  'Voir l’offre': 'See the offer',
   'Voir ma boutique': 'See my shop',
   'Voir plus de chiffres': 'See more figures',
   'Voir plus de ventes': 'See more sales',
@@ -2607,6 +2630,7 @@ const enCore = <String, String>{
   'Vos clients viennent surtout de {0}\u00a0h à {1}\u00a0h ({2}\u00a0% des ventes).{3}':
       'Your customers come mostly from {0} h to {1} h ({2} % of sales).{3}',
   'Vos documents': 'Your documents',
+  'Vos données restent si vous arrêtez': 'Your data stays if you stop',
   'Vos données sont protégées et sauvegardées': 'Your data is protected and backed up',
   'Vos droits et vos données': 'Your rights and your data',
   'Vos marchandises et vos fournisseurs': 'Your goods and your suppliers',
@@ -2640,6 +2664,8 @@ const enCore = <String, String>{
   'Votre boutique prête en 1 minute': 'Your shop ready in 1 minute',
   'Votre boutique sur internet : les clients commandent en ligne': 'Your shop on the internet: customers order online',
   'Votre boutique « {0} » est supprimée avec lui.': 'Your shop "{0}" is deleted with it.',
+  'Votre boutique à partager sur WhatsApp, Facebook et TikTok. Les clients commandent même quand vous êtes fermé.':
+      'Your shop to share on WhatsApp, Facebook and TikTok. Customers order even when you are closed.',
   'Votre caisse est prête': 'Your register is ready',
   'Votre carnet de clients': 'Your customer book',
   'Votre carnet de clients : leurs achats et ce qu’ils vous doivent':
@@ -2874,6 +2900,7 @@ const enCore = <String, String>{
   '{0} nouvelles commandes en ligne': '{0} new online orders',
   '{0} n’est pas suivi en stock': '{0} is not tracked in stock',
   '{0} par jour': '{0} per day',
+  '{0} par jour, sans commission sur vos ventes': '{0} a day, no commission on your sales',
   '{0} par semaine': '{0} per week',
   '{0} peut être rendu · {1} l’unité': '{0} can be returned · {1} each',
   '{0} points offerts · solde {1}': '{0} points given · balance {1}',
